@@ -460,7 +460,8 @@ example `curl: (7) Failed to connect` when k-vet is not running, `503` when its 
 answer). A staging instance needs no alarm; leave its `KVET_HEALTHCHECK_URL` empty.
 
 Nightly at 03:00 the service refreshes the picker's usage weights and deletes abandoned drafts
-(opened, never filled in, older than a day). On the first of each month it also removes uploaded
+(opened, never filled in, older than a day). An appointment without a date stays as soon as
+anything was written on it — a note, a customer, something to bring: it is a to-do. On the first of each month it also removes uploaded
 files nothing references any more.
 
 ## Backups

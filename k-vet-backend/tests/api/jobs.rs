@@ -169,6 +169,59 @@ async fn untouched_drafts_are_removed_after_a_day() {
     );
 }
 
+/// An undated appointment is the vet's to-do list: written down with a note or a customer, or
+/// something to bring, and dated a day or two later (2026-11-30). Only an empty one goes.
+#[tokio::test]
+async fn an_undated_appointment_with_anything_entered_is_kept() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+
+    let with_note = app.post("/api/appointments", json!({})).await.id();
+    app.patch(
+        &format!("/api/appointments/{with_note}"),
+        json!({ "note": "Bello impfen, Frau Müller ruft zurück" }),
+    )
+    .await;
+    let with_customer = app.post("/api/appointments", json!({})).await.id();
+    let customer_id = common::seed_customer(&pool).await;
+    app.patch(
+        &format!("/api/appointments/{with_customer}"),
+        json!({ "customer_id": customer_id }),
+    )
+    .await;
+    let with_reminder = app.post("/api/appointments", json!({})).await.id();
+    let drug = common::seed_drug(&pool).await;
+    let reminder = app
+        .post(
+            &format!("/api/appointments/{with_reminder}/reminders"),
+            json!({ "drug_packaging_id": drug.packaging_id }),
+        )
+        .await;
+    assert!(
+        reminder.status.is_success(),
+        "{}",
+        String::from_utf8_lossy(&reminder.body)
+    );
+    let empty = app.post("/api/appointments", json!({})).await.id();
+    for id in [with_note, with_customer, with_reminder, empty] {
+        age(&pool, "appointment", id, 72).await;
+    }
+
+    let removed = jobs::cleanup_abandoned_drafts(&pool)
+        .await
+        .expect("cleanup");
+    assert_eq!(removed.appointments, 1, "{removed:?}");
+    assert!(!exists(&pool, "appointment", empty).await);
+    for (stub, id) in [
+        ("a note", with_note),
+        ("a customer", with_customer),
+        ("something to bring", with_reminder),
+    ] {
+        assert!(exists(&pool, "appointment", id).await, "a stub with {stub}");
+    }
+}
+
 #[tokio::test]
 async fn a_draft_with_children_is_never_removed() {
     let db = common::database().await;

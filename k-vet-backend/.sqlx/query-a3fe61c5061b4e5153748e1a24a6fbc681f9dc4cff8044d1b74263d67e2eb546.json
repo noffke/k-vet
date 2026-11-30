@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM appointment\n         WHERE draft AND created_at < $1 AND starts_at IS NULL\n           AND (note IS NULL OR btrim(note) = '')\n           AND customer_id IS NULL\n           AND calendar_origin = 'kvet'\n           AND NOT EXISTS (SELECT 1 FROM appointment_reminder\n                           WHERE appointment_reminder.appointment_id = appointment.id)\n           AND NOT EXISTS (\n                 SELECT 1 FROM treatment\n                 WHERE treatment.appointment_id = appointment.id\n                   AND (EXISTS (SELECT 1 FROM patient_treatment\n                                WHERE patient_treatment.treatment_id = treatment.id)\n                        OR EXISTS (SELECT 1 FROM treatment_item\n                                   WHERE treatment_item.treatment_id = treatment.id)\n                        OR EXISTS (SELECT 1 FROM invoice\n                                   WHERE invoice.treatment_id = treatment.id)))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a3fe61c5061b4e5153748e1a24a6fbc681f9dc4cff8044d1b74263d67e2eb546"
+}

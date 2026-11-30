@@ -202,11 +202,20 @@ pub async fn cleanup_abandoned_drafts(pool: &PgPool) -> AppResult<DraftCleanup> 
     .await?
     .rows_affected();
 
-    // An appointment always has its treatment (migration 0022), so "abandoned" means that
-    // treatment is still empty: no animal, no line, no invoice. The delete takes it along.
+    // An undated appointment is the vet's to-do list: she writes down a visit — a note, a
+    // customer — and dates it a day or two later (2026-11-30). Only one where nothing at all was
+    // entered is an accident and goes: no date, no note, no customer, nothing to bring, not
+    // made on the phone, and its treatment (migration 0022) empty — no animal (and so no file,
+    // which hangs on an animal's record), no line, no invoice. The delete takes the treatment
+    // along.
     removed.appointments = sqlx::query!(
         "DELETE FROM appointment
          WHERE draft AND created_at < $1 AND starts_at IS NULL
+           AND (note IS NULL OR btrim(note) = '')
+           AND customer_id IS NULL
+           AND calendar_origin = 'kvet'
+           AND NOT EXISTS (SELECT 1 FROM appointment_reminder
+                           WHERE appointment_reminder.appointment_id = appointment.id)
            AND NOT EXISTS (
                  SELECT 1 FROM treatment
                  WHERE treatment.appointment_id = appointment.id
