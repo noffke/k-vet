@@ -36,19 +36,21 @@ interface NavItem {
   onTabBar?: boolean
 }
 
+// In this order on the laptop's rail too. The phone's tab bar holds the first five (2026-11-30):
+// what a day of house calls needs — the visits, a price asked while a caller is on the line,
+// what to take along — then the overview and the customers; the rest is under "Öffnen".
 const NAV: NavItem[] = [
-  { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard, onTabBar: true },
   { to: '/appointments', labelKey: 'nav.appointments', icon: CalendarDays, onTabBar: true },
+  { to: '/quote', labelKey: 'nav.quote', icon: Calculator, onTabBar: true },
+  { to: '/packing-list', labelKey: 'nav.packingList', icon: BriefcaseMedical, onTabBar: true },
+  { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard, onTabBar: true },
   { to: '/customers', labelKey: 'nav.customers', icon: Users, onTabBar: true },
-  { to: '/pharmacy', labelKey: 'nav.pharmacy', icon: Package, onTabBar: true },
-  // First under "Öffnen" on the phone: it is asked for while a caller is on the line.
-  { to: '/quote', labelKey: 'nav.quote', icon: Calculator },
-  { to: '/packing-list', labelKey: 'nav.packingList', icon: BriefcaseMedical },
+  { to: '/pharmacy', labelKey: 'nav.pharmacy', icon: Package },
+  { to: '/invoices', labelKey: 'nav.invoices', icon: ReceiptText },
   { to: '/services', labelKey: 'nav.services', icon: Stethoscope },
   { to: '/templates', labelKey: 'nav.templates', icon: FileText },
   { to: '/text-blocks', labelKey: 'nav.textBlocks', icon: NotebookPen },
   { to: '/masterdata', labelKey: 'nav.masterData', icon: Building2 },
-  { to: '/invoices', labelKey: 'nav.invoices', icon: ReceiptText, onTabBar: true },
   { to: '/settings', labelKey: 'nav.settings', icon: Settings },
 ]
 

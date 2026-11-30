@@ -29,7 +29,10 @@ test('numbers, money and dates follow the active locale', async ({ page, request
     page.getByRole('button', { name: locale, exact: true }).filter({ visible: true }).click()
 
   await switchTo('en')
-  await expect(page.getByRole('link', { name: 'Invoices' }).first()).toBeVisible()
+  // A section on the laptop's rail and the phone's tab bar alike (Invoices is under "Öffnen").
+  await expect(
+    page.getByRole('link', { name: 'Appointments', exact: true }).filter({ visible: true }),
+  ).toBeVisible()
 
   // en-US: leading symbol, dot decimals, slashed date.
   await expect(row).toContainText('€28.11')

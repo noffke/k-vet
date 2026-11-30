@@ -180,7 +180,7 @@ Decisions:
 * On a visit of the customer, a kept quote can be taken over into an animal's tab like a Behandlungsgruppe ("Aus Preisauskunft übernehmen"): its positions, quantities, factors and kilometres, at the prices quoted — or at today's, which the dialog offers where they differ. For a GOT position the schedule's current fee binds, and the dialog says so beside a changed one. Per-visit positions go to the visit. It can be undone like a group.
 * One total at each position's usual factor; the vet can change quantity, factor and kilometres per line. No "von – bis" range.
 * For Wegegeld, the caller is either an existing customer — kilometres as for a new line: their last visit's, unless their address changed since, else Google's shortest route — or a new caller, for whom an address can be typed: it is checked like a customer's address and asked of Google for the route. Asking never clears a customer's "address changed" mark. Kilometres the vet typed are never overwritten; without kilometres the line costs the catalogue price.
-* On the phone it sits first under "Öffnen".
+* On the phone it is on the tab bar, beside Termine (decided 2026-11-30): the tab bar holds Termine, Preisauskunft, Packliste, Übersicht and Kunden; everything else is under "Öffnen". The laptop's rail lists the sections in the same order.
 
 ## Invoice (Rechnung)
 Invoices can only be created or updated from a treatment. On the invoices page, it should be possible to view and
