@@ -1,6 +1,6 @@
 import * as Tabs from '@radix-ui/react-tabs'
 import { Link } from '@tanstack/react-router'
-import { Plus, TriangleAlert } from 'lucide-react'
+import { ChevronRight, Plus, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useGetTreatment, useListTreatmentItems } from '@/api/generated/endpoints'
@@ -221,12 +221,14 @@ function AnimalPanel({
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* The animal's record, said as a way there — as the customer's name above is. */}
         <Link
           to="/patients/$id"
           params={{ id: String(patient.patient_id) }}
-          className="text-base font-semibold text-ink hover:underline"
+          className="inline-flex min-h-11 items-center gap-0.5 text-base font-semibold text-rust [overflow-wrap:anywhere] hover:underline sm:min-h-9"
         >
           {patient.name}
+          <ChevronRight className="size-4 shrink-0" aria-hidden />
         </Link>
         {removable ? (
           <RemoveAnimal

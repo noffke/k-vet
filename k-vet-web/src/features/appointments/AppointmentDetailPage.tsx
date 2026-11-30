@@ -265,6 +265,26 @@ export function AppointmentDetailPage() {
               void autoSave.flush()
             }}
             onCreate={setNewCustomerTerm}
+            link
+            // Where the house call goes: the address, opening the drive there in Google Maps.
+            detail={
+              record.customer_id && customer.data?.id === record.customer_id ? (
+                <MapsLink
+                  address={{
+                    street: customer.data.home_street,
+                    zip: customer.data.home_zip,
+                    city: customer.data.home_city,
+                    country: customer.data.home_country ?? default_country,
+                  }}
+                >
+                  {addressLine({
+                    street: customer.data.home_street,
+                    zip: customer.data.home_zip,
+                    city: customer.data.home_city,
+                  })}
+                </MapsLink>
+              ) : null
+            }
           />
           <NewCustomerDialog
             open={newCustomerTerm !== null}
@@ -278,24 +298,6 @@ export function AppointmentDetailPage() {
               await autoSave.flush()
             }}
           />
-          {/* Where the house call goes: the address, opening the drive there in Google Maps. */}
-          {record.customer_id && customer.data?.id === record.customer_id ? (
-            <MapsLink
-              className="mt-1.5"
-              address={{
-                street: customer.data.home_street,
-                zip: customer.data.home_zip,
-                city: customer.data.home_city,
-                country: customer.data.home_country ?? default_country,
-              }}
-            >
-              {addressLine({
-                street: customer.data.home_street,
-                zip: customer.data.home_zip,
-                city: customer.data.home_city,
-              })}
-            </MapsLink>
-          ) : null}
           {/* The one refusal the lock above cannot foresee: files on an animal's record. */}
           {autoSave.fieldErrors.customer_id ? (
             <p className="mt-1.5 text-xs text-danger" role="alert">

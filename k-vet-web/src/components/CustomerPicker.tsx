@@ -1,5 +1,7 @@
+import { Link } from '@tanstack/react-router'
 import { Command } from 'cmdk'
-import { Plus, UserRound, X } from 'lucide-react'
+import { ChevronRight, Plus, UserRound, X } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useListCustomers } from '@/api/generated/endpoints'
@@ -23,6 +25,10 @@ interface CustomerPickerProps {
    * who is not a customer yet. Without it the picker only chooses.
    */
   onCreate?: ((term: string) => void) | undefined
+  /** The chosen customer's name leads to their page — not from a quote, which guards leaving. */
+  link?: boolean | undefined
+  /** Under the chosen customer's name: where they live, as the appointment's drive there. */
+  detail?: ReactNode
 }
 
 /**
@@ -39,6 +45,8 @@ export function CustomerPicker({
   onClear,
   locked,
   onCreate,
+  link,
+  detail,
 }: CustomerPickerProps) {
   const { t } = useTranslation()
   const [term, setTerm] = useState('')
@@ -56,33 +64,37 @@ export function CustomerPicker({
   const options = (customers.data ?? []).filter((customer) => !customer.draft)
 
   if (customerId !== null) {
+    const name = customerName ?? '—'
+    // One customer, one block: the name — a way to their page where that makes sense — and
+    // what belongs to them under it. A chip read as one of several (2026-11-30).
     return (
-      <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            'flex items-center gap-1.5 rounded-full border border-line bg-surface py-1 pl-3',
-            // The remove button brings its own room; without it the name needs the same as
-            // the icon has on the left.
-            locked ? 'pr-3' : 'pr-1',
-          )}
-        >
-          <UserRound className="size-3.5 text-rust" aria-hidden />
-          <span className="text-sm text-ink">{customerName ?? '—'}</span>
-          {locked ? null : (
-            // It takes the customer off the record; it does not delete the customer. Calling
-            // it "Löschen" told a screen reader otherwise, and put a second button of that
-            // name beside the one that really does delete.
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={t('action.remove')}
-              className="size-7 sm:size-7"
-              onClick={onClear}
+      <div className="flex items-start gap-2.5 rounded-card border border-line bg-surface py-1.5 pr-1.5 pl-3">
+        <UserRound className="mt-3 size-4 shrink-0 text-rust sm:mt-2" aria-hidden />
+        <div className="min-w-0 flex-1 py-0.5">
+          {link ? (
+            <Link
+              to="/customers/$id"
+              params={{ id: String(customerId) }}
+              className="inline-flex min-h-11 items-center gap-0.5 font-semibold text-rust [overflow-wrap:anywhere] hover:underline sm:min-h-9"
             >
-              <X className="size-3.5" />
-            </Button>
+              {name}
+              <ChevronRight className="size-4 shrink-0" aria-hidden />
+            </Link>
+          ) : (
+            <p className="flex min-h-11 items-center font-semibold text-ink [overflow-wrap:anywhere] sm:min-h-9">
+              {name}
+            </p>
           )}
-        </span>
+          {detail}
+        </div>
+        {locked ? null : (
+          // It takes the customer off the record; it does not delete the customer. Calling
+          // it "Löschen" told a screen reader otherwise, and put a second button of that
+          // name beside the one that really does delete.
+          <Button size="icon" variant="ghost" aria-label={t('action.remove')} onClick={onClear}>
+            <X className="size-4" />
+          </Button>
+        )}
       </div>
     )
   }

@@ -32,6 +32,26 @@ test.describe('navigation', () => {
     await expect(page).toHaveURL(new RegExp(`/customers/${customerId}$`))
   })
 
+  test('an appointment leads to its customer and its animal', async ({ page, request }) => {
+    const { customerId, lastName } = await seedCustomer(request)
+    const name = `Pepper-${Date.now() % 1e6}`
+    const patientId = await seedPatient(request, customerId, name)
+    const { appointmentId } = await seedTreatment(request, patientId)
+
+    await signIn(page, `/appointments/${appointmentId}`)
+    // One customer, one block: the name leads there, the address — the drive there — under it.
+    const customer = page.getByRole('link', { name: new RegExp(`${lastName}$`) })
+    await expect(page.getByRole('link', { name: 'Musterweg 5, 12345 Musterstadt' })).toBeVisible()
+    await customer.click()
+    await expect(page).toHaveURL(new RegExp(`/customers/${customerId}$`))
+    await page.getByRole('link', { name: /^Zurück: / }).click()
+    await expect(page).toHaveURL(new RegExp(`/appointments/${appointmentId}`))
+
+    // The animal's name at the top of its tab leads to its record.
+    await page.getByRole('link', { name, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`/patients/${patientId}$`))
+  })
+
   test('a page opened directly offers its own parent', async ({ page, request }) => {
     const { customerId } = await seedCustomer(request)
     const patientId = await seedPatient(request, customerId)
