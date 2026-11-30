@@ -720,6 +720,7 @@
   },
   "reminders": {
     "title": "Mitbringen",
+    "add": "Medikament hinzufügen",
     "hint": "Medikamente, um die der Kunde gebeten hat — noch nicht abgegeben, keinem Tier zugeordnet. Am Termin als Position übernehmen.",
     "pickerPlaceholder": "Medikament suchen …",
     "packingListLink": "Packliste",

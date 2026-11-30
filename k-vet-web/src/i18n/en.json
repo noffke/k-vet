@@ -720,6 +720,7 @@
   },
   "reminders": {
     "title": "To bring",
+    "add": "Add a drug",
     "hint": "Drugs the customer asked for — not dispensed yet, for no animal yet. Take them into a position at the visit.",
     "pickerPlaceholder": "Search a drug …",
     "packingListLink": "Packing list",

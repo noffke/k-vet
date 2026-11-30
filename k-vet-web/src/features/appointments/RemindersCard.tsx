@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { BriefcaseMedical, PackageX, Pill, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { BriefcaseMedical, PackageX, Pill, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
@@ -27,6 +27,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/field'
 import { useAutoSave } from '@/lib/autosave'
 import { dispenseRuleText, refusalText } from '@/lib/dispense'
+import { todayIso } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
 import { refusalKey } from '@/lib/refusal'
 import { scheduleOf } from '@/lib/schedule'
@@ -44,6 +45,10 @@ interface RemindersCardProps {
  * phoned in — kept on the appointment instead of on a slip of paper. A reminder dispenses
  * nothing and names no animal; on the day "Als Position übernehmen" makes it a line of the
  * treatment, booked from the lots like a picked drug.
+ *
+ * Only where it can still matter (2026-11-30): an appointment without a date or from today on —
+ * or one that already has something on it. A visit that is over, with nothing to bring, shows
+ * no card. Its search stays folded away until "Medikament hinzufügen" asks for it.
  */
 export function RemindersCard({ appointmentId, treatmentId, startsAt }: RemindersCardProps) {
   const { t } = useTranslation()
@@ -58,6 +63,16 @@ export function RemindersCard({ appointmentId, treatmentId, startsAt }: Reminder
   const create = useCreateReminder({ mutation: { onSuccess: changed, onError: refused } })
   const rows = reminders.data ?? []
   const day = startsAt ? scheduleOf(startsAt).date : null
+  const [searching, setSearching] = useState(false)
+  const search = useRef<HTMLInputElement | null>(null)
+  useEffect(() => {
+    if (searching) search.current?.focus()
+  }, [searching])
+
+  // Undated (a stub, still ahead) or from today on; a past visit only with something on it —
+  // and not before that is known, or the card would flash on every past appointment.
+  const ahead = day === null || day >= todayIso()
+  if (!ahead && (reminders.isPending || rows.length === 0)) return null
 
   return (
     <section className="mt-6 rounded-card border border-line bg-surface p-4">
@@ -66,17 +81,28 @@ export function RemindersCard({ appointmentId, treatmentId, startsAt }: Reminder
           <BriefcaseMedical className="size-4 text-rust" aria-hidden />
           {t('reminders.title')}
         </h2>
-        {day && rows.some((row) => !row.taken_item_id) ? (
-          <Link
-            to="/packing-list"
-            search={{ date: day }}
-            className="text-sm text-rust underline-offset-2 hover:underline"
+        <div className="flex flex-wrap items-center gap-x-3">
+          {day && rows.some((row) => !row.taken_item_id) ? (
+            <Link
+              to="/packing-list"
+              search={{ date: day }}
+              className="text-sm text-rust underline-offset-2 hover:underline"
+            >
+              {t('reminders.packingListLink')}
+            </Link>
+          ) : null}
+          <Button
+            size="small"
+            variant="ghost"
+            aria-expanded={searching}
+            onClick={() => setSearching((open) => !open)}
           >
-            {t('reminders.packingListLink')}
-          </Link>
-        ) : null}
+            <Plus className="size-4" />
+            {t('reminders.add')}
+          </Button>
+        </div>
       </div>
-      <p className="mt-0.5 text-xs text-ink-faint">{t('reminders.hint')}</p>
+      {searching ? <p className="mt-0.5 text-xs text-ink-faint">{t('reminders.hint')}</p> : null}
       {rows.length > 0 ? (
         <ul className="mt-2 flex flex-col gap-2">
           {rows.map((reminder) => (
@@ -89,18 +115,22 @@ export function RemindersCard({ appointmentId, treatmentId, startsAt }: Reminder
           ))}
         </ul>
       ) : null}
-      {/* Under the list, as everywhere a list is built from the picker. */}
-      <div className="mt-3">
-        <ItemPicker
-          drugsOnly
-          placeholder={t('reminders.pickerPlaceholder')}
-          disabled={create.isPending}
-          // No quantity: the drug starts at what it allows — one unit, else one step.
-          onPick={(item) =>
-            create.mutate({ id: appointmentId, data: { drug_packaging_id: item.id } })
-          }
-        />
-      </div>
+      {/* Under the list, as everywhere a list is built from the picker; open for the next drug
+          until the button folds it away again. */}
+      {searching ? (
+        <div className="mt-3">
+          <ItemPicker
+            drugsOnly
+            inputRef={search}
+            placeholder={t('reminders.pickerPlaceholder')}
+            disabled={create.isPending}
+            // No quantity: the drug starts at what it allows — one unit, else one step.
+            onPick={(item) =>
+              create.mutate({ id: appointmentId, data: { drug_packaging_id: item.id } })
+            }
+          />
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -20,6 +20,10 @@ test.describe('Mitbringen', () => {
     const { drugName } = await seedDrug(request)
 
     await signIn(page, `/appointments/${appointmentId}`)
+    // The search is folded away until it is asked for.
+    await expect(page.getByPlaceholder('Medikament suchen …')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Medikament hinzufügen' }).click()
+    await expect(page.getByPlaceholder('Medikament suchen …')).toBeFocused()
     await page.getByPlaceholder('Medikament suchen …').fill(drugName)
     await page
       .getByRole('option', { name: /· 100 ml/ })
@@ -71,6 +75,7 @@ test.describe('Mitbringen', () => {
     const { drugName } = await seedDrug(request, { unit: 'Tablette' })
 
     await signIn(page, `/appointments/${appointmentId}`)
+    await page.getByRole('button', { name: 'Medikament hinzufügen' }).click()
     await page.getByPlaceholder('Medikament suchen …').fill(drugName)
     await page
       .getByRole('option', { name: new RegExp(drugName) })
@@ -81,5 +86,45 @@ test.describe('Mitbringen', () => {
     const quantity = row.getByLabel('Menge')
     await expect(quantity).toHaveValue('10')
     await expectInside(row.getByText('Tablette', { exact: true }), quantity)
+  })
+
+  // Only where it can still matter (2026-11-30): ahead or undated, or already holding something.
+  test('shows on an appointment still ahead, not on one that is over with nothing to bring', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    const { packagingId } = await seedDrug(request)
+    const appointment = async (startsAt: string | null) =>
+      (
+        await (
+          await request.post('/api/appointments', {
+            data: { starts_at: startsAt, customer_id: customerId },
+          })
+        ).json()
+      ).id as number
+    const lastWeek = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()
+    const card = page.getByRole('heading', { name: 'Mitbringen' })
+
+    // Over, and nothing was asked for: no card.
+    const past = await appointment(lastWeek)
+    await signIn(page, `/appointments/${past}`)
+    await expect(page.getByLabel('Uhrzeit')).toBeVisible()
+    await expect(page.getByRole('link', { name: /^Zurück: / })).toBeVisible()
+    await expect(card).toHaveCount(0)
+
+    // Over, but something was put on it: it stays, to be taken into a position.
+    const asked = await request.post(`/api/appointments/${past}/reminders`, {
+      data: { drug_packaging_id: packagingId },
+    })
+    expect(asked.ok()).toBe(true)
+    await page.reload()
+    await expect(card).toBeVisible()
+
+    // A stub without a date is still ahead: the card, its search folded away.
+    await page.goto(`/appointments/${await appointment(null)}`)
+    await expect(card).toBeVisible()
+    await expect(page.getByPlaceholder('Medikament suchen …')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Medikament hinzufügen' })).toBeVisible()
   })
 })
