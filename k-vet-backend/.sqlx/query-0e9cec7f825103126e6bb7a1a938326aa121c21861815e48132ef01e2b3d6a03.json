@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,\n                  appointment.customer_id,\n                  concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,\n                  customer.home_street AS \"home_street?\", customer.home_zip AS \"home_zip?\",\n                  customer.home_city AS \"home_city?\", customer.home_country AS \"home_country?\",\n                  appointment.created_at, appointment.updated_at,\n                  treatment.id AS treatment_id,\n                  ARRAY(SELECT patient.name FROM patient_treatment\n                        JOIN patient ON patient.id = patient_treatment.patient_id\n                        WHERE patient_treatment.treatment_id = treatment.id\n                          AND patient.name IS NOT NULL\n                        ORDER BY patient.name) AS \"patient_names!\",\n                  (EXISTS (SELECT 1 FROM treatment_item\n                           WHERE treatment_item.treatment_id = treatment.id)\n                   AND NOT EXISTS (SELECT 1 FROM invoice\n                                   WHERE invoice.treatment_id = treatment.id\n                                     AND invoice.status <> 'cancelled')) AS \"unbilled!\",\n                  COALESCE((SELECT invoice_pdf_out_of_date(invoice.id) FROM invoice\n                            WHERE invoice.treatment_id = treatment.id\n                              AND invoice.status <> 'cancelled'), false) AS \"pdf_stale!\",\n                  (SELECT count(*) FROM appointment_reminder\n                    WHERE appointment_reminder.appointment_id = appointment.id\n                      AND appointment_reminder.taken_item_id IS NULL) AS \"reminder_count!\",\n                  appointment.calendar_origin = 'phone' AS \"from_phone!\",\n                  appointment.calendar_title, appointment.calendar_hidden\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           LEFT JOIN customer ON customer.id = appointment.customer_id\n           -- Whose visit and which animals, now that the list shows those instead of the note;\n           -- the note is still searched.\n           WHERE ($4::bigint IS NULL OR appointment.customer_id = $4)\n             AND ($5::text IS NULL\n                  OR ($5 = 'upcoming'\n                      AND (appointment.starts_at IS NULL OR appointment.starts_at >= $6))\n                  OR ($5 = 'past' AND appointment.starts_at < $6)\n                  OR ($5 = 'today' AND appointment.starts_at >= $6 AND appointment.starts_at < $7))\n             AND ($1::text IS NULL\n                  OR appointment.note ILIKE '%' || $1 || '%'\n                  OR concat_ws(' ', customer.first_name, customer.last_name) ILIKE '%' || $1 || '%'\n                  OR EXISTS (SELECT 1 FROM patient_treatment\n                             JOIN patient ON patient.id = patient_treatment.patient_id\n                             WHERE patient_treatment.treatment_id = treatment.id\n                               AND patient.name ILIKE '%' || $1 || '%'))\n           -- What is coming reads forwards, the undated drafts first; everything else\n           -- backwards from the newest.\n           ORDER BY\n             CASE WHEN $5 IN ('upcoming', 'today') THEN appointment.starts_at END ASC NULLS FIRST,\n             CASE WHEN $5 IS NULL OR $5 = 'past' THEN appointment.starts_at END\n               DESC NULLS FIRST,\n             appointment.id DESC\n           LIMIT $2 OFFSET $3",
+  "query": "SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,\n                  appointment.customer_id,\n                  concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,\n                  customer.home_street AS \"home_street?\", customer.home_zip AS \"home_zip?\",\n                  customer.home_city AS \"home_city?\", customer.home_country AS \"home_country?\",\n                  customer.address_note AS \"address_note?\",\n                  appointment.created_at, appointment.updated_at,\n                  treatment.id AS treatment_id,\n                  ARRAY(SELECT patient.name FROM patient_treatment\n                        JOIN patient ON patient.id = patient_treatment.patient_id\n                        WHERE patient_treatment.treatment_id = treatment.id\n                          AND patient.name IS NOT NULL\n                        ORDER BY patient.name) AS \"patient_names!\",\n                  (EXISTS (SELECT 1 FROM treatment_item\n                           WHERE treatment_item.treatment_id = treatment.id)\n                   AND NOT EXISTS (SELECT 1 FROM invoice\n                                   WHERE invoice.treatment_id = treatment.id\n                                     AND invoice.status <> 'cancelled')) AS \"unbilled!\",\n                  COALESCE((SELECT invoice_pdf_out_of_date(invoice.id) FROM invoice\n                            WHERE invoice.treatment_id = treatment.id\n                              AND invoice.status <> 'cancelled'), false) AS \"pdf_stale!\",\n                  (SELECT count(*) FROM appointment_reminder\n                    WHERE appointment_reminder.appointment_id = appointment.id\n                      AND appointment_reminder.taken_item_id IS NULL) AS \"reminder_count!\",\n                  appointment.calendar_origin = 'phone' AS \"from_phone!\",\n                  appointment.calendar_title, appointment.calendar_hidden\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           LEFT JOIN customer ON customer.id = appointment.customer_id\n           -- Whose visit and which animals, now that the list shows those instead of the note;\n           -- the note is still searched.\n           WHERE ($4::bigint IS NULL OR appointment.customer_id = $4)\n             AND ($5::text IS NULL\n                  OR ($5 = 'upcoming'\n                      AND (appointment.starts_at IS NULL OR appointment.starts_at >= $6))\n                  OR ($5 = 'past' AND appointment.starts_at < $6)\n                  OR ($5 = 'today' AND appointment.starts_at >= $6 AND appointment.starts_at < $7))\n             AND ($1::text IS NULL\n                  OR appointment.note ILIKE '%' || $1 || '%'\n                  OR concat_ws(' ', customer.first_name, customer.last_name) ILIKE '%' || $1 || '%'\n                  OR EXISTS (SELECT 1 FROM patient_treatment\n                             JOIN patient ON patient.id = patient_treatment.patient_id\n                             WHERE patient_treatment.treatment_id = treatment.id\n                               AND patient.name ILIKE '%' || $1 || '%'))\n           -- What is coming reads forwards, the undated drafts first; everything else\n           -- backwards from the newest.\n           ORDER BY\n             CASE WHEN $5 IN ('upcoming', 'today') THEN appointment.starts_at END ASC NULLS FIRST,\n             CASE WHEN $5 IS NULL OR $5 = 'past' THEN appointment.starts_at END\n               DESC NULLS FIRST,\n             appointment.id DESC\n           LIMIT $2 OFFSET $3",
   "describe": {
     "columns": [
       {
@@ -110,6 +110,17 @@
       },
       {
         "ordinal": 10,
+        "name": "address_note?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "customer",
+            "name": "address_note"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -120,7 +131,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -131,7 +142,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "treatment_id",
         "type_info": "Int8",
         "origin": {
@@ -142,37 +153,37 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "patient_names!",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "unbilled!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "pdf_stale!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "reminder_count!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "from_phone!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "calendar_title",
         "type_info": "Text",
         "origin": {
@@ -183,7 +194,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "calendar_hidden",
         "type_info": "Bool",
         "origin": {
@@ -216,6 +227,7 @@
       true,
       true,
       true,
+      true,
       false,
       false,
       false,
@@ -228,5 +240,5 @@
       false
     ]
   },
-  "hash": "eea5d48b283ab9af7a61789b31458ed2f25e5340e9cce492732cf68b6120090b"
+  "hash": "0e9cec7f825103126e6bb7a1a938326aa121c21861815e48132ef01e2b3d6a03"
 }

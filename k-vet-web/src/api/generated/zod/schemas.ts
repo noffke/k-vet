@@ -45,7 +45,8 @@ export const ListAppointmentsResponseItem = zod.object({
   "street": zod.string().nullish(),
   "zip": zod.string().nullish(),
   "city": zod.string().nullish(),
-  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.')
+  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.'),
+  "note": zod.string().nullish().describe('The customer\'s "Anmerkung Adresse": how to get there.')
 }).describe('Where the visit goes: the customer\'s home address, as on the appointment\'s page and in\nthe phone calendar\'s LOCATION — the upcoming list shows it with a route in Google Maps.\nAbsent without a customer.'),zod.null()]).optional(),
   "patient_names": zod.array(zod.string()).describe('The animals on its treatment, by name — what tells two appointments of one customer\napart in the list. A past visit keeps naming an animal that has since died.'),
   "draft": zod.boolean().describe('`true` while mandatory fields are missing — excluded from billing flows.'),
@@ -80,7 +81,8 @@ export const CreateAppointmentResponse = zod.object({
   "street": zod.string().nullish(),
   "zip": zod.string().nullish(),
   "city": zod.string().nullish(),
-  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.')
+  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.'),
+  "note": zod.string().nullish().describe('The customer\'s "Anmerkung Adresse": how to get there.')
 }).describe('Where the visit goes: the customer\'s home address, as on the appointment\'s page and in\nthe phone calendar\'s LOCATION — the upcoming list shows it with a route in Google Maps.\nAbsent without a customer.'),zod.null()]).optional(),
   "patient_names": zod.array(zod.string()).describe('The animals on its treatment, by name — what tells two appointments of one customer\napart in the list. A past visit keeps naming an animal that has since died.'),
   "draft": zod.boolean().describe('`true` while mandatory fields are missing — excluded from billing flows.'),
@@ -111,7 +113,8 @@ export const GetAppointmentResponse = zod.object({
   "street": zod.string().nullish(),
   "zip": zod.string().nullish(),
   "city": zod.string().nullish(),
-  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.')
+  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.'),
+  "note": zod.string().nullish().describe('The customer\'s "Anmerkung Adresse": how to get there.')
 }).describe('Where the visit goes: the customer\'s home address, as on the appointment\'s page and in\nthe phone calendar\'s LOCATION — the upcoming list shows it with a route in Google Maps.\nAbsent without a customer.'),zod.null()]).optional(),
   "patient_names": zod.array(zod.string()).describe('The animals on its treatment, by name — what tells two appointments of one customer\napart in the list. A past visit keeps naming an animal that has since died.'),
   "draft": zod.boolean().describe('`true` while mandatory fields are missing — excluded from billing flows.'),
@@ -156,7 +159,8 @@ export const PatchAppointmentResponse = zod.object({
   "street": zod.string().nullish(),
   "zip": zod.string().nullish(),
   "city": zod.string().nullish(),
-  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.')
+  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.'),
+  "note": zod.string().nullish().describe('The customer\'s "Anmerkung Adresse": how to get there.')
 }).describe('Where the visit goes: the customer\'s home address, as on the appointment\'s page and in\nthe phone calendar\'s LOCATION — the upcoming list shows it with a route in Google Maps.\nAbsent without a customer.'),zod.null()]).optional(),
   "patient_names": zod.array(zod.string()).describe('The animals on its treatment, by name — what tells two appointments of one customer\napart in the list. A past visit keeps naming an animal that has since died.'),
   "draft": zod.boolean().describe('`true` while mandatory fields are missing — excluded from billing flows.'),
@@ -208,7 +212,8 @@ export const DuplicateAppointmentResponse = zod.object({
   "street": zod.string().nullish(),
   "zip": zod.string().nullish(),
   "city": zod.string().nullish(),
-  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.')
+  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.'),
+  "note": zod.string().nullish().describe('The customer\'s "Anmerkung Adresse": how to get there.')
 }).describe('Where the visit goes: the customer\'s home address, as on the appointment\'s page and in\nthe phone calendar\'s LOCATION — the upcoming list shows it with a route in Google Maps.\nAbsent without a customer.'),zod.null()]).optional(),
   "patient_names": zod.array(zod.string()).describe('The animals on its treatment, by name — what tells two appointments of one customer\napart in the list. A past visit keeps naming an animal that has since died.'),
   "draft": zod.boolean().describe('`true` while mandatory fields are missing — excluded from billing flows.'),
@@ -408,6 +413,7 @@ export const PatchCustomerEmailResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -461,6 +467,7 @@ export const ListCustomersResponseItem = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -508,6 +515,7 @@ export const CreateCustomerResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -558,6 +566,7 @@ export const GetCustomerResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -614,7 +623,8 @@ export const PatchCustomerBody = zod.object({
   "invoice_country": zod.string().nullish(),
   "phone": zod.string().nullish(),
   "mobile": zod.string().nullish(),
-  "warning_remark": zod.string().nullish()
+  "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish()
 })
 
 export const PatchCustomerResponse = zod.object({
@@ -646,6 +656,7 @@ export const PatchCustomerResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -696,6 +707,7 @@ export const ArchiveCustomerResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -751,6 +763,7 @@ export const AddCustomerEmailResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -821,6 +834,7 @@ export const UnarchiveCustomerResponse = zod.object({
   "mobile_display": zod.string().nullish(),
   "from_phone": zod.boolean().describe('Made in the phone\'s address book (migration 0037); completed in k-vet.'),
   "warning_remark": zod.string().nullish(),
+  "address_note": zod.string().nullish().describe('"Anmerkung Adresse": how to get there — parking, the gate, where the flat is.'),
   "archived": zod.boolean(),
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
@@ -5176,7 +5190,8 @@ export const MoveAnimalToOwnAppointmentResponse = zod.object({
   "street": zod.string().nullish(),
   "zip": zod.string().nullish(),
   "city": zod.string().nullish(),
-  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.')
+  "country": zod.string().nullish().describe('ISO 3166-1 alpha-2; absent means `[invoice] default_country`.'),
+  "note": zod.string().nullish().describe('The customer\'s "Anmerkung Adresse": how to get there.')
 }).describe('Where the visit goes: the customer\'s home address, as on the appointment\'s page and in\nthe phone calendar\'s LOCATION — the upcoming list shows it with a route in Google Maps.\nAbsent without a customer.'),zod.null()]).optional(),
   "patient_names": zod.array(zod.string()).describe('The animals on its treatment, by name — what tells two appointments of one customer\napart in the list. A past visit keeps naming an animal that has since died.'),
   "draft": zod.boolean().describe('`true` while mandatory fields are missing — excluded from billing flows.'),

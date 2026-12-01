@@ -129,6 +129,7 @@
     "vat": "VAT",
     "vatPercent": "VAT",
     "warningRemark": "Warning",
+    "addressNote": "Address note",
     "weight": "Weight",
     "zip": "ZIP"
   },
@@ -852,7 +853,8 @@
   },
   "note": {
     "add": "Add a note",
-    "edit": "Edit {{label}}"
+    "edit": "Edit {{label}}",
+    "addAddress": "Add an address note"
   },
   "warning": {
     "add": "Add a warning"

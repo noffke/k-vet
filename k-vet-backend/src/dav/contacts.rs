@@ -41,6 +41,8 @@ pub struct ContactSource {
     pub zip: Option<String>,
     pub city: Option<String>,
     pub country: Option<String>,
+    /// "Anmerkung Adresse": how to get there.
+    pub address_note: Option<String>,
     /// The living animals' names, for the name shown.
     pub animals: Vec<String>,
     /// "Bello (Hund)" — name and species, never the breed — for the note.
@@ -149,6 +151,13 @@ pub fn contact_vcf(source: &ContactSource, link: &str) -> String {
     if let Some(second) = &source.second_name {
         note.push(format!("Auch: {second}"));
     }
+    if let Some(way) = source
+        .address_note
+        .as_deref()
+        .filter(|way| !way.trim().is_empty())
+    {
+        note.push(format!("Anfahrt: {}", way.trim()));
+    }
     if !source.animals_with_species.is_empty() {
         note.push(source.animals_with_species.join(", "));
     }
@@ -175,7 +184,7 @@ pub async fn sources(
                   NULLIF(concat_ws(' ', customer.second_first_name, customer.second_last_name), '')
                       AS second_name,
                   customer.phone, customer.mobile, customer.home_street, customer.home_zip,
-                  customer.home_city, customer.home_country,
+                  customer.home_city, customer.home_country, customer.address_note,
                   ARRAY(SELECT email FROM customer_email
                          WHERE customer_email.customer_id = customer.id ORDER BY id) AS "emails!",
                   ARRAY(SELECT patient.name FROM patient
@@ -214,6 +223,7 @@ pub async fn sources(
             zip: row.home_zip,
             city: row.home_city,
             country: row.home_country,
+            address_note: row.address_note,
             animals: row.animals,
             animals_with_species: row.animals_with_species,
         })
@@ -550,6 +560,7 @@ mod tests {
             zip: Some("12345".to_owned()),
             city: Some("Musterstadt".to_owned()),
             country: Some("DE".to_owned()),
+            address_note: Some("Hofeinfahrt links".to_owned()),
             animals: vec!["Bello".to_owned(), "Minka".to_owned()],
             animals_with_species: vec!["Bello (Hund)".to_owned(), "Minka (Katze)".to_owned()],
             ..ContactSource::default()
@@ -572,7 +583,9 @@ mod tests {
         assert!(vcf.contains("UID:kvet-customer-3\r\n"));
         let unfolded = vcf.replace("\r\n ", "");
         assert!(
-            unfolded.contains("NOTE:Auch: Max Mustermann\\nBello (Hund)\\, Minka (Katze)\\n"),
+            unfolded.contains(
+                "NOTE:Auch: Max Mustermann\\nAnfahrt: Hofeinfahrt links\\nBello (Hund)\\, Minka (Katze)\\n"
+            ),
             "{unfolded}"
         );
         assert!(!vcf.contains("Labrador"));

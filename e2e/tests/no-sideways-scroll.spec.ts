@@ -63,6 +63,8 @@ test('no screen scrolls sideways, with long names everywhere', async ({ page, re
   await patch(request, `/api/customers/${customerId}`, {
     first_name: 'Anna-Katharina',
     last_name: `${LONG.lastName}-${stamp()}`,
+    address_note:
+      'Hofeinfahrt links neben der Scheune, dann hinter dem Wohnhaus durch den Garten bis zur Hintertür-Klingel „Gästewohnung-Dachgeschoss“',
   })
   await post(request, `/api/customers/${customerId}/emails`, {
     email: LONG.email,

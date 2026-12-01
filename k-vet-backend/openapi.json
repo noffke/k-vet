@@ -6411,6 +6411,13 @@
               "null"
             ]
           },
+          "address_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "\"Anmerkung Adresse\": how to get there — parking, the gate, where the flat is."
+          },
           "archived": {
             "type": "boolean"
           },
@@ -8217,6 +8224,12 @@
             ]
           },
           "warning_remark": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address_note": {
             "type": [
               "string",
               "null"
@@ -11041,6 +11054,13 @@
               "null"
             ],
             "description": "ISO 3166-1 alpha-2; absent means `[invoice] default_country`."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The customer's \"Anmerkung Adresse\": how to get there."
           }
         }
       }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT appointment.id, appointment.starts_at AS \"starts_at!\", appointment.updated_at,\n                  appointment.note, appointment.calendar_uid, appointment.calendar_href,\n                  appointment.calendar_title,\n                  NULLIF(concat_ws(' ', customer.first_name, customer.last_name), '')\n                      AS customer_name,\n                  customer.phone, customer.home_street, customer.home_zip, customer.home_city,\n                  ARRAY(SELECT patient.name || COALESCE(' (' || patient.species || ')', '')\n                          FROM patient_treatment\n                          JOIN patient ON patient.id = patient_treatment.patient_id\n                         WHERE patient_treatment.treatment_id = treatment.id\n                           AND patient.name IS NOT NULL\n                         ORDER BY patient.name) AS \"animals!\"\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           LEFT JOIN customer ON customer.id = appointment.customer_id\n           WHERE NOT appointment.draft AND appointment.starts_at IS NOT NULL\n             AND NOT appointment.calendar_hidden\n             AND ($1::timestamptz IS NULL OR appointment.starts_at >= $1)\n             AND ($2::text IS NULL\n                  OR COALESCE(appointment.calendar_href, 'kvet-' || appointment.id || '.ics') = $2)\n           ORDER BY appointment.starts_at, appointment.id",
+  "query": "SELECT appointment.id, appointment.starts_at AS \"starts_at!\", appointment.updated_at,\n                  appointment.note, appointment.calendar_uid, appointment.calendar_href,\n                  appointment.calendar_title,\n                  NULLIF(concat_ws(' ', customer.first_name, customer.last_name), '')\n                      AS customer_name,\n                  customer.phone, customer.home_street, customer.home_zip, customer.home_city,\n                  customer.address_note,\n                  ARRAY(SELECT patient.name || COALESCE(' (' || patient.species || ')', '')\n                          FROM patient_treatment\n                          JOIN patient ON patient.id = patient_treatment.patient_id\n                         WHERE patient_treatment.treatment_id = treatment.id\n                           AND patient.name IS NOT NULL\n                         ORDER BY patient.name) AS \"animals!\"\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           LEFT JOIN customer ON customer.id = appointment.customer_id\n           WHERE NOT appointment.draft AND appointment.starts_at IS NOT NULL\n             AND NOT appointment.calendar_hidden\n             AND ($1::timestamptz IS NULL OR appointment.starts_at >= $1)\n             AND ($2::text IS NULL\n                  OR COALESCE(appointment.calendar_href, 'kvet-' || appointment.id || '.ics') = $2)\n           ORDER BY appointment.starts_at, appointment.id",
   "describe": {
     "columns": [
       {
@@ -132,6 +132,17 @@
       },
       {
         "ordinal": 12,
+        "name": "address_note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "customer",
+            "name": "address_note"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
         "name": "animals!",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -156,8 +167,9 @@
       true,
       true,
       true,
+      true,
       null
     ]
   },
-  "hash": "9be874b0d8e9fd5079a19fe76e1c3874ead3be3046f3f21b13df6d23786addd7"
+  "hash": "69b8ec1ab1dba48306a709f839a672c70776ca83b265aeeff35d552764252656"
 }

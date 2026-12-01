@@ -53,4 +53,6 @@ export interface PatchCustomer {
   mobile?: string | null;
   /** @nullable */
   warning_remark?: string | null;
+  /** @nullable */
+  address_note?: string | null;
 }

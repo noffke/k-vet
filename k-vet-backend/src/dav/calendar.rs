@@ -41,6 +41,8 @@ pub struct EventSource {
     pub street: Option<String>,
     pub zip: Option<String>,
     pub city: Option<String>,
+    /// The customer's "Anmerkung Adresse": how to get there.
+    pub address_note: Option<String>,
     /// "Bello (Hund)" — the name and the species, never the breed.
     pub animals: Vec<String>,
     /// "20 ml Metacam – für Bello".
@@ -80,6 +82,14 @@ pub fn event_ics(source: &EventSource, duration_minutes: u32, link: &str) -> Str
     let mut description = Vec::new();
     if let Some(phone) = source.phone.as_deref().filter(|phone| !phone.is_empty()) {
         description.push(format!("Tel. {phone}"));
+    }
+    // Where to park, which gate — read on the way there, so right under the number.
+    if let Some(way) = source
+        .address_note
+        .as_deref()
+        .filter(|way| !way.trim().is_empty())
+    {
+        description.push(format!("Anfahrt: {}", way.trim()));
     }
     if let Some(note) = source
         .note
@@ -153,6 +163,7 @@ pub async fn sources(
                   NULLIF(concat_ws(' ', customer.first_name, customer.last_name), '')
                       AS customer_name,
                   customer.phone, customer.home_street, customer.home_zip, customer.home_city,
+                  customer.address_note,
                   ARRAY(SELECT patient.name || COALESCE(' (' || patient.species || ')', '')
                           FROM patient_treatment
                           JOIN patient ON patient.id = patient_treatment.patient_id
@@ -215,6 +226,7 @@ pub async fn sources(
             street: row.home_street,
             zip: row.home_zip,
             city: row.home_city,
+            address_note: row.address_note,
             animals: row.animals,
             reminders: reminders.remove(&row.id).unwrap_or_default(),
         })
@@ -545,6 +557,7 @@ mod tests {
             street: Some("Musterweg 5".to_owned()),
             zip: Some("12345".to_owned()),
             city: Some("Musterstadt".to_owned()),
+            address_note: Some("Tor hinten links, Parkplatz vor der Scheune".to_owned()),
             animals: vec!["Bello (Hund)".to_owned(), "Minka (Katze)".to_owned()],
             reminders: vec![reminder_line(
                 Decimal::from(20),
@@ -571,6 +584,13 @@ mod tests {
         assert_eq!(event.get_location(), Some("Musterweg 5, 12345 Musterstadt"));
         assert_eq!(event.get_uid(), Some("kvet-12"));
         let description = event.get_description().unwrap_or_default();
+        // How to get there, right under the number: read on the way.
+        assert!(
+            description.starts_with(
+                "Tel. 030 1234567\n\nAnfahrt: Tor hinten links, Parkplatz vor der Scheune\n\n"
+            ),
+            "{description}"
+        );
         assert!(description.contains("Tel. 030 1234567"), "{description}");
         assert!(
             description.contains("Hund ist ängstlich; Tor, hinten"),

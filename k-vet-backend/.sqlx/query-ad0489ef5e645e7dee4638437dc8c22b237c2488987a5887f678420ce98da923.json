@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT customer.id, customer.dav_uid, customer.dav_href, customer.first_name,\n                  customer.last_name, customer.company,\n                  NULLIF(concat_ws(' ', customer.second_first_name, customer.second_last_name), '')\n                      AS second_name,\n                  customer.phone, customer.mobile, customer.home_street, customer.home_zip,\n                  customer.home_city, customer.home_country,\n                  ARRAY(SELECT email FROM customer_email\n                         WHERE customer_email.customer_id = customer.id ORDER BY id) AS \"emails!\",\n                  ARRAY(SELECT patient.name FROM patient\n                         WHERE patient.customer_id = customer.id AND NOT patient.archived\n                           AND patient.date_of_death IS NULL AND patient.name IS NOT NULL\n                         ORDER BY patient.name) AS \"animals!\",\n                  ARRAY(SELECT patient.name || COALESCE(' (' || patient.species || ')', '')\n                          FROM patient\n                         WHERE patient.customer_id = customer.id AND NOT patient.archived\n                           AND patient.date_of_death IS NULL AND patient.name IS NOT NULL\n                         ORDER BY patient.name) AS \"animals_with_species!\"\n           FROM customer\n           WHERE NOT customer.archived\n             AND COALESCE(customer.last_name, customer.first_name, customer.company) IS NOT NULL\n             AND ($1::text IS NULL\n                  OR COALESCE(customer.dav_href, 'kvet-customer-' || customer.id || '.vcf') = $1)\n           ORDER BY customer.id",
+  "query": "SELECT customer.id, customer.dav_uid, customer.dav_href, customer.first_name,\n                  customer.last_name, customer.company,\n                  NULLIF(concat_ws(' ', customer.second_first_name, customer.second_last_name), '')\n                      AS second_name,\n                  customer.phone, customer.mobile, customer.home_street, customer.home_zip,\n                  customer.home_city, customer.home_country, customer.address_note,\n                  ARRAY(SELECT email FROM customer_email\n                         WHERE customer_email.customer_id = customer.id ORDER BY id) AS \"emails!\",\n                  ARRAY(SELECT patient.name FROM patient\n                         WHERE patient.customer_id = customer.id AND NOT patient.archived\n                           AND patient.date_of_death IS NULL AND patient.name IS NOT NULL\n                         ORDER BY patient.name) AS \"animals!\",\n                  ARRAY(SELECT patient.name || COALESCE(' (' || patient.species || ')', '')\n                          FROM patient\n                         WHERE patient.customer_id = customer.id AND NOT patient.archived\n                           AND patient.date_of_death IS NULL AND patient.name IS NOT NULL\n                         ORDER BY patient.name) AS \"animals_with_species!\"\n           FROM customer\n           WHERE NOT customer.archived\n             AND COALESCE(customer.last_name, customer.first_name, customer.company) IS NOT NULL\n             AND ($1::text IS NULL\n                  OR COALESCE(customer.dav_href, 'kvet-customer-' || customer.id || '.vcf') = $1)\n           ORDER BY customer.id",
   "describe": {
     "columns": [
       {
@@ -143,18 +143,29 @@
       },
       {
         "ordinal": 13,
+        "name": "address_note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "customer",
+            "name": "address_note"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
         "name": "emails!",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "animals!",
         "type_info": "TextArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "animals_with_species!",
         "type_info": "TextArray",
         "origin": "Expression"
@@ -179,10 +190,11 @@
       true,
       true,
       true,
+      true,
       null,
       null,
       null
     ]
   },
-  "hash": "2cef1ca51ab4687205b914f03acc99e3fbe05a0c8cec6fd07c873a83c588aeb5"
+  "hash": "ad0489ef5e645e7dee4638437dc8c22b237c2488987a5887f678420ce98da923"
 }

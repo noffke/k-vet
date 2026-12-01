@@ -76,6 +76,11 @@ export interface Customer {
   from_phone: boolean;
   /** @nullable */
   warning_remark?: string | null;
+  /**
+     * "Anmerkung Adresse": how to get there — parking, the gate, where the flat is.
+     * @nullable
+     */
+  address_note?: string | null;
   archived: boolean;
   draft: boolean;
   missing_fields: string[];

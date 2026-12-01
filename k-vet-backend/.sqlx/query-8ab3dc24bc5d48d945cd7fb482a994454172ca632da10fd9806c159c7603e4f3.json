@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, salutation AS \"salutation?: Salutation\", first_name, last_name,\n                  second_salutation AS \"second_salutation?: Salutation\", second_first_name,\n                  second_last_name, company, invoice_company,\n                  home_addon, home_street, home_zip, home_city, home_country,\n                  invoice_salutation AS \"invoice_salutation?: Salutation\", invoice_first_name,\n                  invoice_last_name, invoice_addon, invoice_street, invoice_zip, invoice_city,\n                  invoice_country,\n                  phone, mobile, dav_origin, warning_remark, archived, draft,\n                  has_invoice_address, has_second_name, created_at, updated_at\n           FROM customer WHERE id = $1",
+  "query": "SELECT id, salutation AS \"salutation?: Salutation\", first_name, last_name,\n                  second_salutation AS \"second_salutation?: Salutation\", second_first_name,\n                  second_last_name, company, invoice_company,\n                  home_addon, home_street, home_zip, home_city, home_country,\n                  invoice_salutation AS \"invoice_salutation?: Salutation\", invoice_first_name,\n                  invoice_last_name, invoice_addon, invoice_street, invoice_zip, invoice_city,\n                  invoice_country,\n                  phone, mobile, dav_origin, warning_remark, address_note, archived, draft,\n                  has_invoice_address, has_second_name, created_at, updated_at\n           FROM customer WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -324,6 +324,17 @@
       },
       {
         "ordinal": 26,
+        "name": "address_note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "customer",
+            "name": "address_note"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
         "name": "archived",
         "type_info": "Bool",
         "origin": {
@@ -334,7 +345,7 @@
         }
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "draft",
         "type_info": "Bool",
         "origin": {
@@ -345,7 +356,7 @@
         }
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "has_invoice_address",
         "type_info": "Bool",
         "origin": {
@@ -356,7 +367,7 @@
         }
       },
       {
-        "ordinal": 29,
+        "ordinal": 30,
         "name": "has_second_name",
         "type_info": "Bool",
         "origin": {
@@ -367,7 +378,7 @@
         }
       },
       {
-        "ordinal": 30,
+        "ordinal": 31,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -378,7 +389,7 @@
         }
       },
       {
-        "ordinal": 31,
+        "ordinal": 32,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -421,6 +432,7 @@
       true,
       false,
       true,
+      true,
       false,
       false,
       false,
@@ -429,5 +441,5 @@
       false
     ]
   },
-  "hash": "589ddf9832cabdfbe68ce5857f152b043ff05815e2b3ee4279b8b0322b48e9d5"
+  "hash": "8ab3dc24bc5d48d945cd7fb482a994454172ca632da10fd9806c159c7603e4f3"
 }

@@ -129,6 +129,7 @@
     "vat": "USt.",
     "vatPercent": "USt.",
     "warningRemark": "Warnhinweis",
+    "addressNote": "Anmerkung Adresse",
     "weight": "Gewicht",
     "zip": "PLZ"
   },
@@ -852,7 +853,8 @@
   },
   "note": {
     "add": "Notiz hinzufügen",
-    "edit": "{{label}} bearbeiten"
+    "edit": "{{label}} bearbeiten",
+    "addAddress": "Anmerkung Adresse hinzufügen"
   },
   "warning": {
     "add": "Warnhinweis hinzufügen"

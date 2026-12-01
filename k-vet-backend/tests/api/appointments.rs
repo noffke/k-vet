@@ -938,7 +938,8 @@ async fn an_appointment_carries_the_address_it_goes_to() {
         .id();
 
     let address = json!({
-        "street": "Musterweg 5", "zip": "12345", "city": "Musterstadt", "country": null
+        "street": "Musterweg 5", "zip": "12345", "city": "Musterstadt", "country": null,
+        "note": null
     });
     let detail = app.get(&format!("/api/appointments/{visit}")).await.json();
     assert_eq!(detail["address"], address);

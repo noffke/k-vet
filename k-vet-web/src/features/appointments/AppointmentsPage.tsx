@@ -5,6 +5,7 @@ import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getListAppointmentsQueryKey, listAppointments } from '@/api/generated/endpoints'
 import type { Appointment, ListAppointmentsWhen } from '@/api/generated/model'
+import { AddressNoteMark } from '@/components/AddressNote'
 import { DataList, type DataListColumn } from '@/components/DataList'
 import { LoadMore } from '@/components/LoadMore'
 import { MapsLink } from '@/components/MapsLink'
@@ -181,7 +182,15 @@ export function AppointmentsPage() {
             // What is coming is driven to: the address under each visit, and the route to it in
             // Google Maps — the Maps app on the phone. What was needs neither.
             rowSubline={
-              upcoming ? (row) => (row.address ? addressLine(row.address) : null) : undefined
+              upcoming
+                ? (row) =>
+                    row.address ? (
+                      <span className="inline-flex flex-wrap items-center gap-x-1">
+                        {addressLine(row.address)}
+                        <AddressNoteMark note={row.address.note} />
+                      </span>
+                    ) : null
+                : undefined
             }
             rowActions={
               upcoming

@@ -358,6 +358,16 @@ export function CustomerDetailPage() {
               }}
             />
           </div>
+          {/* How to get there — parking, the gate, the flat at the back (2026-12-01): shown with
+              the address on every appointment and on the phone. */}
+          <NoteField
+            label={t('field.addressNote')}
+            addLabel={t('note.addAddress')}
+            value={record.address_note}
+            className="mt-2"
+            onChange={(address_note) => autoSave.set({ address_note })}
+            onCommit={() => void autoSave.flush()}
+          />
         </div>
 
         <TextField

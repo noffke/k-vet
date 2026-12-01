@@ -53,6 +53,8 @@ pub struct Customer {
     /// Made in the phone's address book (migration 0037); completed in k-vet.
     pub from_phone: bool,
     pub warning_remark: Option<String>,
+    /// "Anmerkung Adresse": how to get there — parking, the gate, where the flat is.
+    pub address_note: Option<String>,
     pub archived: bool,
     pub draft: bool,
     pub missing_fields: Vec<String>,
@@ -137,6 +139,8 @@ pub struct PatchCustomer {
     pub mobile: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub warning_remark: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub address_note: Option<Option<String>>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -364,7 +368,8 @@ pub async fn patch(
                phone              = CASE WHEN $44 THEN $45 ELSE phone END,
                warning_remark     = CASE WHEN $46 THEN $47 ELSE warning_remark END,
                draft              = $48,
-               mobile             = CASE WHEN $49 THEN $50 ELSE mobile END
+               mobile             = CASE WHEN $49 THEN $50 ELSE mobile END,
+               address_note       = CASE WHEN $51 THEN $52 ELSE address_note END
            WHERE id = $1"#,
         id,
         body.salutation.is_some(),
@@ -416,6 +421,8 @@ pub async fn patch(
         draft,
         mobile.is_some(),
         blank_to_null(&mobile),
+        body.address_note.is_some(),
+        blank_to_null(&body.address_note),
     )
     .execute(&mut *transaction)
     .await?;
@@ -570,7 +577,7 @@ pub async fn load(state: &AppState, id: i64) -> AppResult<Customer> {
                   invoice_salutation AS "invoice_salutation?: Salutation", invoice_first_name,
                   invoice_last_name, invoice_addon, invoice_street, invoice_zip, invoice_city,
                   invoice_country,
-                  phone, mobile, dav_origin, warning_remark, archived, draft,
+                  phone, mobile, dav_origin, warning_remark, address_note, archived, draft,
                   has_invoice_address, has_second_name, created_at, updated_at
            FROM customer WHERE id = $1"#,
         id,
@@ -688,6 +695,7 @@ pub async fn load(state: &AppState, id: i64) -> AppResult<Customer> {
         mobile: row.mobile,
         from_phone: row.dav_origin == "phone",
         warning_remark: row.warning_remark,
+        address_note: row.address_note,
         archived: row.archived,
         draft: row.draft,
         missing_fields,

@@ -566,3 +566,64 @@ async fn a_warning_remark_round_trips() {
 
     assert_eq!(saved["warning_remark"], "Hund beißt bei der Blutabnahme");
 }
+
+/// "Anmerkung Adresse" (2026-12-01): how to get there — kept with the customer, carried with the
+/// address on their appointments, and no move: the route is not asked of Google again.
+#[tokio::test]
+async fn an_address_note_round_trips_and_travels_with_the_appointments() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let id = common::seed_customer(&pool).await;
+    sqlx::query("UPDATE customer SET travel_distance_outdated = false WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("settled");
+
+    let saved = app
+        .patch(
+            &format!("/api/customers/{id}"),
+            json!({ "address_note": "Hofeinfahrt links, Wohnung hinten im Hof" }),
+        )
+        .await
+        .json();
+    assert_eq!(
+        saved["address_note"],
+        "Hofeinfahrt links, Wohnung hinten im Hof"
+    );
+    let outdated: bool =
+        sqlx::query_scalar("SELECT travel_distance_outdated FROM customer WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .expect("flag");
+    assert!(!outdated, "a note is not a move");
+
+    let appointment = app
+        .post(
+            "/api/appointments",
+            json!({ "starts_at": chrono::Utc::now(), "customer_id": id }),
+        )
+        .await
+        .json();
+    let appointment_id = appointment["id"].as_i64().unwrap_or_default();
+    let loaded = app
+        .get(&format!("/api/appointments/{appointment_id}"))
+        .await
+        .json();
+    assert_eq!(
+        loaded["address"]["note"],
+        "Hofeinfahrt links, Wohnung hinten im Hof"
+    );
+
+    // Emptied, it is no note at all.
+    let cleared = app
+        .patch(
+            &format!("/api/customers/{id}"),
+            json!({ "address_note": "   " }),
+        )
+        .await
+        .json();
+    assert_eq!(cleared["address_note"], serde_json::Value::Null);
+}

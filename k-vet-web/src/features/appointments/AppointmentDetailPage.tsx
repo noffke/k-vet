@@ -16,6 +16,7 @@ import {
   usePatchAppointment,
 } from '@/api/generated/endpoints'
 import type { Appointment, PriceMode, Treatment } from '@/api/generated/model'
+import { AddressWithNote } from '@/components/AddressNote'
 import { BackLink } from '@/components/BackLink'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { CustomerPicker } from '@/components/CustomerPicker'
@@ -271,20 +272,22 @@ export function AppointmentDetailPage() {
             // Where the house call goes: the address, opening the drive there in Google Maps.
             detail={
               record.customer_id && customer.data?.id === record.customer_id ? (
-                <MapsLink
-                  address={{
-                    street: customer.data.home_street,
-                    zip: customer.data.home_zip,
-                    city: customer.data.home_city,
-                    country: customer.data.home_country ?? default_country,
-                  }}
-                >
-                  {addressLine({
-                    street: customer.data.home_street,
-                    zip: customer.data.home_zip,
-                    city: customer.data.home_city,
-                  })}
-                </MapsLink>
+                <AddressWithNote note={customer.data.address_note}>
+                  <MapsLink
+                    address={{
+                      street: customer.data.home_street,
+                      zip: customer.data.home_zip,
+                      city: customer.data.home_city,
+                      country: customer.data.home_country ?? default_country,
+                    }}
+                  >
+                    {addressLine({
+                      street: customer.data.home_street,
+                      zip: customer.data.home_zip,
+                      city: customer.data.home_city,
+                    })}
+                  </MapsLink>
+                </AddressWithNote>
               ) : null
             }
           />

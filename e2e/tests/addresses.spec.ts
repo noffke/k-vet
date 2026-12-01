@@ -69,4 +69,40 @@ test.describe('customer addresses', () => {
     await expect(fromVisit).toHaveAttribute('href', new RegExp(drive))
     await expect(fromVisit).toHaveAttribute('target', '_blank')
   })
+
+  // "Anmerkung Adresse" (2026-12-01): how to get there, written on the customer, shown where the
+  // vet drives from.
+  test('an address note goes with the address to the appointment and the Termine list', async ({
+    page,
+    request,
+  }) => {
+    const { customerId, lastName } = await seedCustomer(request)
+    const { appointmentId } = await seedTreatment(request, await seedPatient(request, customerId))
+    const way = 'Hofeinfahrt links, Wohnung hinten im Hof'
+
+    await signIn(page, `/customers/${customerId}`)
+    await page.getByRole('button', { name: 'Anmerkung Adresse hinzufügen' }).click()
+    await page.getByLabel('Anmerkung Adresse', { exact: true }).fill(way)
+    await page.getByLabel('Telefon').click()
+    await expect(page.getByRole('status')).toHaveText('Gespeichert')
+    await expect(page.getByRole('button', { name: /^Anmerkung Adresse bearbeiten/ })).toContainText(
+      way,
+    )
+
+    // On the appointment: a signpost beside the address, the note its tooltip — and on a tap,
+    // for the phone that has no hover, the note itself.
+    await page.goto(`/appointments/${appointmentId}`)
+    const signpost = page.getByRole('button', { name: 'Anmerkung Adresse', exact: true })
+    await expect(signpost).toHaveAttribute('title', way)
+    await expect(page.getByText(way)).toHaveCount(0)
+    await signpost.click()
+    await expect(page.getByText(way)).toBeVisible()
+
+    // In the Termine list, the mark beside the address.
+    await page.goto('/appointments')
+    await page.getByPlaceholder('Suchen …').fill(lastName)
+    await expect(
+      page.getByLabel(`Anmerkung Adresse: ${way}`).filter({ visible: true }).first(),
+    ).toBeVisible()
+  })
 })

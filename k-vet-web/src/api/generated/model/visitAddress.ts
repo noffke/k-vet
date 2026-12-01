@@ -21,4 +21,9 @@ export interface VisitAddress {
      * @nullable
      */
   country?: string | null;
+  /**
+     * The customer's "Anmerkung Adresse": how to get there.
+     * @nullable
+     */
+  note?: string | null;
 }

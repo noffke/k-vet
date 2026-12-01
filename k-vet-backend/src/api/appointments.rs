@@ -70,6 +70,8 @@ pub struct VisitAddress {
     pub city: Option<String>,
     /// ISO 3166-1 alpha-2; absent means `[invoice] default_country`.
     pub country: Option<String>,
+    /// The customer's "Anmerkung Adresse": how to get there.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Default, Deserialize, ToSchema)]
@@ -106,6 +108,7 @@ struct Row {
     home_zip: Option<String>,
     home_city: Option<String>,
     home_country: Option<String>,
+    address_note: Option<String>,
     patient_names: Vec<String>,
     draft: bool,
     treatment_id: i64,
@@ -132,6 +135,7 @@ impl From<Row> for Appointment {
                 zip: row.home_zip,
                 city: row.home_city,
                 country: row.home_country,
+                note: row.address_note,
             }),
             patient_names: row.patient_names,
             draft: row.draft,
@@ -178,6 +182,7 @@ pub async fn list(
                   concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,
                   customer.home_street AS "home_street?", customer.home_zip AS "home_zip?",
                   customer.home_city AS "home_city?", customer.home_country AS "home_country?",
+                  customer.address_note AS "address_note?",
                   appointment.created_at, appointment.updated_at,
                   treatment.id AS treatment_id,
                   ARRAY(SELECT patient.name FROM patient_treatment
@@ -367,6 +372,7 @@ pub(crate) async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<Appointment>
                   concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,
                   customer.home_street AS "home_street?", customer.home_zip AS "home_zip?",
                   customer.home_city AS "home_city?", customer.home_country AS "home_country?",
+                  customer.address_note AS "address_note?",
                   appointment.created_at, appointment.updated_at,
                   treatment.id AS treatment_id,
                   ARRAY(SELECT patient.name FROM patient_treatment
