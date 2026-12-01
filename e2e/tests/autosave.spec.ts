@@ -10,14 +10,22 @@ test.describe('auto-save', () => {
   test('a customer field survives a reload without any save action', async ({ page, request }) => {
     const { customerId } = await seedCustomer(request)
     await signIn(page, `/customers/${customerId}`)
-    const warning = page.getByLabel('Warnhinweis')
+    // No box until it is asked for (2026-12-01).
+    await page.getByRole('button', { name: 'Warnhinweis hinzufügen' }).click()
+    const warning = page.getByLabel('Warnhinweis', { exact: true })
     await warning.fill('Hund beißt bei der Blutabnahme')
 
     // Wait for the indicator rather than a fixed delay: it is the app's own promise.
     await expect(page.getByRole('status')).toHaveText('Gespeichert')
 
     await page.reload()
-    await expect(page.getByLabel('Warnhinweis')).toHaveValue('Hund beißt bei der Blutabnahme')
+    // Kept — and read as text, a click away from typing again.
+    const written = page.getByRole('button', { name: /^Warnhinweis bearbeiten/ })
+    await expect(written).toContainText('Hund beißt bei der Blutabnahme')
+    await written.click()
+    await expect(page.getByLabel('Warnhinweis', { exact: true })).toHaveValue(
+      'Hund beißt bei der Blutabnahme',
+    )
   })
 
   test('leaving the page mid-typing keeps the last state', async ({ page, request }) => {

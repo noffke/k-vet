@@ -13,10 +13,11 @@ import {
   useListTreatmentItems,
 } from '@/api/generated/endpoints'
 import { BackLink } from '@/components/BackLink'
+import { NoteField } from '@/components/NoteField'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { CheckboxField, TextAreaField } from '@/components/ui/field'
+import { CheckboxField } from '@/components/ui/field'
 import { linesWithoutKm } from '@/features/treatments/travelKm'
 import { useLocaleFormat } from '@/lib/locale'
 import { useGoBack } from '@/lib/trail'
@@ -134,10 +135,13 @@ export function InvoiceCreatePage() {
           onChange={(event) => setIncludesFinding(event.target.checked)}
         />
         {/* Never printed on the invoice — say so, or it reads as a message to the customer. */}
-        <TextAreaField
+        <NoteField
           label={t('invoices.noteInternal')}
+          addLabel={t('invoices.addNoteInternal')}
           value={noteText}
-          onChange={(event) => setNote(event.target.value)}
+          // Kept with the invoice when it is created, not saved on its own.
+          onChange={(value) => setNote(value ?? '')}
+          onCommit={() => undefined}
         />
         <p className="numeric text-sm text-ink-soft">
           {t('treatments.total')}: {money(record.total_gross)}

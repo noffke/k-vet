@@ -34,6 +34,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
 import { LoadMore } from '@/components/LoadMore'
 import { MapsLink } from '@/components/MapsLink'
+import { NoteField } from '@/components/NoteField'
 import { PageHeader } from '@/components/PageHeader'
 import {
   ArchivedBadge,
@@ -45,7 +46,7 @@ import {
 } from '@/components/RecordBadges'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
-import { SelectField, TextAreaField, TextField } from '@/components/ui/field'
+import { SelectField, TextField } from '@/components/ui/field'
 import { WarningBanner } from '@/components/WarningBanner'
 import { useAutoSave } from '@/lib/autosave'
 import { useOperatorConfig } from '@/lib/config'
@@ -375,12 +376,13 @@ export function CustomerDetailPage() {
           onChange={(event) => autoSave.set({ mobile: event.target.value || null })}
           onBlur={() => void autoSave.flush()}
         />
-        <TextAreaField
+        <NoteField
           label={t('field.warningRemark')}
-          defaultValue={record.warning_remark ?? ''}
-          wrapperClassName="sm:col-span-2"
-          onChange={(event) => autoSave.set({ warning_remark: event.target.value || null })}
-          onBlur={() => void autoSave.flush()}
+          addLabel={t('warning.add')}
+          value={record.warning_remark}
+          className="sm:col-span-2"
+          onChange={(warning_remark) => autoSave.set({ warning_remark })}
+          onCommit={() => void autoSave.flush()}
         />
 
         {invoiceAddressVisible ? (

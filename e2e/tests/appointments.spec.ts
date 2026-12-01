@@ -14,6 +14,31 @@ import { expectNoSidewaysScroll, navigate, signIn } from './helpers'
  * to be lost — kept while the appointment is still waiting for its time.
  */
 test.describe('appointments', () => {
+  // The note is rarely written (2026-12-01): no box until it is asked for, then text.
+  test('a note is a button until written, then text a click away from editing', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    const { appointmentId } = await seedTreatment(request, await seedPatient(request, customerId))
+    await signIn(page, `/appointments/${appointmentId}`)
+
+    const note = page.getByLabel('Notiz', { exact: true })
+    await expect(note).toHaveCount(0)
+    await page.getByRole('button', { name: 'Notiz hinzufügen' }).click()
+    await expect(note).toBeFocused()
+    await note.fill('Klingel defekt — bitte anrufen')
+    await page.getByLabel('Uhrzeit').click()
+    await expect(page.getByRole('status')).toHaveText('Gespeichert')
+    await expect(note).toHaveCount(0)
+
+    await page.reload()
+    const written = page.getByRole('button', { name: /^Notiz bearbeiten/ })
+    await expect(written).toContainText('Klingel defekt — bitte anrufen')
+    await written.click()
+    await expect(note).toHaveValue('Klingel defekt — bitte anrufen')
+  })
+
   test('the customer is chosen first, and then only its animals are offered', async ({
     page,
     request,

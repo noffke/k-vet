@@ -21,6 +21,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { CustomerPicker } from '@/components/CustomerPicker'
 import { DateInput } from '@/components/DateInput'
 import { MapsLink } from '@/components/MapsLink'
+import { NoteField } from '@/components/NoteField'
 import { PageHeader } from '@/components/PageHeader'
 import {
   CalendarBadges,
@@ -32,7 +33,6 @@ import { SaveIndicator } from '@/components/SaveIndicator'
 import { TimeInput } from '@/components/TimeInput'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
-import { TextAreaField } from '@/components/ui/field'
 import { PhoneCalendarNotice } from '@/features/appointments/PhoneCalendarNotice'
 import { RemindersCard } from '@/features/appointments/RemindersCard'
 import { NewCustomerDialog } from '@/features/customers/NewCustomerDialog'
@@ -237,12 +237,14 @@ export function AppointmentDetailPage() {
           onChange={(next) => writeStartsAt(isoDate, next)}
           onBlur={() => void autoSave.flush()}
         />
-        <TextAreaField
+        {/* Rarely written: no box until it is asked for, then text until it is clicked. */}
+        <NoteField
           label={t('field.note')}
-          defaultValue={record.note ?? ''}
-          wrapperClassName="sm:col-span-2"
-          onChange={(event) => autoSave.set({ note: event.target.value || null })}
-          onBlur={() => void autoSave.flush()}
+          addLabel={t('note.add')}
+          value={record.note}
+          className="sm:col-span-2"
+          onChange={(note) => autoSave.set({ note })}
+          onCommit={() => void autoSave.flush()}
         />
 
         <div className="sm:col-span-2">

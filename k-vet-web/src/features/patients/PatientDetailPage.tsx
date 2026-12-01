@@ -24,12 +24,13 @@ import { ArchiveButton } from '@/components/ArchiveButton'
 import { BackLink } from '@/components/BackLink'
 import { DateInput } from '@/components/DateInput'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
+import { NoteField } from '@/components/NoteField'
 import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
-import { CheckboxField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
+import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { WarningBanner } from '@/components/WarningBanner'
 import { useAutoSave } from '@/lib/autosave'
 import { useLocaleFormat } from '@/lib/locale'
@@ -285,12 +286,13 @@ export function PatientDetailPage() {
             }}
           />
         </div>
-        <TextAreaField
+        <NoteField
           label={t('field.warningRemark')}
-          defaultValue={record.warning_remark ?? ''}
-          wrapperClassName="sm:col-span-2"
-          onChange={(event) => autoSave.set({ warning_remark: event.target.value || null })}
-          onBlur={() => void autoSave.flush()}
+          addLabel={t('warning.add')}
+          value={record.warning_remark}
+          className="sm:col-span-2"
+          onChange={(warning_remark) => autoSave.set({ warning_remark })}
+          onCommit={() => void autoSave.flush()}
         />
       </section>
 

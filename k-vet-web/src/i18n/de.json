@@ -330,6 +330,7 @@
     "noTemplateAvailable": "Keine Vorlage ist verfügbar — ihre Dateien fehlen im Vorlagenordner. Ohne E-Mail-Adresse lässt sich die Rechnung trotzdem freigeben.",
     "notSent": "Noch nicht versendet",
     "noteInternal": "Notiz (intern)",
+    "addNoteInternal": "Interne Notiz hinzufügen",
     "nothingPending": "Nichts offen — alles übergeben",
     "nothingToAccept": "Diese Behandlung hat keine Rechnung zum Freigeben.",
     "nothingToSend": "Diese Behandlung hat keine freigegebene Rechnung zum Versenden.",
@@ -848,5 +849,12 @@
   },
   "position": {
     "edit": "{{label}} ändern:"
+  },
+  "note": {
+    "add": "Notiz hinzufügen",
+    "edit": "{{label}} bearbeiten"
+  },
+  "warning": {
+    "add": "Warnhinweis hinzufügen"
   }
 }

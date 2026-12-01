@@ -101,6 +101,7 @@ test.describe('the invoice document', () => {
     await expect(page).toHaveURL(/\/treatments\/\d+\/invoice$/)
     await expect(page.getByLabel('Therapie und weiteres Vorgehen aufführen')).toBeChecked()
     // Written for the practice, not the customer — it must not reach the document.
+    await page.getByRole('button', { name: 'Interne Notiz hinzufügen' }).click()
     await page.getByLabel('Notiz (intern)').fill(INTERNAL_NOTE)
     const openedTab = page.context().waitForEvent('page')
     await page.getByRole('button', { name: 'Rechnung erstellen' }).click()

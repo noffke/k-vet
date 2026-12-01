@@ -143,7 +143,8 @@ test.describe('customers and patients', () => {
     const { customerId, lastName } = await seedCustomer(request)
     await signIn(page, `/customers/${customerId}`)
 
-    await page.getByLabel('Warnhinweis').fill('Hund beißt bei der Blutabnahme')
+    await page.getByRole('button', { name: 'Warnhinweis hinzufügen' }).click()
+    await page.getByLabel('Warnhinweis', { exact: true }).fill('Hund beißt bei der Blutabnahme')
     await expect(page.getByRole('status')).toHaveText('Gespeichert')
 
     // Prominent on the record ...
