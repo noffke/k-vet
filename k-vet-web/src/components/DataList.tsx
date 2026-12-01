@@ -106,19 +106,26 @@ export function DataList<T extends RowData>({
     getRowId,
   })
 
+  // The caller's spacing holds for these too: without it, an empty list sat right under the
+  // search box, while the same page with rows had its gap (2026-12-01).
   if (isLoading) {
-    return <p className="px-1 py-6 text-sm text-ink-faint">{t('list.loading')}</p>
+    return <p className={cn('px-1 py-6 text-sm text-ink-faint', className)}>{t('list.loading')}</p>
   }
   if (error) {
     return (
-      <p className="px-1 py-6 text-sm text-danger" role="alert">
+      <p className={cn('px-1 py-6 text-sm text-danger', className)} role="alert">
         {error}
       </p>
     )
   }
   if (data.length === 0) {
     return (
-      <p className="rounded-card border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-faint">
+      <p
+        className={cn(
+          'rounded-card border border-dashed border-line-strong px-4 py-8 text-center text-sm text-ink-faint',
+          className,
+        )}
+      >
         {emptyMessage ?? t('list.empty')}
       </p>
     )

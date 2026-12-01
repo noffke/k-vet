@@ -54,6 +54,29 @@ describe('DataList', () => {
     expect(screen.getAllByRole('heading', { name: 'Morgen' })).toHaveLength(1)
   })
 
+  it('keeps its spacing when it is empty or loading, as with rows', () => {
+    const { rerender } = render(
+      <DataList
+        className="mt-4"
+        data={[] as typeof rows}
+        columns={columns}
+        getRowId={(row) => String(row.id)}
+        emptyMessage="Keine Termine"
+      />,
+    )
+    expect(screen.getByText('Keine Termine')).toHaveClass('mt-4')
+    rerender(
+      <DataList
+        className="mt-4"
+        data={[] as typeof rows}
+        columns={columns}
+        getRowId={(row) => String(row.id)}
+        isLoading
+      />,
+    )
+    expect(screen.getByText(/lädt|Loading|Laden/i)).toHaveClass('mt-4')
+  })
+
   it('calls back with the clicked row', async () => {
     const onRowClick = vi.fn()
     render(
