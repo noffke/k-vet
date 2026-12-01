@@ -122,6 +122,10 @@ be the possibility to update an invoice (e.g. finding changed, etc.). If the inv
 has to be automatically canceled first. Created invoices can keep their invoice number on update, Accepted invoice
 numbers are "burned".
 
+The invoice prints a GOT position's unit price with its factor applied, and not the factor itself (decided
+2026-12-01): § 7 Abs. 4 GOT lists what an invoice must contain — date, species, diagnosis or reason, the service with
+its GOT number, the amount, the VAT — and the factor is not among it.
+
 The positions stay editable after the invoice is released — accepted, sent by email or post, handed over to bookkeeping
 (decided 2026-11-22). A change then reverses the frozen dispense with a linked counter-movement and books the new
 quantity; the appointment says "PDF veraltet", and "Rechnung aktualisieren" issues the corrected invoice with a new

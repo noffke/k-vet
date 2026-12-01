@@ -116,8 +116,10 @@ test.describe('the invoice document', () => {
     // line total instead of reading 28,11 € against a 42,16 € line.
     expect(text).not.toContain('28,11 €')
     expect(text).toContain('42,16 €')
-    // The Steigerungssatz is still stated — GOT requires it, and it explains the price.
-    expect(text).toContain('Faktor: 150 %')
+    // The factor itself is not printed (2026-12-01): § 7 GOT does not ask for it, and the
+    // Einzelpreis already carries it.
+    expect(text).not.toContain('Faktor')
+    expect(text).not.toContain('150 %')
 
     // The internal note stays internal.
     expect(text).not.toContain(INTERNAL_NOTE)

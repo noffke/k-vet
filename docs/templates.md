@@ -194,7 +194,7 @@ price, and the rest as a Teilmenge with its own unit price. Both rows carry the 
 | `patient` | Animal name — only filled when the invoice covers more than one animal. |
 | `quantity` | Number of units, German decimals: whole packs on a drug's pack row, base units (`50`) on its Teilmenge row. |
 | `unit` | e.g. `ml` on a Teilmenge row, `Originalpackung` on a pack row, `Stück` on a consumable's ("Ohne Bestand"); empty for services. |
-| `factor` | GOT factor as a percentage (`150 %`); empty when none applies. |
+| `factor` | GOT factor as a percentage (`150 %`); empty when none applies. The default template does not print it (§ 7 GOT does not ask for it): the unit price already carries it. |
 | `got_number` | GOT position number; empty for drugs and for self-defined services that name none. |
 | `km` | Kilometres on a travel-expense line; empty otherwise. |
 | `vat` | This line's VAT rate, e.g. `19 %`. |

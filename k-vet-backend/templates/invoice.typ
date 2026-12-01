@@ -197,9 +197,6 @@ Vielen Dank für Ihr Vertrauen!
         // or the position).
         #item.name#if item.redesignation [ (Umwidmung)]
         #if item.detail != "" [\ #text(8pt, fill: muted)[#item.detail]]
-        #if item.factor != "" and item.factor != "100 %" [
-          \ #text(8pt, fill: muted)[Faktor: #item.factor]
-        ]
         #if item.km != "" [\ #text(8pt, fill: muted)[#item.km km]]
       ])
       rows.push([#item.quantity])

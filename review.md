@@ -62,8 +62,8 @@ Beispiel: GOT-Nr. 16 zum 1,5-fachen Satz → 23,62 € × 1,5 = 35,43 € netto 
 
 Auf der Rechnung steht in der Spalte **Einzelpreis** dieser Betrag mit Faktor, also 42,16 € —
 nicht der einfache Satz. So ergibt „Einzelpreis × Menge" genau die Spalte „Gesamt". Der Faktor
-selbst wird darunter trotzdem ausgewiesen („Faktor: 150 %"), damit der Steigerungssatz auf der
-Rechnung erkennbar bleibt.
+selbst wird auf der Rechnung nicht gedruckt (seit 01.12.2026): § 7 GOT verlangt ihn nicht, und der
+Einzelpreis enthält ihn bereits.
 
 **Frage:** Ist das so richtig — Grundpreis einfacher Satz, Faktor pro Zeile, und auf der Rechnung
 der Einzelpreis inklusive Faktor?
