@@ -21,6 +21,7 @@
     "@types/pg": "8.23.1",
     "knip": "6.48.0",
     "pg": "8.23.1",
-    "typescript": "7.0.2"
+    "typescript": "7.0.2",
+    "zxing-wasm": "2.2.4"
   }
 }

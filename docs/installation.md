@@ -365,6 +365,10 @@ No setting in k-vet changes this; serving it over HTTPS does. k-vet has no TLS o
 that means a reverse proxy in front with a certificate the devices trust, and
 `base_url = "https://…"`, which also marks the login cookie `Secure`.
 
+HTTPS is also what lets the browser open the camera: the camera button beside a scan field —
+for the codes printed white on black, which a scanner does not find — shows a live picture only
+on a secure page. Over plain HTTP it can still take a photo with the phone's camera app.
+
 ### The calendar and the contacts on the phone
 
 With `[dav] enabled = true`, k-vet serves the appointments as a calendar over CalDAV and the

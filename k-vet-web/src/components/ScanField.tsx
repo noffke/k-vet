@@ -1,5 +1,8 @@
-import { type KeyboardEvent, type Ref, useState } from 'react'
+import { Camera } from 'lucide-react'
+import { type KeyboardEvent, type Ref, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { CameraScan } from '@/components/CameraScan'
+import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 
 /** Ends a variable-length field inside a Data Matrix (FNC1 / GS). */
@@ -36,6 +39,9 @@ interface ScanFieldProps {
  *
  * Under the field, "Zuletzt gelesen" shows what arrived, control characters made visible: what
  * to look at when setting up a scanner.
+ *
+ * Beside it, the camera reads what the scanner cannot — a code printed white on black
+ * (2026-12-01) — and hands it over the same way; the focus comes back here for the next pack.
  */
 export function ScanField({
   label,
@@ -52,6 +58,14 @@ export function ScanField({
   const { t } = useTranslation()
   const [value, setValue] = useState('')
   const [last, setLast] = useState<string | null>(null)
+  const [camera, setCamera] = useState(false)
+  const input = useRef<HTMLInputElement | null>(null)
+  // The page's own ref (the delivery page moves the focus here) and this field's, on one input.
+  const setInput = (node: HTMLInputElement | null) => {
+    input.current = node
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
+  }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
@@ -79,21 +93,44 @@ export function ScanField({
 
   const readout = last === null ? null : `${t('scan.lastRead')}: ${visible(last)}`
   return (
-    <TextField
-      ref={ref}
-      label={label}
-      value={value}
-      placeholder={placeholder}
-      autoFocus={autoFocus}
-      disabled={disabled}
-      autoComplete="off"
-      spellCheck={false}
-      wrapperClassName={wrapperClassName}
-      error={error}
-      hint={readout ?? hint}
-      onChange={(event) => setValue(event.target.value)}
-      onKeyDown={onKeyDown}
-    />
+    <>
+      <TextField
+        ref={setInput}
+        label={label}
+        value={value}
+        placeholder={placeholder}
+        autoFocus={autoFocus}
+        disabled={disabled}
+        autoComplete="off"
+        spellCheck={false}
+        wrapperClassName={wrapperClassName}
+        error={error}
+        hint={readout ?? hint}
+        onChange={(event) => setValue(event.target.value)}
+        onKeyDown={onKeyDown}
+        action={
+          <Button
+            size="icon"
+            aria-label={t('camera.open')}
+            title={t('camera.open')}
+            disabled={disabled}
+            onClick={() => setCamera(true)}
+          >
+            <Camera className="size-4" />
+          </Button>
+        }
+      />
+      <CameraScan
+        open={camera}
+        onOpenChange={setCamera}
+        // Back where the scanner types, for the next pack.
+        returnFocusTo={() => input.current?.focus()}
+        onRead={(text) => {
+          setLast(text)
+          onScan(text)
+        }}
+      />
+    </>
   )
 }
 

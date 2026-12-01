@@ -85,6 +85,8 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id'> &
   warning?: string | undefined
   hint?: string | undefined
   wrapperClassName?: string | undefined
+  /** A button beside the input, under the same label — the camera beside a scan field. */
+  action?: ReactNode
 }
 
 export function TextField({
@@ -94,22 +96,34 @@ export function TextField({
   hint,
   className,
   wrapperClassName,
+  action,
   ...props
 }: TextFieldProps) {
   return (
     <Field label={label} error={error} warning={warning} hint={hint} className={wrapperClassName}>
-      {(id) => (
-        <input
-          id={id}
-          aria-invalid={error ? true : undefined}
-          className={cn(
-            controlClasses,
-            error ? invalidClasses : warning && warningClasses,
-            className,
-          )}
-          {...props}
-        />
-      )}
+      {(id) => {
+        const input = (
+          <input
+            id={id}
+            aria-invalid={error ? true : undefined}
+            className={cn(
+              controlClasses,
+              error ? invalidClasses : warning && warningClasses,
+              action && 'min-w-0 flex-1',
+              className,
+            )}
+            {...props}
+          />
+        )
+        return action ? (
+          <div className="flex items-start gap-2">
+            {input}
+            {action}
+          </div>
+        ) : (
+          input
+        )
+      }}
     </Field>
   )
 }

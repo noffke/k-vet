@@ -858,5 +858,15 @@
   },
   "warning": {
     "add": "Add a warning"
+  },
+  "camera": {
+    "open": "Read with the camera",
+    "title": "Read the code with the camera",
+    "starting": "Opening the camera …",
+    "hint": "Hold the code close and still in front of the camera — it is read by itself.",
+    "noCamera": "The camera cannot be opened. A photo still works.",
+    "reading": "Reading the photo …",
+    "noCode": "No code found in the photo — closer, more light.",
+    "photo": "Take a photo"
   }
 }

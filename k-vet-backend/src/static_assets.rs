@@ -144,6 +144,16 @@ mod tests {
         }
     }
 
+    /// The camera's decoder (2026-12-01) is WebAssembly: served as such, the browser compiles it
+    /// while it downloads instead of falling back to a slower path.
+    #[test]
+    fn webassembly_goes_out_as_such() {
+        assert_eq!(
+            crate::api::attachments::guess_mime("assets/zxing_reader-EOacYbLr.wasm"),
+            "application/wasm"
+        );
+    }
+
     #[test]
     fn the_root_serves_the_entry_document() {
         assert_eq!(resolve("/"), file(INDEX));

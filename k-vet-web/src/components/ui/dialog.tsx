@@ -13,6 +13,8 @@ interface DialogProps {
   /** Buttons; laid out right-aligned on desktop, stacked on a phone. */
   footer?: ReactNode
   className?: string
+  /** Where the focus goes once it closed; without it, back to what opened it. */
+  returnFocusTo?: (() => void) | undefined
 }
 
 /**
@@ -27,6 +29,7 @@ export function Dialog({
   children,
   footer,
   className,
+  returnFocusTo,
 }: DialogProps) {
   const { t } = useTranslation()
   return (
@@ -34,6 +37,14 @@ export function Dialog({
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-30 bg-ink/30" />
         <Primitive.Content
+          onCloseAutoFocus={
+            returnFocusTo
+              ? (event) => {
+                  event.preventDefault()
+                  returnFocusTo()
+                }
+              : undefined
+          }
           className={cn(
             'fixed z-40 flex max-h-[90dvh] flex-col overflow-hidden border border-line bg-surface',
             'inset-x-0 bottom-0 rounded-t-card pb-[env(safe-area-inset-bottom)]',
