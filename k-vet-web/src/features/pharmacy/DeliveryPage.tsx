@@ -197,7 +197,7 @@ export function DeliveryPage() {
             role="alert"
             className="rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
           >
-            {t(state.notice.key, state.notice.values)}
+            {t(state.notice.key, state.notice.values ?? {})}
           </p>
         ) : null}
       </section>
