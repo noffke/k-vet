@@ -24,6 +24,7 @@ import { ScanField } from '@/components/ScanField'
 import { Button } from '@/components/ui/button'
 import { useOperatorConfig } from '@/lib/config'
 import { useLocaleFormat } from '@/lib/locale'
+import { stockChanged } from '@/lib/stock'
 import { type BookedPack, deliveryReducer, persist } from './delivery'
 import { IntakeFields } from './IntakeFields'
 import { canBook, intakeBody } from './intake'
@@ -78,8 +79,8 @@ export function DeliveryPage() {
   })
 
   const refresh = async (drugId: number) => {
-    await client.invalidateQueries({ queryKey: getListLotsQueryKey() })
-    await client.invalidateQueries({ queryKey: getListDrugsQueryKey() })
+    // The stock changed — and with it what Mitbringen is short of (2026-12-14).
+    await stockChanged(client)
     await client.invalidateQueries({ queryKey: getGetDrugQueryKey(drugId) })
     await client.invalidateQueries({ queryKey: getListPackagingsQueryKey(drugId) })
   }

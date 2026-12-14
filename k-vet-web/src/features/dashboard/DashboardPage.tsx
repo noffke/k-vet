@@ -6,6 +6,7 @@ import {
   MailWarning,
   PackageMinus,
   ReceiptText,
+  ShoppingCart,
   Stamp,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +16,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { FailedMailsCard } from '@/features/dashboard/FailedMailsCard'
 import { TodayCard } from '@/features/dashboard/TodayCard'
 import { useLocaleFormat } from '@/lib/locale'
-import { isAhead } from '@/lib/schedule'
+import { isAhead, scheduleOf } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 
 /**
@@ -35,6 +36,7 @@ export function DashboardPage() {
   const pendingCount = data?.pending_invoice_count ?? 0
   const lots = data?.expiring_lots ?? []
   const lowStock = data?.low_stock ?? []
+  const toOrder = data?.reminders_to_order ?? []
   const nothing =
     data !== undefined &&
     data.failed_mails.length === 0 &&
@@ -44,7 +46,8 @@ export function DashboardPage() {
     data.unsent.count === 0 &&
     pendingCount === 0 &&
     lots.length === 0 &&
-    lowStock.length === 0
+    lowStock.length === 0 &&
+    toOrder.length === 0
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -153,6 +156,46 @@ export function DashboardPage() {
                     </Link>
                   </li>
                 ))}
+              </ul>
+            </section>
+          ) : null}
+          {/* What Mitbringen wants more of than the shelf holds (2026-12-14), the most urgent
+              first — gone once a Wareneingang covers it. */}
+          {toOrder.length > 0 ? (
+            <section className="rounded-card border border-line bg-surface p-4">
+              <h2 className="eyebrow flex items-center gap-1.5">
+                <ShoppingCart className="size-3.5" />
+                {t('dashboard.toOrder')}
+                <span className="numeric ml-auto rounded-full bg-rust-soft px-2 py-0.5 text-xs font-bold text-rust">
+                  {toOrder.length}
+                </span>
+              </h2>
+              <ul className="mt-1 flex flex-col divide-y divide-line">
+                {toOrder.map((drug) => {
+                  const unit = drug.unit ?? ''
+                  const row = t('dashboard.toOrderRow', {
+                    missing: `${quantity(drug.missing)} ${unit}`.trim(),
+                    stock: `${quantity(drug.in_stock)} ${unit}`.trim(),
+                  })
+                  return (
+                    <li key={drug.drug_id}>
+                      <Link
+                        to="/pharmacy/$id"
+                        params={{ id: String(drug.drug_id) }}
+                        className="block py-2 hover:text-rust"
+                      >
+                        <span className="block truncate text-sm text-ink">{drug.name}</span>
+                        <span className="numeric block text-xs text-ink-faint">
+                          {drug.first_needed_at
+                            ? `${row} · ${t('dashboard.toOrderFrom', {
+                                date: date(scheduleOf(drug.first_needed_at).date),
+                              })}`
+                            : row}
+                        </span>
+                      </Link>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           ) : null}

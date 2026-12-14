@@ -301,7 +301,7 @@ pub enum AppointmentWhen {
 }
 
 /// Midnight of the server's today: where "Anstehend" begins and "Vergangen" ends.
-fn start_of_today() -> DateTime<Utc> {
+pub(crate) fn start_of_today() -> DateTime<Utc> {
     start_of(Local::now().date_naive())
 }
 

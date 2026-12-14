@@ -437,3 +437,59 @@ async fn an_appointment_names_what_the_stock_does_not_cover() {
         .clone();
     assert_eq!(row["short_reminders"].as_array().map(Vec::len), Some(1));
 }
+
+/// The dashboard's "Für Mitbringen bestellen" (2026-12-14): what the coming visits want more of
+/// than the shelf holds, from the first visit it falls short for — and gone once a Wareneingang
+/// covers it, together with the chip's warning.
+#[tokio::test]
+async fn what_to_order_for_mitbringen_is_on_the_dashboard_until_booked_in() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let drug = common::seed_drug(&pool).await;
+    common::seed_lot(&pool, drug.packaging_id, 1, dec("20"), None).await;
+    let (monday, _, _) = visit(&pool, noon(1)).await;
+    let (tuesday, _, _) = visit(&pool, noon(2)).await;
+    remind(&app, monday, drug.packaging_id, "20").await;
+    remind(&app, tuesday, drug.packaging_id, "20").await;
+
+    let dashboard = app.get("/api/dashboard").await.json();
+    let to_order = dashboard["reminders_to_order"]
+        .as_array()
+        .expect("a list")
+        .clone();
+    assert_eq!(to_order.len(), 1, "{dashboard}");
+    assert_eq!(to_order[0]["drug_id"], drug.drug_id);
+    assert_eq!(amount(&to_order[0]["in_stock"]), dec("20"));
+    assert_eq!(amount(&to_order[0]["needed"]), dec("40"));
+    assert_eq!(amount(&to_order[0]["missing"]), dec("20"));
+    let first: DateTime<Utc> = to_order[0]["first_needed_at"]
+        .as_str()
+        .and_then(|at| at.parse().ok())
+        .expect("a time");
+    assert_eq!(
+        first,
+        noon(2),
+        "Tuesday is the first visit it falls short for"
+    );
+
+    // A bottle booked in: enough for both, nothing to order, no chip to warn.
+    let intake = app
+        .post(
+            &format!("/api/packagings/{}/stock-intakes", drug.packaging_id),
+            json!({ "packages_received": 1, "batch_number": "CH-NACHSCHUB" }),
+        )
+        .await;
+    assert!(
+        intake.status.is_success(),
+        "{}",
+        String::from_utf8_lossy(&intake.body)
+    );
+    let dashboard = app.get("/api/dashboard").await.json();
+    assert_eq!(dashboard["reminders_to_order"], json!([]), "{dashboard}");
+    let appointment = app
+        .get(&format!("/api/appointments/{tuesday}"))
+        .await
+        .json();
+    assert_eq!(appointment["short_reminders"], json!([]));
+}

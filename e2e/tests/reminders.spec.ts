@@ -198,4 +198,58 @@ test.describe('Mitbringen', () => {
     await expect(chip).toBeVisible()
     await expect(chip).toHaveAttribute('title', `Nicht vorrätig: ${drugName} 10 ml`)
   })
+
+  // "Für Mitbringen bestellen" on the Übersicht (2026-12-14): what a coming visit wants that is
+  // not on the shelf — until a Wareneingang covers it, which takes the chip's warning along.
+  test('what to order for Mitbringen is on the dashboard until a Wareneingang covers it', async ({
+    page,
+    request,
+  }) => {
+    const { customerId, lastName } = await seedCustomer(request)
+    const { packagingId, drugName } = await seedDrug(request, { packages: 0 })
+    const visit = (
+      await (
+        await request.post('/api/appointments', {
+          data: {
+            starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+            customer_id: customerId,
+          },
+        })
+      ).json()
+    ).id as number
+    const asked = await request.post(`/api/appointments/${visit}/reminders`, {
+      data: { drug_packaging_id: packagingId, quantity: '10' },
+    })
+    expect(asked.ok()).toBe(true)
+
+    await signIn(page)
+    // The tile, not the rest of the page: the lot booked below shows among the expiring lots.
+    const tile = page
+      .getByRole('heading', { name: /Für Mitbringen bestellen/ })
+      .locator('xpath=ancestor::section[1]')
+    const row = tile.getByRole('link', { name: new RegExp(drugName) })
+    await expect(row).toBeVisible()
+    await expect(row).toContainText('10 ml fehlen · 0 ml auf Lager')
+
+    // Ordered and delivered: booked in from the drug's page, reached from the tile.
+    await row.click()
+    await page.getByRole('button', { name: 'Wareneingang' }).click()
+    await page.getByLabel('Anzahl Packungen').fill('1')
+    await page.getByLabel('Chargennummer').fill('CH-NACHSCHUB')
+    await page.getByLabel('Verfallsdatum').fill('31.12.2030')
+    await page.getByRole('button', { name: 'Stimmt' }).click()
+    await page.getByRole('button', { name: 'Hinzufügen' }).click()
+    await expect(page.getByText('CH-NACHSCHUB').filter({ visible: true }).first()).toBeVisible()
+
+    // Without a reload: the dashboard no longer lists it, the chip no longer warns.
+    await navigate(page, 'Übersicht')
+    await expect(page.getByRole('heading', { name: 'Übersicht' })).toBeVisible()
+    await expect(row).toHaveCount(0)
+    await navigate(page, 'Termine')
+    await page.getByPlaceholder('Suchen …').fill(lastName)
+    await expect(page.getByText('1 Mitbr.').filter({ visible: true }).first()).toBeVisible()
+    await expect(
+      page.getByRole('img', { name: /Nicht vorrätig/ }).filter({ visible: true }),
+    ).toHaveCount(0)
+  })
 })

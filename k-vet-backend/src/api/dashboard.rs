@@ -11,14 +11,14 @@
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
-use chrono::NaiveDate;
+use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::Serialize;
 use sqlx::PgPool;
 use utoipa::ToSchema;
 
 use crate::AppState;
-use crate::api::{invoices, mail_queue, treatment_items, treatments};
+use crate::api::{appointments, invoices, mail_queue, treatment_items, treatments};
 use crate::domain::enums::InvoiceStatus;
 use crate::error::AppResult;
 
@@ -47,6 +47,9 @@ pub struct Dashboard {
     /// Drugs whose stock is below their Mindestbestand — all of them, the furthest below
     /// first: each is to be reordered.
     pub low_stock: Vec<LowStock>,
+    /// Drugs the coming visits want to be brought, more than the shelf holds (migration 0048)
+    /// — to be ordered; the most urgent first. Empty once a Wareneingang covers them.
+    pub reminders_to_order: Vec<ToOrder>,
     /// Every invoice mail that failed on the way out — still being retried, or given up —
     /// oldest failure first, all of them: each needs a decision (retry, or remove and post).
     pub failed_mails: Vec<FailedMail>,
@@ -103,6 +106,25 @@ pub struct LowStock {
     pub min_stock_packs: i32,
     #[schema(value_type = String)]
     pub min_stock: Decimal,
+}
+
+/// A drug to order for Mitbringen: what the coming visits want of it, what is there, what is
+/// missing — and from when.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ToOrder {
+    pub drug_id: i64,
+    pub name: String,
+    pub unit: Option<String>,
+    /// In base units, all lots together.
+    #[schema(value_type = String)]
+    pub in_stock: Decimal,
+    /// What all the coming visits want of it together, in base units.
+    #[schema(value_type = String)]
+    pub needed: Decimal,
+    #[schema(value_type = String)]
+    pub missing: Decimal,
+    /// The first visit the stock falls short for; absent when only undated stubs want it.
+    pub first_needed_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -172,8 +194,45 @@ pub async fn get_dashboard(State(state): State<AppState>) -> AppResult<Json<Dash
         stale_pdfs: stale_pdfs(&state.pool).await?,
         expiring_lots,
         low_stock: low_stock(&state.pool).await?,
+        reminders_to_order: reminders_to_order(&state.pool).await?,
         failed_mails: failed_mails(&state.pool).await?,
     }))
+}
+
+/// What to order for Mitbringen: every drug for which a coming visit finds the shelf short,
+/// counted with the visits before it (`open_reminder_need`) — the first one short for first.
+async fn reminders_to_order(pool: &PgPool) -> AppResult<Vec<ToOrder>> {
+    let rows = sqlx::query!(
+        r#"WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($1))
+           SELECT drug.id, COALESCE(drug.name, '') AS "name!", MAX(original.unit) AS unit,
+                  MAX(need.in_stock) AS "in_stock!", MAX(need.needed) AS "needed!",
+                  MIN(appointment.starts_at) FILTER (WHERE need.short) AS first_needed_at
+           FROM need
+           JOIN drug ON drug.id = need.drug_id
+           LEFT JOIN drug_packaging original
+                  ON original.drug_id = drug.id AND original.kind = 'original'
+           JOIN appointment_reminder reminder ON reminder.id = need.reminder_id
+           JOIN appointment ON appointment.id = reminder.appointment_id
+           GROUP BY drug.id, drug.name
+           HAVING bool_or(need.short)
+           ORDER BY MIN(appointment.starts_at) FILTER (WHERE need.short) NULLS LAST,
+                    drug.name"#,
+        appointments::start_of_today(),
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|row| ToOrder {
+            drug_id: row.id,
+            name: row.name,
+            unit: row.unit,
+            in_stock: row.in_stock,
+            needed: row.needed,
+            missing: row.needed - row.in_stock,
+            first_needed_at: row.first_needed_at,
+        })
+        .collect())
 }
 
 /// Drugs below their Mindestbestand, the furthest below first (by share of the minimum).

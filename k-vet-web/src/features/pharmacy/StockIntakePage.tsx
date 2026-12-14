@@ -6,8 +6,6 @@ import { useTranslation } from 'react-i18next'
 import {
   addDrugCode,
   getGetDrugQueryKey,
-  getListDrugsQueryKey,
-  getListLotsQueryKey,
   getListPackagingsQueryKey,
   readScan,
   useCreateStockIntake,
@@ -18,6 +16,7 @@ import { BackLink } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
 import { ScanField } from '@/components/ScanField'
 import { Button } from '@/components/ui/button'
+import { stockChanged } from '@/lib/stock'
 import { useGoBack } from '@/lib/trail'
 import { IntakeFields } from './IntakeFields'
 import { canBook, freshIntake, intakeBody } from './intake'
@@ -52,8 +51,8 @@ export function StockIntakePage() {
   const createIntake = useCreateStockIntake({
     mutation: {
       onSuccess: async () => {
-        await client.invalidateQueries({ queryKey: getListLotsQueryKey() })
-        await client.invalidateQueries({ queryKey: getListDrugsQueryKey() })
+        // The stock changed — and with it what Mitbringen is short of (2026-12-14).
+        await stockChanged(client)
         // The drug's derived stock changed with the delivery — and a changed list price moved
         // the packagings' prices.
         await client.invalidateQueries({ queryKey: getGetDrugQueryKey(drugId) })

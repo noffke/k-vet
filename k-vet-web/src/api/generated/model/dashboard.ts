@@ -9,6 +9,7 @@ import type { AtRisk } from './atRisk';
 import type { ExpiringLot } from './expiringLot';
 import type { FailedMail } from './failedMail';
 import type { LowStock } from './lowStock';
+import type { ToOrder } from './toOrder';
 
 export interface Dashboard {
   /** Sent invoices not yet handed over to bookkeeping. */
@@ -35,6 +36,11 @@ export interface Dashboard {
      * first: each is to be reordered.
      */
   low_stock: LowStock[];
+  /**
+     * Drugs the coming visits want to be brought, more than the shelf holds (migration 0048)
+     * — to be ordered; the most urgent first. Empty once a Wareneingang covers them.
+     */
+  reminders_to_order: ToOrder[];
   /**
      * Every invoice mail that failed on the way out — still being retried, or given up —
      * oldest failure first, all of them: each needs a decision (retry, or remove and post).

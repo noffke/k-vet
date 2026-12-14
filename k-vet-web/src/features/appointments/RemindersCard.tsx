@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  getGetDashboardQueryKey,
   getGetTreatmentQueryKey,
   getListAppointmentsQueryKey,
   getListRemindersQueryKey,
@@ -31,6 +30,7 @@ import { todayIso } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
 import { refusalKey } from '@/lib/refusal'
 import { scheduleOf } from '@/lib/schedule'
+import { stockChanged } from '@/lib/stock'
 import { cn } from '@/lib/utils'
 
 interface RemindersCardProps {
@@ -179,7 +179,8 @@ function ReminderRow({
           await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(treatment.id) })
         }
         await client.invalidateQueries({ queryKey: getPickerItemsQueryKey() })
-        await client.invalidateQueries({ queryKey: getGetDashboardQueryKey() })
+        // Taken, it is a position's dispense: the stock and what Mitbringen counts from it moved.
+        await stockChanged(client)
       },
       onError: refused,
     },

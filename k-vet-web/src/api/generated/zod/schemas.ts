@@ -1000,6 +1000,15 @@ export const GetDashboardResponse = zod.object({
   "min_stock_packs": zod.int().describe('The Mindestbestand in original packagings, and the same in base units.'),
   "min_stock": zod.string()
 }).describe('A drug below its Mindestbestand (migration 0044).')).describe('Drugs whose stock is below their Mindestbestand — all of them, the furthest below\nfirst: each is to be reordered.'),
+  "reminders_to_order": zod.array(zod.object({
+  "drug_id": zod.int(),
+  "name": zod.string(),
+  "unit": zod.string().nullish(),
+  "in_stock": zod.string().describe('In base units, all lots together.'),
+  "needed": zod.string().describe('What all the coming visits want of it together, in base units.'),
+  "missing": zod.string(),
+  "first_needed_at": zod.iso.datetime({"offset":true}).nullish().describe('The first visit the stock falls short for; absent when only undated stubs want it.')
+}).describe('A drug to order for Mitbringen: what the coming visits want of it, what is there, what is\nmissing — and from when.')).describe('Drugs the coming visits want to be brought, more than the shelf holds (migration 0048)\n— to be ordered; the most urgent first. Empty once a Wareneingang covers them.'),
   "failed_mails": zod.array(zod.object({
   "mail": zod.object({
   "id": zod.int(),

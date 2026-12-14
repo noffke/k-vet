@@ -6536,6 +6536,7 @@
           "stale_pdfs",
           "expiring_lots",
           "low_stock",
+          "reminders_to_order",
           "failed_mails"
         ],
         "properties": {
@@ -6573,6 +6574,13 @@
               "$ref": "#/components/schemas/LowStock"
             },
             "description": "Drugs whose stock is below their Mindestbestand — all of them, the furthest below\nfirst: each is to be reordered."
+          },
+          "reminders_to_order": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToOrder"
+            },
+            "description": "Drugs the coming visits want to be brought, more than the shelf holds (migration 0048)\n— to be ordered; the most urgent first. Empty once a Wareneingang covers them."
           },
           "failed_mails": {
             "type": "array",
@@ -10698,6 +10706,51 @@
         "enum": [
           "text"
         ]
+      },
+      "ToOrder": {
+        "type": "object",
+        "description": "A drug to order for Mitbringen: what the coming visits want of it, what is there, what is\nmissing — and from when.",
+        "required": [
+          "drug_id",
+          "name",
+          "in_stock",
+          "needed",
+          "missing"
+        ],
+        "properties": {
+          "drug_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "in_stock": {
+            "type": "string",
+            "description": "In base units, all lots together."
+          },
+          "needed": {
+            "type": "string",
+            "description": "What all the coming visits want of it together, in base units."
+          },
+          "missing": {
+            "type": "string"
+          },
+          "first_needed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The first visit the stock falls short for; absent when only undated stubs want it."
+          }
+        }
       },
       "Treatment": {
         "type": "object",

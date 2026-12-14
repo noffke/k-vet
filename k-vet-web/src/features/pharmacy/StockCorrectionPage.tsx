@@ -7,7 +7,6 @@ import { ApiError } from '@/api/fetcher'
 import {
   getGetDrugQueryKey,
   getGetLotQueryKey,
-  getListDrugsQueryKey,
   useCreateCorrection,
   useGetLot,
   useListCorrectionReasons,
@@ -19,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { toWire } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
+import { stockChanged } from '@/lib/stock'
 import { useGoBack } from '@/lib/trail'
 
 /** What the vet typed last, which is what is booked: a count, or a change. */
@@ -71,7 +71,7 @@ export function StockCorrectionPage() {
     mutation: {
       onSuccess: async () => {
         await client.invalidateQueries({ queryKey: getGetLotQueryKey(lotId) })
-        await client.invalidateQueries({ queryKey: getListDrugsQueryKey() })
+        await stockChanged(client)
         if (lot.data) {
           await client.invalidateQueries({ queryKey: getGetDrugQueryKey(lot.data.drug_id) })
         }

@@ -47,6 +47,7 @@ function dashboard(changes: Partial<Dashboard> = {}): Dashboard {
     stale_pdfs: none,
     expiring_lots: [],
     low_stock: [],
+    reminders_to_order: [],
     failed_mails: [],
     ...changes,
   }
@@ -176,6 +177,36 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Carprofen 50')).toBeInTheDocument()
     expect(screen.getByText('Bestand 20 Tbl. · mindestens 200 Tbl.')).toBeInTheDocument()
     expect(screen.queryByText('Alles erledigt — nichts wartet.')).not.toBeInTheDocument()
+  })
+
+  // What Mitbringen wants more of than the shelf holds (2026-12-14): to be ordered, from when.
+  it('lists what to order for Mitbringen, and nothing while nothing is missing', () => {
+    const { unmount } = show(
+      dashboard({
+        reminders_to_order: [
+          {
+            drug_id: 4,
+            name: 'Purevax RCP',
+            unit: 'Dosis',
+            in_stock: '2.00',
+            needed: '4.00',
+            missing: '2.00',
+            first_needed_at: '2026-12-16T11:00:00Z',
+          },
+        ],
+      }),
+    )
+    expect(screen.getByRole('heading', { name: /Für Mitbringen bestellen/ })).toBeInTheDocument()
+    expect(screen.getByText('Purevax RCP')).toBeInTheDocument()
+    expect(
+      screen.getByText('2 Dosis fehlen · 2 Dosis auf Lager · ab 16.12.2026'),
+    ).toBeInTheDocument()
+    unmount()
+
+    show(dashboard())
+    expect(
+      screen.queryByRole('heading', { name: /Für Mitbringen bestellen/ }),
+    ).not.toBeInTheDocument()
   })
 
   it('says once that nothing is waiting', () => {
