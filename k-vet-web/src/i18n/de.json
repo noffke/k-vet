@@ -735,6 +735,7 @@
     "taken": "„{{name}}“ als Position übernommen",
     "takenMark": "Übernommen",
     "stockShort": "Bestand reicht nicht",
+    "stockShortCounted": "Bestand reicht nicht: {{stock}} auf Lager, bis zu diesem Termin {{needed}} gebraucht",
     "delete": "Mitbringen entfernen",
     "deleteConfirm": "„{{name}}“ von der Liste nehmen?",
     "badge": "{{count}} Mitbr."

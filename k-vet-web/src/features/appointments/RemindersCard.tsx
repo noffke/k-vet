@@ -213,8 +213,14 @@ function ReminderRow({
             <p className="text-xs font-semibold text-sage-deep">{t('reminders.takenMark')}</p>
           ) : reminder.stock_short ? (
             <p className="flex items-center gap-1 text-xs font-semibold text-danger">
-              <PackageX className="size-3.5" aria-hidden />
-              {t('reminders.stockShort')}
+              <PackageX className="size-3.5 shrink-0" aria-hidden />
+              {/* Short only together with the visits before it (2026-12-14): say how. */}
+              {Number(reminder.needed) > Number(reminder.quantity)
+                ? t('reminders.stockShortCounted', {
+                    stock: `${quantity(reminder.in_stock)} ${reminder.unit ?? ''}`.trim(),
+                    needed: `${quantity(reminder.needed)} ${reminder.unit ?? ''}`.trim(),
+                  })
+                : t('reminders.stockShort')}
             </p>
           ) : null}
         </div>

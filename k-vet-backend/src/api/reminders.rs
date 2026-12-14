@@ -45,9 +45,15 @@ pub struct Reminder {
     pub position: i32,
     /// The position it became; absent while it is a reminder.
     pub taken_item_id: Option<i64>,
-    /// The drug's lots together hold less than this reminder needs. Never for a drug "Ohne
-    /// Bestand", whose stock is not kept.
+    /// The drug's lots together hold less than this reminder needs — with what the visits
+    /// before it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",
+    /// whose stock is not kept.
     pub stock_short: bool,
+    /// What the coming visits want of this drug up to and including this one, in base units;
+    /// its own quantity alone when it is taken or its visit is over.
+    pub needed: Decimal,
+    /// What the drug's lots hold together, in base units.
+    pub in_stock: Decimal,
     /// "Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf.
     pub without_stock: bool,
 }
@@ -142,8 +148,12 @@ async fn load(
                   packaging.unit, packaging.quantity AS size,
                   reminder.quantity, reminder.note, reminder.packed, reminder.position,
                   reminder.taken_item_id,
-                  (rule.original_id IS NOT NULL AND NOT drug.without_stock
-                   AND COALESCE(stock.remaining, 0) < reminder.quantity) AS "stock_short!",
+                  COALESCE(need.short,
+                           rule.original_id IS NOT NULL AND NOT drug.without_stock
+                           AND COALESCE(stock.remaining, 0) < reminder.quantity)
+                      AS "stock_short!",
+                  COALESCE(need.needed, reminder.quantity) AS "needed!",
+                  COALESCE(stock.remaining, 0) AS "in_stock!",
                   drug.without_stock,
                   rule.pack_size, rule.pack_price_net, rule.list_price_net, rule.subset_size,
                   rule.subset_price_net, rule.freely_divisible AS "freely_divisible?",
@@ -155,6 +165,7 @@ async fn load(
            JOIN drug ON drug.id = packaging.drug_id
            LEFT JOIN drug_dispense_rule rule ON rule.drug_id = drug.id
            LEFT JOIN stock ON stock.drug_id = drug.id
+           LEFT JOIN open_reminder_need($5) need ON need.reminder_id = reminder.id
            WHERE ($1::bigint IS NULL OR reminder.id = $1)
              AND ($2::bigint IS NULL OR reminder.appointment_id = $2)
              AND ($3::timestamptz IS NULL
@@ -165,6 +176,7 @@ async fn load(
         filter.appointment_id,
         filter.from,
         filter.until,
+        start_of(Local::now().date_naive()),
     )
     .fetch_all(&mut *connection)
     .await?;
@@ -201,6 +213,8 @@ async fn load(
             position: row.position,
             taken_item_id: row.taken_item_id,
             stock_short: row.stock_short,
+            needed: row.needed,
+            in_stock: row.in_stock,
             without_stock: row.without_stock,
         })
         .collect())

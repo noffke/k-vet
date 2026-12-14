@@ -35,10 +35,18 @@ export interface Reminder {
      */
   taken_item_id?: number | null;
   /**
-     * The drug's lots together hold less than this reminder needs. Never for a drug "Ohne
-     * Bestand", whose stock is not kept.
+     * The drug's lots together hold less than this reminder needs — with what the visits
+     * before it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",
+     * whose stock is not kept.
      */
   stock_short: boolean;
+  /**
+     * What the coming visits want of this drug up to and including this one, in base units;
+     * its own quantity alone when it is taken or its visit is over.
+     */
+  needed: string;
+  /** What the drug's lots hold together, in base units. */
+  in_stock: string;
   /** "Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf. */
   without_stock: boolean;
 }

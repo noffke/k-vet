@@ -127,4 +127,43 @@ test.describe('Mitbringen', () => {
     await expect(page.getByPlaceholder('Medikament suchen …')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Medikament hinzufügen' })).toBeVisible()
   })
+
+  // Counted across the coming visits (2026-12-14): the earlier one is served first.
+  test('two coming visits wanting the stock between them: the later one is short', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    const { packagingId } = await seedDrug(request, { packages: 1 })
+    const visitIn = async (days: number) =>
+      (
+        await (
+          await request.post('/api/appointments', {
+            data: {
+              starts_at: new Date(Date.now() + days * 24 * 3600 * 1000).toISOString(),
+              customer_id: customerId,
+            },
+          })
+        ).json()
+      ).id as number
+    const first = await visitIn(1)
+    const second = await visitIn(2)
+    for (const appointment of [first, second]) {
+      const asked = await request.post(`/api/appointments/${appointment}/reminders`, {
+        data: { drug_packaging_id: packagingId, quantity: '60' },
+      })
+      expect(asked.ok()).toBe(true)
+    }
+
+    await signIn(page, `/appointments/${first}`)
+    await expect(page.getByRole('heading', { name: 'Mitbringen' })).toBeVisible()
+    await expect(page.getByText(/Bestand reicht nicht/)).toHaveCount(0)
+
+    await page.goto(`/appointments/${second}`)
+    await expect(
+      page.getByText(
+        'Bestand reicht nicht: 100 ml auf Lager, bis zu diesem Termin 120 ml gebraucht',
+      ),
+    ).toBeVisible()
+  })
 })

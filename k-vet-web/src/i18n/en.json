@@ -735,6 +735,7 @@
     "taken": "“{{name}}” taken into a position",
     "takenMark": "Taken",
     "stockShort": "Not enough stock",
+    "stockShortCounted": "Not enough stock: {{stock}} on hand, {{needed}} needed up to this visit",
     "delete": "Remove from the list",
     "deleteConfirm": "Take “{{name}}” off the list?",
     "badge": "{{count}} to bring"

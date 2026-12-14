@@ -155,7 +155,9 @@ async fn a_reminder_is_taken_into_a_position() {
     let (appointment_id, treatment_id, record_id) = visit(&pool, noon(0)).await;
     let reminder = remind(&app, appointment_id, drug.subset_packaging_id, "30").await;
     let too_much = remind(&app, appointment_id, drug.subset_packaging_id, "80").await;
-    assert_eq!(too_much["stock_short"], false, "80 ml of 100 are there");
+    // Counted together (2026-12-14): with the 30 ml before it, the 80 ml want 110 of the 100.
+    assert_eq!(too_much["stock_short"], true, "30 + 80 ml of 100");
+    assert_eq!(amount(&too_much["needed"]), dec("110"));
 
     let taken = app
         .post(
@@ -330,4 +332,66 @@ async fn the_packing_list_adds_up_the_day() {
         .json();
     assert_eq!(tomorrow_list["totals"][0]["quantity"], "500.00");
     assert_eq!(tomorrow_list["totals"][0]["short"], true, "500 ml of 90");
+}
+
+/// The reminder of an appointment that has exactly one.
+async fn only_reminder(app: &TestApp, appointment_id: i64) -> Value {
+    let list = app
+        .get(&format!("/api/appointments/{appointment_id}/reminders"))
+        .await
+        .json();
+    assert_eq!(list.as_array().map(Vec::len), Some(1), "{list}");
+    list[0].clone()
+}
+
+fn amount(value: &Value) -> Decimal {
+    dec(value.as_str().expect("a decimal string"))
+}
+
+/// Mitbringen is counted across the coming visits (2026-12-14), the earliest first: two visits
+/// wanting the shelf's whole stock each — the earlier one is covered, the later one is short.
+/// A visit that is over takes nothing any more; an undated stub comes last.
+#[tokio::test]
+async fn the_stock_is_counted_across_the_coming_visits_earliest_first() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let drug = common::seed_drug(&pool).await;
+    common::seed_lot(&pool, drug.packaging_id, 1, dec("20"), None).await;
+    let (monday, _, _) = visit(&pool, noon(1)).await;
+    let (tuesday, _, _) = visit(&pool, noon(2)).await;
+    remind(&app, monday, drug.packaging_id, "20").await;
+    remind(&app, tuesday, drug.packaging_id, "20").await;
+
+    let first = only_reminder(&app, monday).await;
+    assert_eq!(first["stock_short"], false, "{first}");
+    assert_eq!(amount(&first["needed"]), dec("20"));
+    let second = only_reminder(&app, tuesday).await;
+    assert_eq!(second["stock_short"], true, "{second}");
+    assert_eq!(amount(&second["needed"]), dec("40"));
+    assert_eq!(amount(&second["in_stock"]), dec("20"));
+
+    // Monday's visit moved behind Tuesday's: Tuesday comes first now, and is the one covered.
+    sqlx::query("UPDATE appointment SET starts_at = $2 WHERE id = $1")
+        .bind(monday)
+        .bind(noon(3))
+        .execute(&pool)
+        .await
+        .expect("moved");
+    assert_eq!(only_reminder(&app, tuesday).await["stock_short"], false);
+    assert_eq!(only_reminder(&app, monday).await["stock_short"], true);
+
+    // A visit that is over wants nothing of the shelf any more; checked on its own, it fits.
+    let (past, _, _) = visit(&pool, noon(-2)).await;
+    remind(&app, past, drug.packaging_id, "20").await;
+    assert_eq!(only_reminder(&app, past).await["stock_short"], false);
+    assert_eq!(only_reminder(&app, tuesday).await["stock_short"], false);
+
+    // A stub without a date waits behind every dated visit.
+    let stub = app.post("/api/appointments", json!({})).await.id();
+    remind(&app, stub, drug.packaging_id, "10").await;
+    let undated = only_reminder(&app, stub).await;
+    assert_eq!(undated["stock_short"], true, "{undated}");
+    assert_eq!(amount(&undated["needed"]), dec("50"));
+    assert_eq!(only_reminder(&app, tuesday).await["stock_short"], false);
 }

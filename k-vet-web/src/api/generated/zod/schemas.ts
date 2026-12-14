@@ -253,7 +253,9 @@ export const ListRemindersResponseItem = zod.object({
   "packed": zod.boolean().describe('Ticked off on the Packliste.'),
   "position": zod.int(),
   "taken_item_id": zod.int().nullish().describe('The position it became; absent while it is a reminder.'),
-  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs. Never for a drug "Ohne\nBestand", whose stock is not kept.'),
+  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs — with what the visits\nbefore it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",\nwhose stock is not kept.'),
+  "needed": zod.string().describe('What the coming visits want of this drug up to and including this one, in base units;\nits own quantity alone when it is taken or its visit is over.'),
+  "in_stock": zod.string().describe('What the drug\'s lots hold together, in base units.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf.')
 })
 export const ListRemindersResponse = zod.array(ListRemindersResponseItem)
@@ -287,7 +289,9 @@ export const CreateReminderResponse = zod.object({
   "packed": zod.boolean().describe('Ticked off on the Packliste.'),
   "position": zod.int(),
   "taken_item_id": zod.int().nullish().describe('The position it became; absent while it is a reminder.'),
-  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs. Never for a drug "Ohne\nBestand", whose stock is not kept.'),
+  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs — with what the visits\nbefore it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",\nwhose stock is not kept.'),
+  "needed": zod.string().describe('What the coming visits want of this drug up to and including this one, in base units;\nits own quantity alone when it is taken or its visit is over.'),
+  "in_stock": zod.string().describe('What the drug\'s lots hold together, in base units.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf.')
 })
 
@@ -2132,7 +2136,9 @@ export const GetPackingListResponse = zod.object({
   "packed": zod.boolean().describe('Ticked off on the Packliste.'),
   "position": zod.int(),
   "taken_item_id": zod.int().nullish().describe('The position it became; absent while it is a reminder.'),
-  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs. Never for a drug "Ohne\nBestand", whose stock is not kept.'),
+  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs — with what the visits\nbefore it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",\nwhose stock is not kept.'),
+  "needed": zod.string().describe('What the coming visits want of this drug up to and including this one, in base units;\nits own quantity alone when it is taken or its visit is over.'),
+  "in_stock": zod.string().describe('What the drug\'s lots hold together, in base units.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf.')
 }))
 }).describe('An appointment of the day with what to bring to it.'))
@@ -3085,7 +3091,9 @@ export const PatchReminderResponse = zod.object({
   "packed": zod.boolean().describe('Ticked off on the Packliste.'),
   "position": zod.int(),
   "taken_item_id": zod.int().nullish().describe('The position it became; absent while it is a reminder.'),
-  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs. Never for a drug "Ohne\nBestand", whose stock is not kept.'),
+  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs — with what the visits\nbefore it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",\nwhose stock is not kept.'),
+  "needed": zod.string().describe('What the coming visits want of this drug up to and including this one, in base units;\nits own quantity alone when it is taken or its visit is over.'),
+  "in_stock": zod.string().describe('What the drug\'s lots hold together, in base units.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf.')
 })
 
@@ -3121,7 +3129,9 @@ export const TakeReminderResponse = zod.object({
   "packed": zod.boolean().describe('Ticked off on the Packliste.'),
   "position": zod.int(),
   "taken_item_id": zod.int().nullish().describe('The position it became; absent while it is a reminder.'),
-  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs. Never for a drug "Ohne\nBestand", whose stock is not kept.'),
+  "stock_short": zod.boolean().describe('The drug\'s lots together hold less than this reminder needs — with what the visits\nbefore it want of the same drug (migration 0048). Never for a drug "Ohne Bestand",\nwhose stock is not kept.'),
+  "needed": zod.string().describe('What the coming visits want of this drug up to and including this one, in base units;\nits own quantity alone when it is taken or its visit is over.'),
+  "in_stock": zod.string().describe('What the drug\'s lots hold together, in base units.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand" (migration 0043): a consumable, nothing to check on the shelf.')
 })
 

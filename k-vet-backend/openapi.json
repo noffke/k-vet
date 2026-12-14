@@ -10043,6 +10043,8 @@
           "packed",
           "position",
           "stock_short",
+          "needed",
+          "in_stock",
           "without_stock"
         ],
         "properties": {
@@ -10118,7 +10120,15 @@
           },
           "stock_short": {
             "type": "boolean",
-            "description": "The drug's lots together hold less than this reminder needs. Never for a drug \"Ohne\nBestand\", whose stock is not kept."
+            "description": "The drug's lots together hold less than this reminder needs — with what the visits\nbefore it want of the same drug (migration 0048). Never for a drug \"Ohne Bestand\",\nwhose stock is not kept."
+          },
+          "needed": {
+            "type": "string",
+            "description": "What the coming visits want of this drug up to and including this one, in base units;\nits own quantity alone when it is taken or its visit is over."
+          },
+          "in_stock": {
+            "type": "string",
+            "description": "What the drug's lots hold together, in base units."
           },
           "without_stock": {
             "type": "boolean",
