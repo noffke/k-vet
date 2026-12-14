@@ -26,8 +26,8 @@ hyper-util = { version = "0.1.20", features = ["client-legacy", "http1", "tokio"
 icalendar = "0.17.17"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 lettre = { version = "0.11.26", default-features = false, features = ["tokio1-rustls", "ring", "webpki-roots", "smtp-transport", "builder", "pool"] }
-metrics = { version = "0.24.6", default-features = false }
-metrics-exporter-prometheus = { version = "0.18.3", default-features = false }
+metrics = { version = "0.25.1", default-features = false }
+metrics-exporter-prometheus = { version = "0.19.0", default-features = false }
 mime_guess = "2.0.5"
 # Serde support is opt-in since 3.0: the mail context is a serde struct.
 minijinja = { version = "3.0.0", features = ["serde"] }
