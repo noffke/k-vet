@@ -64,6 +64,8 @@ function TreatmentBody({
   // picked in an animal's tab goes to the visit's group. Enter there returns to the search.
   const [newestId, setNewestId] = useState<number | null>(null)
   const search = useRef<HTMLInputElement | null>(null)
+  /** Which animal was open when a tab was pressed — a press opens the record only of that one. */
+  const openAtPress = useRef<number | null>(null)
   const lines = {
     newestId,
     onAdded: setNewestId,
@@ -109,26 +111,46 @@ function TreatmentBody({
               aria-label={t('field.patients')}
               className="flex min-w-0 flex-1 gap-1 overflow-x-auto overflow-y-hidden"
             >
-              {patients.map((patient) => (
-                <Tabs.Trigger
-                  key={patient.id}
-                  value={String(patient.id)}
-                  className={cn(
-                    'flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-sm font-medium text-ink-soft sm:min-h-9',
-                    'hover:text-ink data-[state=active]:border-rust data-[state=active]:text-rust',
-                  )}
-                >
-                  {/* A warning sits in its animal's tab; the mark says so while it is closed. */}
-                  {patient.warning_remark ? (
-                    <TriangleAlert
-                      className="size-3.5 text-danger"
-                      role="img"
-                      aria-label={t('field.warningRemark')}
-                    />
-                  ) : null}
-                  {patient.name}
-                </Tabs.Trigger>
-              ))}
+              {patients.map((patient) => {
+                const open = patient.id === active.id
+                return (
+                  // The open animal's tab is the way to its record (2026-12-14): its name once,
+                  // not again under the tab. Every tab is that link, so nothing changes under the
+                  // pointer between press and release (Radix selects on the press); a press on
+                  // another animal only switches to it.
+                  <Tabs.Trigger key={patient.id} value={String(patient.id)} asChild>
+                    <Link
+                      to="/patients/$id"
+                      params={{ id: String(patient.patient_id) }}
+                      onPointerDown={() => {
+                        openAtPress.current = active.id
+                      }}
+                      onClick={(event) => {
+                        // `detail` 0: Enter on the focused tab, which focusing already opened.
+                        const wasOpen =
+                          event.detail === 0 ? open : openAtPress.current === patient.id
+                        if (!wasOpen) event.preventDefault()
+                      }}
+                      className={cn(
+                        'flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-sm font-medium text-ink-soft sm:min-h-9',
+                        'hover:text-ink data-[state=active]:border-rust data-[state=active]:text-rust',
+                        'data-[state=active]:hover:underline',
+                      )}
+                    >
+                      {/* A warning sits in its animal's tab; the mark says so while it is closed. */}
+                      {patient.warning_remark ? (
+                        <TriangleAlert
+                          className="size-3.5 text-danger"
+                          role="img"
+                          aria-label={t('field.warningRemark')}
+                        />
+                      ) : null}
+                      {patient.name}
+                      {open ? <ChevronRight className="size-4 shrink-0" aria-hidden /> : null}
+                    </Link>
+                  </Tabs.Trigger>
+                )
+              })}
             </Tabs.List>
             {canAdd ? (
               <Button
@@ -220,25 +242,17 @@ function AnimalPanel({
         <WarningBanner className="mb-4" title={patient.name} remark={patient.warning_remark} />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* The animal's record, said as a way there — as the customer's name above is. */}
-        <Link
-          to="/patients/$id"
-          params={{ id: String(patient.patient_id) }}
-          className="inline-flex min-h-11 items-center gap-0.5 text-base font-semibold text-rust [overflow-wrap:anywhere] hover:underline sm:min-h-9"
-        >
-          {patient.name}
-          <ChevronRight className="size-4 shrink-0" aria-hidden />
-        </Link>
-        {removable ? (
+      {/* The record is reached through the animal's own tab, above. */}
+      {removable ? (
+        <div className="flex justify-end">
           <RemoveAnimal
             treatment={treatment}
             patient={patient}
             lineCount={items.filter((item) => item.patient_treatment_id === patient.id).length}
             onRemoved={onRemoved}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <AnimalRecord
         key={patient.id}

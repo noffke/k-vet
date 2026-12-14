@@ -47,8 +47,11 @@ test.describe('navigation', () => {
     await page.getByRole('link', { name: /^Zurück: / }).click()
     await expect(page).toHaveURL(new RegExp(`/appointments/${appointmentId}`))
 
-    // The animal's name at the top of its tab leads to its record.
-    await page.getByRole('link', { name, exact: true }).click()
+    // The open animal's tab is the way to its record (2026-12-14) — its name is not repeated.
+    const tab = page.getByRole('tab', { name, exact: true })
+    await expect(tab).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tabpanel').getByText(name, { exact: true })).toHaveCount(0)
+    await tab.click()
     await expect(page).toHaveURL(new RegExp(`/patients/${patientId}$`))
   })
 
