@@ -154,6 +154,11 @@ impl MapsClient {
         let mut connector = HttpConnector::new();
         connector.set_connect_timeout(Some(CONNECT_TIMEOUT));
         connector.enforce_http(false);
+        // ring, as for lettre and sqlx: one TLS stack, no C toolchain to build on the Pi. rustls
+        // 0.23.48 deprecates ring's provider for lacking post-quantum key exchange (2026-12-14);
+        // that protects recorded traffic against a future quantum computer, and what this
+        // connection carries is addresses on their way to Google Maps. Kept, said here.
+        #[allow(deprecated)]
         let tls = HttpsConnectorBuilder::new()
             .with_provider_and_webpki_roots(rustls::crypto::ring::default_provider())
             .map_err(|error| AppError::internal("configuring TLS for Google Maps", error))?;
