@@ -15,13 +15,13 @@
     "knip": "knip"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.2",
     "@types/node": "24.19.4",
     "@types/pg": "8.23.1",
-    "knip": "6.49.0",
+    "knip": "6.53.0",
     "pg": "8.23.1",
     "typescript": "7.0.2",
-    "zxing-wasm": "3.1.6"
+    "zxing-wasm": "3.1.8"
   }
 }
