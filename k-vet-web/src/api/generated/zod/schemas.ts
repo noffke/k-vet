@@ -55,6 +55,11 @@ export const ListAppointmentsResponseItem = zod.object({
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
+  "short_reminders": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string().describe('Base units, as the reminder counts them.'),
+  "unit": zod.string().nullish()
+}).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
   "calendar_hidden": zod.boolean().describe('Deleted on the phone but kept, because something was recorded on it; not in the\ncalendar until shown again.'),
@@ -91,6 +96,11 @@ export const CreateAppointmentResponse = zod.object({
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
+  "short_reminders": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string().describe('Base units, as the reminder counts them.'),
+  "unit": zod.string().nullish()
+}).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
   "calendar_hidden": zod.boolean().describe('Deleted on the phone but kept, because something was recorded on it; not in the\ncalendar until shown again.'),
@@ -123,6 +133,11 @@ export const GetAppointmentResponse = zod.object({
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
+  "short_reminders": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string().describe('Base units, as the reminder counts them.'),
+  "unit": zod.string().nullish()
+}).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
   "calendar_hidden": zod.boolean().describe('Deleted on the phone but kept, because something was recorded on it; not in the\ncalendar until shown again.'),
@@ -169,6 +184,11 @@ export const PatchAppointmentResponse = zod.object({
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
+  "short_reminders": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string().describe('Base units, as the reminder counts them.'),
+  "unit": zod.string().nullish()
+}).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
   "calendar_hidden": zod.boolean().describe('Deleted on the phone but kept, because something was recorded on it; not in the\ncalendar until shown again.'),
@@ -222,6 +242,11 @@ export const DuplicateAppointmentResponse = zod.object({
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
+  "short_reminders": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string().describe('Base units, as the reminder counts them.'),
+  "unit": zod.string().nullish()
+}).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
   "calendar_hidden": zod.boolean().describe('Deleted on the phone but kept, because something was recorded on it; not in the\ncalendar until shown again.'),
@@ -5210,6 +5235,11 @@ export const MoveAnimalToOwnAppointmentResponse = zod.object({
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
+  "short_reminders": zod.array(zod.object({
+  "name": zod.string(),
+  "quantity": zod.string().describe('Base units, as the reminder counts them.'),
+  "unit": zod.string().nullish()
+}).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
   "calendar_hidden": zod.boolean().describe('Deleted on the phone but kept, because something was recorded on it; not in the\ncalendar until shown again.'),

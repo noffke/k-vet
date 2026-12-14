@@ -7,11 +7,13 @@ import {
   EyeOff,
   FileWarning,
   MailWarning,
+  PackageX,
   ReceiptText,
   Smartphone,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { Appointment, Customer, InvoiceStatus } from '@/api/generated/model'
+import type { Appointment, Customer, InvoiceStatus, ShortReminder } from '@/api/generated/model'
+import { useLocaleFormat } from '@/lib/locale'
 import { cn, toCamelCase } from '@/lib/utils'
 
 const badge =
@@ -126,12 +128,40 @@ export function PdfStaleBadge({ stale }: { stale: boolean | undefined }) {
 }
 
 /** Drugs to bring to the visit that are not yet a position ("Mitbringen"). */
-export function RemindersBadge({ count }: { count: number | undefined }) {
+export function RemindersBadge({
+  count,
+  short = [],
+}: {
+  count: number | undefined
+  /** Those the stock does not cover yet, counted with the visits before (2026-12-14). */
+  short?: ShortReminder[] | undefined
+}) {
   const { t } = useTranslation()
+  const { quantity } = useLocaleFormat()
   if (!count) return null
+  if (short.length === 0) {
+    return (
+      <span className={cn(badge, 'bg-sage/30 text-sage-deep')}>
+        <BriefcaseMedical className="size-3" aria-hidden />
+        {t('reminders.badge', { count })}
+      </span>
+    )
+  }
+  // Something to bring is not in stock (yet): fine to plan, but it has to be ordered — the chip
+  // says so, and what is missing is its tooltip.
+  const missing = t('reminders.badgeShort', {
+    drugs: short
+      .map((drug) => `${drug.name} ${quantity(drug.quantity)} ${drug.unit ?? ''}`.trim())
+      .join(', '),
+  })
   return (
-    <span className={cn(badge, 'bg-sage/30 text-sage-deep')}>
-      <BriefcaseMedical className="size-3" aria-hidden />
+    <span
+      className={cn(badge, 'bg-danger/10 text-danger')}
+      title={missing}
+      role="img"
+      aria-label={`${t('reminders.badge', { count })} · ${missing}`}
+    >
+      <PackageX className="size-3" aria-hidden />
       {t('reminders.badge', { count })}
     </span>
   )

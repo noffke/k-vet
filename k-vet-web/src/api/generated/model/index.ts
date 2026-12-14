@@ -148,6 +148,7 @@ export * from './service';
 export * from './serviceType';
 export * from './sessionInfo';
 export * from './settings';
+export * from './shortReminder';
 export * from './takeReminder';
 export * from './template';
 export * from './templateItem';

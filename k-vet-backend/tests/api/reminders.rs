@@ -395,3 +395,45 @@ async fn the_stock_is_counted_across_the_coming_visits_earliest_first() {
     assert_eq!(amount(&undated["needed"]), dec("50"));
     assert_eq!(only_reminder(&app, tuesday).await["stock_short"], false);
 }
+
+/// The Termine list's chip says what is short (2026-12-14): the appointment carries the drugs to
+/// bring the stock does not cover — counted with the visits before it — and not those it does.
+#[tokio::test]
+async fn an_appointment_names_what_the_stock_does_not_cover() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let drug = common::seed_drug(&pool).await;
+    common::seed_lot(&pool, drug.packaging_id, 1, dec("20"), None).await;
+    let (monday, _, _) = visit(&pool, noon(1)).await;
+    let (tuesday, _, _) = visit(&pool, noon(2)).await;
+    remind(&app, monday, drug.packaging_id, "20").await;
+    remind(&app, tuesday, drug.packaging_id, "20").await;
+
+    let covered = app.get(&format!("/api/appointments/{monday}")).await.json();
+    assert_eq!(covered["short_reminders"], json!([]), "{covered}");
+    let short = app
+        .get(&format!("/api/appointments/{tuesday}"))
+        .await
+        .json();
+    let missing = short["short_reminders"].as_array().expect("a list").clone();
+    assert_eq!(missing.len(), 1, "{short}");
+    assert!(
+        missing[0]["name"]
+            .as_str()
+            .is_some_and(|name| !name.is_empty())
+    );
+    assert_eq!(amount(&missing[0]["quantity"]), dec("20"));
+    assert_eq!(missing[0]["unit"], "ml");
+
+    // The list says the same, for the chip.
+    let listed = app.get("/api/appointments?when=upcoming").await.json();
+    let row = listed
+        .as_array()
+        .expect("a list")
+        .iter()
+        .find(|row| row["id"] == tuesday)
+        .expect("Tuesday's visit is listed")
+        .clone();
+    assert_eq!(row["short_reminders"].as_array().map(Vec::len), Some(1));
+}

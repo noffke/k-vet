@@ -738,6 +738,7 @@
     "stockShortCounted": "Not enough stock: {{stock}} on hand, {{needed}} needed up to this visit",
     "delete": "Remove from the list",
     "deleteConfirm": "Take “{{name}}” off the list?",
+    "badgeShort": "Not in stock: {{drugs}}",
     "badge": "{{count}} to bring"
   },
   "packing": {

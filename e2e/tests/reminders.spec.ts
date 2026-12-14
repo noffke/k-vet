@@ -166,4 +166,36 @@ test.describe('Mitbringen', () => {
       ),
     ).toBeVisible()
   })
+
+  // The Termine list's chip says what is not in stock yet (2026-12-14) — fine to plan, to be
+  // ordered — and names it in its tooltip.
+  test('a coming visit with a drug not in stock is marked in the Termine list', async ({
+    page,
+    request,
+  }) => {
+    const { customerId, lastName } = await seedCustomer(request)
+    const { packagingId, drugName } = await seedDrug(request, { packages: 0 })
+    const visit = (
+      await (
+        await request.post('/api/appointments', {
+          data: {
+            starts_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString(),
+            customer_id: customerId,
+          },
+        })
+      ).json()
+    ).id as number
+    const asked = await request.post(`/api/appointments/${visit}/reminders`, {
+      data: { drug_packaging_id: packagingId, quantity: '10' },
+    })
+    expect(asked.ok()).toBe(true)
+
+    await signIn(page, '/appointments')
+    await page.getByPlaceholder('Suchen …').fill(lastName)
+    const chip = page
+      .getByRole('img', { name: new RegExp(`Nicht vorrätig: ${drugName} 10 ml`) })
+      .filter({ visible: true })
+    await expect(chip).toBeVisible()
+    await expect(chip).toHaveAttribute('title', `Nicht vorrätig: ${drugName} 10 ml`)
+  })
 })

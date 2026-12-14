@@ -215,6 +215,7 @@ describe('DashboardPage', () => {
         unbilled: true,
         pdf_stale: false,
         reminder_count: 0,
+        short_reminders: [],
         from_phone: false,
         calendar_hidden: false,
         created_at: '2026-11-18T07:00:00Z',

@@ -5583,6 +5583,7 @@
           "unbilled",
           "pdf_stale",
           "reminder_count",
+          "short_reminders",
           "from_phone",
           "calendar_hidden",
           "created_at",
@@ -5668,6 +5669,13 @@
             "type": "integer",
             "format": "int64",
             "description": "Drugs to bring that are not yet a position (\"Mitbringen\", migration 0035)."
+          },
+          "short_reminders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShortReminder"
+            },
+            "description": "Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list's chip warns of."
           },
           "from_phone": {
             "type": "boolean",
@@ -10441,6 +10449,29 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ShortReminder": {
+        "type": "object",
+        "description": "A drug to bring that the stock does not cover yet.",
+        "required": [
+          "name",
+          "quantity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Base units, as the reminder counts them."
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

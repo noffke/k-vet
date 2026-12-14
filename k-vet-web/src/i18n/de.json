@@ -738,6 +738,7 @@
     "stockShortCounted": "Bestand reicht nicht: {{stock}} auf Lager, bis zu diesem Termin {{needed}} gebraucht",
     "delete": "Mitbringen entfernen",
     "deleteConfirm": "„{{name}}“ von der Liste nehmen?",
+    "badgeShort": "Nicht vorrätig: {{drugs}}",
     "badge": "{{count}} Mitbr."
   },
   "packing": {

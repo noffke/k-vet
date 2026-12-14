@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { ShortReminder } from './shortReminder';
 import type { VisitAddress } from './visitAddress';
 
 export interface Appointment {
@@ -50,6 +51,11 @@ export interface Appointment {
   pdf_stale: boolean;
   /** Drugs to bring that are not yet a position ("Mitbringen", migration 0035). */
   reminder_count: number;
+  /**
+     * Those of them the stock does not cover, counted with the visits before this one
+     * (migration 0048) — what the list's chip warns of.
+     */
+  short_reminders: ShortReminder[];
   /** Made on the phone's calendar (migration 0036); its customer is chosen in k-vet. */
   from_phone: boolean;
   /**

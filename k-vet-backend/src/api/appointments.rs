@@ -9,6 +9,7 @@ use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Local, NaiveTime, TimeZone, Utc};
+use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -51,6 +52,9 @@ pub struct Appointment {
     pub pdf_stale: bool,
     /// Drugs to bring that are not yet a position ("Mitbringen", migration 0035).
     pub reminder_count: i64,
+    /// Those of them the stock does not cover, counted with the visits before this one
+    /// (migration 0048) — what the list's chip warns of.
+    pub short_reminders: Vec<ShortReminder>,
     /// Made on the phone's calendar (migration 0036); its customer is chosen in k-vet.
     pub from_phone: bool,
     /// The title it was given on the phone — what the customer suggestions read.
@@ -60,6 +64,16 @@ pub struct Appointment {
     pub calendar_hidden: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// A drug to bring that the stock does not cover yet.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ShortReminder {
+    pub name: String,
+    /// Base units, as the reminder counts them.
+    #[schema(value_type = String)]
+    pub quantity: Decimal,
+    pub unit: Option<String>,
 }
 
 /// A customer's home address, its parts as the customer record holds them.
@@ -115,6 +129,7 @@ struct Row {
     unbilled: bool,
     pdf_stale: bool,
     reminder_count: i64,
+    short_reminders: sqlx::types::Json<Vec<ShortReminder>>,
     from_phone: bool,
     calendar_title: Option<String>,
     calendar_hidden: bool,
@@ -144,6 +159,7 @@ impl From<Row> for Appointment {
             unbilled: row.unbilled,
             pdf_stale: row.pdf_stale,
             reminder_count: row.reminder_count,
+            short_reminders: row.short_reminders.0,
             from_phone: row.from_phone,
             calendar_title: row.calendar_title,
             calendar_hidden: row.calendar_hidden,
@@ -177,7 +193,8 @@ pub async fn list(
 ) -> AppResult<Json<Vec<Appointment>>> {
     let rows = sqlx::query_as!(
         Row,
-        r#"SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,
+        r#"WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($8))
+           SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,
                   appointment.customer_id,
                   concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,
                   customer.home_street AS "home_street?", customer.home_zip AS "home_zip?",
@@ -201,6 +218,18 @@ pub async fn list(
                   (SELECT count(*) FROM appointment_reminder
                     WHERE appointment_reminder.appointment_id = appointment.id
                       AND appointment_reminder.taken_item_id IS NULL) AS "reminder_count!",
+                  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                                       'name', COALESCE(drug.name, ''),
+                                       'quantity', reminder.quantity::text,
+                                       'unit', packaging.unit)
+                                     ORDER BY reminder.position)
+                              FROM appointment_reminder reminder
+                              JOIN need ON need.reminder_id = reminder.id AND need.short
+                              JOIN drug_packaging packaging
+                                ON packaging.id = reminder.drug_packaging_id
+                              JOIN drug ON drug.id = packaging.drug_id
+                             WHERE reminder.appointment_id = appointment.id), '[]'::jsonb)
+                      AS "short_reminders!: sqlx::types::Json<Vec<ShortReminder>>",
                   appointment.calendar_origin = 'phone' AS "from_phone!",
                   appointment.calendar_title, appointment.calendar_hidden
            FROM appointment
@@ -240,6 +269,7 @@ pub async fn list(
         }),
         start_of_today(),
         start_of_tomorrow(),
+        start_of_today(),
     )
     .fetch_all(&state.pool)
     .await?;
@@ -367,7 +397,8 @@ pub async fn detail(
 pub(crate) async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<Appointment> {
     let row = sqlx::query_as!(
         Row,
-        r#"SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,
+        r#"WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($2))
+           SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,
                   appointment.customer_id,
                   concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,
                   customer.home_street AS "home_street?", customer.home_zip AS "home_zip?",
@@ -391,6 +422,18 @@ pub(crate) async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<Appointment>
                   (SELECT count(*) FROM appointment_reminder
                     WHERE appointment_reminder.appointment_id = appointment.id
                       AND appointment_reminder.taken_item_id IS NULL) AS "reminder_count!",
+                  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                                       'name', COALESCE(drug.name, ''),
+                                       'quantity', reminder.quantity::text,
+                                       'unit', packaging.unit)
+                                     ORDER BY reminder.position)
+                              FROM appointment_reminder reminder
+                              JOIN need ON need.reminder_id = reminder.id AND need.short
+                              JOIN drug_packaging packaging
+                                ON packaging.id = reminder.drug_packaging_id
+                              JOIN drug ON drug.id = packaging.drug_id
+                             WHERE reminder.appointment_id = appointment.id), '[]'::jsonb)
+                      AS "short_reminders!: sqlx::types::Json<Vec<ShortReminder>>",
                   appointment.calendar_origin = 'phone' AS "from_phone!",
                   appointment.calendar_title, appointment.calendar_hidden
            FROM appointment
@@ -398,6 +441,7 @@ pub(crate) async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<Appointment>
            LEFT JOIN customer ON customer.id = appointment.customer_id
            WHERE appointment.id = $1"#,
         id,
+        start_of_today(),
     )
     .fetch_optional(pool)
     .await?

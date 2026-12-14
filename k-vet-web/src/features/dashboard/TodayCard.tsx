@@ -69,7 +69,7 @@ export function TodayCard() {
                   <IncompleteBadge missing={row.missing_fields} />
                   <NotBilledBadge count={row.unbilled ? 1 : 0} />
                   <PdfStaleBadge stale={row.pdf_stale} />
-                  <RemindersBadge count={row.reminder_count} />
+                  <RemindersBadge count={row.reminder_count} short={row.short_reminders} />
                 </span>
               </Link>
               {destination ? (
