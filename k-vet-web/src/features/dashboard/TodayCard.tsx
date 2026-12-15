@@ -12,13 +12,14 @@ import {
 import { useOperatorConfig } from '@/lib/config'
 import { useLocaleFormat } from '@/lib/locale'
 import { addressLine, visitDestination } from '@/lib/maps'
+import { cn } from '@/lib/utils'
 
 /**
  * Today's appointments, in time order, the ones already over included: each opens its
  * appointment, and carries the address with the drive there in Google Maps — the Maps app on
  * the phone. The chips are the ones Termine shows, so today's work not yet billed says so here.
  */
-export function TodayCard() {
+export function TodayCard({ className }: { className?: string }) {
   const { t } = useTranslation()
   const { time } = useLocaleFormat()
   const { default_country: defaultCountry } = useOperatorConfig()
@@ -27,7 +28,7 @@ export function TodayCard() {
   const rows = appointments.data ?? []
 
   return (
-    <section className="rounded-card border border-line bg-surface p-4">
+    <section className={cn('rounded-card border border-line bg-surface p-4', className)}>
       <h2 className="eyebrow flex items-center gap-1.5">
         <CalendarDays className="size-3.5" />
         {t('dashboard.today')}
@@ -73,11 +74,15 @@ export function TodayCard() {
                 </span>
               </Link>
               {destination ? (
-                <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 pl-15 text-xs text-ink-faint">
-                  <span className="min-w-0 break-words">
+                // The route keeps to the address's line, at its right edge: a long address
+                // wraps, the link never does (2026-12-15).
+                <span className="mt-0.5 flex items-baseline gap-x-2 pl-15 text-xs text-ink-faint">
+                  <span className="min-w-0 flex-1 break-words">
                     {row.address ? addressLine(row.address) : null}
                   </span>
-                  <MapsLink address={destination}>{t('maps.route')}</MapsLink>
+                  <MapsLink address={destination} className="shrink-0 whitespace-nowrap">
+                    {t('maps.route')}
+                  </MapsLink>
                 </span>
               ) : null}
             </li>

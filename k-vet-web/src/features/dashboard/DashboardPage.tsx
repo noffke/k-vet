@@ -58,7 +58,8 @@ export function DashboardPage() {
           column on a phone (`minmax(0, 1fr)`): an implicit one grows to its widest card, and a
           long line in one pushed the whole page sideways. */}
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <TodayCard />
+        {/* As wide as the expiring lots: a day's addresses need the room (2026-12-15). */}
+        <TodayCard className="sm:col-span-2" />
         {nothing ? (
           <p className="flex items-center gap-2 self-start rounded-card border border-line bg-surface p-4 text-sm text-ink-soft">
             <CircleCheck className="size-4 shrink-0 text-sage-deep" aria-hidden />
