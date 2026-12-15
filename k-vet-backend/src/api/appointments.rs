@@ -17,6 +17,7 @@ use crate::AppState;
 use crate::api::common::{DuplicateRequest, ListQuery, double_option};
 use crate::api::treatments;
 use crate::domain::draft::recompute_draft;
+use crate::domain::enums::InvoiceStatus;
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -50,6 +51,9 @@ pub struct Appointment {
     pub unbilled: bool,
     /// The live invoice's PDF no longer shows the treatment as it is (migration 0034).
     pub pdf_stale: bool,
+    /// Where its live (not cancelled) invoice stands, if it has one: the list marks a visit
+    /// released, or done once the invoice went out (2026-12-15).
+    pub invoice_status: Option<InvoiceStatus>,
     /// Drugs to bring that are not yet a position ("Mitbringen", migration 0035).
     pub reminder_count: i64,
     /// Those of them the stock does not cover, counted with the visits before this one
@@ -128,6 +132,7 @@ struct Row {
     treatment_id: i64,
     unbilled: bool,
     pdf_stale: bool,
+    invoice_status: Option<InvoiceStatus>,
     reminder_count: i64,
     short_reminders: sqlx::types::Json<Vec<ShortReminder>>,
     from_phone: bool,
@@ -158,6 +163,7 @@ impl From<Row> for Appointment {
             treatment_id: row.treatment_id,
             unbilled: row.unbilled,
             pdf_stale: row.pdf_stale,
+            invoice_status: row.invoice_status,
             reminder_count: row.reminder_count,
             short_reminders: row.short_reminders.0,
             from_phone: row.from_phone,
@@ -215,6 +221,9 @@ pub async fn list(
                   COALESCE((SELECT invoice_pdf_out_of_date(invoice.id) FROM invoice
                             WHERE invoice.treatment_id = treatment.id
                               AND invoice.status <> 'cancelled'), false) AS "pdf_stale!",
+                  (SELECT invoice.status FROM invoice
+                    WHERE invoice.treatment_id = treatment.id
+                      AND invoice.status <> 'cancelled') AS "invoice_status?: InvoiceStatus",
                   (SELECT count(*) FROM appointment_reminder
                     WHERE appointment_reminder.appointment_id = appointment.id
                       AND appointment_reminder.taken_item_id IS NULL) AS "reminder_count!",
@@ -419,6 +428,9 @@ pub(crate) async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<Appointment>
                   COALESCE((SELECT invoice_pdf_out_of_date(invoice.id) FROM invoice
                             WHERE invoice.treatment_id = treatment.id
                               AND invoice.status <> 'cancelled'), false) AS "pdf_stale!",
+                  (SELECT invoice.status FROM invoice
+                    WHERE invoice.treatment_id = treatment.id
+                      AND invoice.status <> 'cancelled') AS "invoice_status?: InvoiceStatus",
                   (SELECT count(*) FROM appointment_reminder
                     WHERE appointment_reminder.appointment_id = appointment.id
                       AND appointment_reminder.taken_item_id IS NULL) AS "reminder_count!",

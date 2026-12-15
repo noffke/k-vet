@@ -54,6 +54,7 @@ export const ListAppointmentsResponseItem = zod.object({
   "treatment_id": zod.int().describe('The appointment\'s one treatment, made with it.'),
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
+  "invoice_status": zod.union([zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15).'),zod.null()]).optional(),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
@@ -95,6 +96,7 @@ export const CreateAppointmentResponse = zod.object({
   "treatment_id": zod.int().describe('The appointment\'s one treatment, made with it.'),
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
+  "invoice_status": zod.union([zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15).'),zod.null()]).optional(),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
@@ -132,6 +134,7 @@ export const GetAppointmentResponse = zod.object({
   "treatment_id": zod.int().describe('The appointment\'s one treatment, made with it.'),
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
+  "invoice_status": zod.union([zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15).'),zod.null()]).optional(),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
@@ -183,6 +186,7 @@ export const PatchAppointmentResponse = zod.object({
   "treatment_id": zod.int().describe('The appointment\'s one treatment, made with it.'),
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
+  "invoice_status": zod.union([zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15).'),zod.null()]).optional(),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
@@ -241,6 +245,7 @@ export const DuplicateAppointmentResponse = zod.object({
   "treatment_id": zod.int().describe('The appointment\'s one treatment, made with it.'),
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
+  "invoice_status": zod.union([zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15).'),zod.null()]).optional(),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
@@ -5392,6 +5397,7 @@ export const MoveAnimalToOwnAppointmentResponse = zod.object({
   "treatment_id": zod.int().describe('The appointment\'s one treatment, made with it.'),
   "unbilled": zod.boolean().describe('The treatment carries positions and no live invoice — work that has not been billed to\nanyone yet (FR-036).'),
   "pdf_stale": zod.boolean().describe('The live invoice\'s PDF no longer shows the treatment as it is (migration 0034).'),
+  "invoice_status": zod.union([zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15).'),zod.null()]).optional(),
   "reminder_count": zod.int().describe('Drugs to bring that are not yet a position ("Mitbringen", migration 0035).'),
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),

@@ -27,6 +27,7 @@ import { PageHeader } from '@/components/PageHeader'
 import {
   CalendarBadges,
   IncompleteBadge,
+  InvoiceStateBadge,
   NotBilledBadge,
   PdfStaleBadge,
 } from '@/components/RecordBadges'
@@ -204,6 +205,7 @@ export function AppointmentDetailPage() {
         <NotBilledBadge count={record.unbilled ? 1 : 0} />
         {/* From the treatment, which every line edit refreshes — the appointment is not. */}
         <PdfStaleBadge stale={treatment.data?.pdf_stale} />
+        <InvoiceStateBadge status={record.invoice_status} stale={treatment.data?.pdf_stale} />
         <CalendarBadges appointment={record} />
       </PageHeader>
 

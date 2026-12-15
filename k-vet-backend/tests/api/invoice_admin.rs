@@ -354,3 +354,78 @@ async fn an_empty_bundle_says_so_instead_of_shipping_an_empty_zip() {
         "nothing pending is a message, not a download"
     );
 }
+
+/// Where a visit's invoice stands is on the appointment, in its list as on its own (2026-12-15):
+/// nothing before an invoice, `created`, `accepted` once released, `sent` once it went out — and
+/// nothing again after a Storno, which leaves no live invoice.
+#[tokio::test]
+async fn an_appointment_says_where_its_invoice_stands() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let customer_id = common::seed_customer(&pool).await;
+    let patient_id = common::seed_patient(&pool, customer_id).await;
+    let appointment_id =
+        common::seed_appointment(&pool, Utc::now() - chrono::Duration::days(3)).await;
+    let treatment_id = common::seed_treatment(&pool, appointment_id, patient_id).await;
+    let service_id = common::seed_got_service(&pool).await;
+    app.post(
+        &format!("/api/treatments/{treatment_id}/items"),
+        json!({ "kind": "service", "service_id": service_id, "quantity": "1" }),
+    )
+    .await;
+
+    // The appointment on its own page and in the "Vergangen" list.
+    let status = || {
+        let app = &app;
+        async move {
+            let single = app
+                .get(&format!("/api/appointments/{appointment_id}"))
+                .await
+                .json()["invoice_status"]
+                .clone();
+            let listed = app.get("/api/appointments?when=past").await.json();
+            let in_list = listed
+                .as_array()
+                .and_then(|rows| rows.iter().find(|row| row["id"] == appointment_id))
+                .map(|row| row["invoice_status"].clone())
+                .expect("the visit is in the past list");
+            assert_eq!(single, in_list, "the list and the page agree");
+            single
+        }
+    };
+
+    assert_eq!(status().await, Value::Null, "not billed yet");
+    let created = app
+        .post(
+            &format!("/api/treatments/{treatment_id}/invoice"),
+            json!({}),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::OK);
+    let id = created.json()["id"].as_i64().expect("an invoice id");
+    assert_eq!(status().await, "created");
+
+    let accepted = app
+        .post(
+            &format!("/api/invoices/{id}/accept"),
+            json!({ "recipient_emails": [], "send_at": Utc::now(), "template": "Standard" }),
+        )
+        .await;
+    assert_eq!(accepted.status, StatusCode::OK);
+    assert_eq!(status().await, "accepted", "released, not out yet");
+
+    let posted = app
+        .post_empty(&format!("/api/invoices/{id}/mark-posted"))
+        .await;
+    assert_eq!(posted.status, StatusCode::OK);
+    assert_eq!(status().await, "sent", "out: done");
+
+    let cancelled = app.post_empty(&format!("/api/invoices/{id}/cancel")).await;
+    assert_eq!(cancelled.status, StatusCode::OK);
+    assert_eq!(
+        status().await,
+        Value::Null,
+        "a Storno leaves no live invoice"
+    );
+}

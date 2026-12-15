@@ -53,7 +53,11 @@
     "notSent": "Not sent",
     "showArchived": "Show archived",
     "unarchive": "Restore",
-    "warning": "Warning"
+    "warning": "Warning",
+    "released": "Released",
+    "releasedHint": "Invoice released – not sent yet",
+    "done": "Done",
+    "doneHint": "Invoice sent"
   },
   "field": {
     "addon": "Address addon",

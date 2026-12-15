@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { InvoiceStatus } from './invoiceStatus';
 import type { ShortReminder } from './shortReminder';
 import type { VisitAddress } from './visitAddress';
 
@@ -49,6 +50,7 @@ export interface Appointment {
   unbilled: boolean;
   /** The live invoice's PDF no longer shows the treatment as it is (migration 0034). */
   pdf_stale: boolean;
+  invoice_status?: InvoiceStatus | null;
   /** Drugs to bring that are not yet a position ("Mitbringen", migration 0035). */
   reminder_count: number;
   /**

@@ -156,6 +156,15 @@ test('a visit is recorded and its invoice accepted', async ({ page, request }) =
   // The mail is queued with the release; the queue's run sends it (migration 0026).
   await expect(page.getByText(/E-Mail an erika@example\.com wartet auf den Versand/)).toBeVisible()
 
+  // On Termine the visit is released, not yet done: its mail has not gone out (2026-12-15).
+  await navigate(page, 'Termine')
+  await page.getByPlaceholder('Suchen …').fill(lastName)
+  await expect(
+    page.getByText('Freigegeben', { exact: true }).filter({ visible: true }).first(),
+  ).toBeVisible()
+  await expect(page.getByText('Erledigt', { exact: true }).filter({ visible: true })).toHaveCount(0)
+  await page.goto(visit)
+
   // ── What the acceptance means underneath ────────────────────────────────────
   const listed = await request.get(`/api/invoices?q=${encodeURIComponent(invoiceNumber)}`)
   const [invoice] = await listed.json()
@@ -180,6 +189,16 @@ test('a visit is recorded and its invoice accepted', async ({ page, request }) =
   await page.getByRole('button', { name: 'Per Post versendet' }).first().click()
   await expect(page.getByText('Versendet', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Nicht versendet', { exact: true })).toHaveCount(0)
+
+  // Out to the customer: the visit is done.
+  await navigate(page, 'Termine')
+  await page.getByPlaceholder('Suchen …').fill(lastName)
+  await expect(
+    page.getByText('Erledigt', { exact: true }).filter({ visible: true }).first(),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Freigegeben', { exact: true }).filter({ visible: true }),
+  ).toHaveCount(0)
 
   const lots = await request.get(`/api/lots?packaging_id=${packagingId}`)
   const [lot] = await lots.json()

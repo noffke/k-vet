@@ -142,6 +142,11 @@ a line new, changed, removed or moved, an animal's report changed (the finding o
 says so first on its page ("PDF veraltet", with what changed and "Rechnung aktualisieren"), the changed lines and
 reports are marked, and the appointment carries a "PDF veraltet" chip in the lists. A change taken back is no change.
 
+Where the invoice stands is on the appointment too (2026-12-15), in the lists and on its page: **"Freigegeben"**
+(outlined) once it is released but has not gone out yet — its mail waiting or failed, or still to be posted — and
+**"Erledigt"** (solid) once it went out, e-mailed or marked posted, and after the hand-off to bookkeeping. With an
+out-of-date PDF neither shows: "PDF veraltet" says what is to be done.
+
 Accepting an invoice with a euthanasia drug on a line ends that animal's record: its date of death becomes the appointment's day and it is archived, as entering a date of death by hand does. A date already entered stays; accepting again after an update changes nothing, and cancelling does not undo it. The accept page says so before the button.
 
 The lifecycle is `Created → Accepted → Sent → Submitted`, or `Cancelled` from any of them. An

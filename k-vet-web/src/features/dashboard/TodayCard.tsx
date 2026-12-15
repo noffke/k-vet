@@ -5,6 +5,7 @@ import { useListAppointments } from '@/api/generated/endpoints'
 import { MapsLink } from '@/components/MapsLink'
 import {
   IncompleteBadge,
+  InvoiceStateBadge,
   NotBilledBadge,
   PdfStaleBadge,
   RemindersBadge,
@@ -70,6 +71,7 @@ export function TodayCard({ className }: { className?: string }) {
                   <IncompleteBadge missing={row.missing_fields} />
                   <NotBilledBadge count={row.unbilled ? 1 : 0} />
                   <PdfStaleBadge stale={row.pdf_stale} />
+                  <InvoiceStateBadge status={row.invoice_status} stale={row.pdf_stale} />
                   <RemindersBadge count={row.reminder_count} short={row.short_reminders} />
                 </span>
               </Link>

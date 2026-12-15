@@ -41,6 +41,7 @@ import {
   CalendarBadges,
   FromPhoneBadge,
   IncompleteBadge,
+  InvoiceStateBadge,
   NotBilledBadge,
   PdfStaleBadge,
 } from '@/components/RecordBadges'
@@ -701,6 +702,10 @@ function CustomerAppointments({
                 <IncompleteBadge missing={appointment.missing_fields} />
                 <NotBilledBadge count={appointment.unbilled ? 1 : 0} />
                 <PdfStaleBadge stale={appointment.pdf_stale} />
+                <InvoiceStateBadge
+                  status={appointment.invoice_status}
+                  stale={appointment.pdf_stale}
+                />
                 <CalendarBadges appointment={appointment} />
               </span>
             </Link>

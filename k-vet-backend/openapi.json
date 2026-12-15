@@ -5891,6 +5891,17 @@
             "type": "boolean",
             "description": "The live invoice's PDF no longer shows the treatment as it is (migration 0034)."
           },
+          "invoice_status": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InvoiceStatus",
+                "description": "Where its live (not cancelled) invoice stands, if it has one: the list marks a visit\nreleased, or done once the invoice went out (2026-12-15)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reminder_count": {
             "type": "integer",
             "format": "int64",

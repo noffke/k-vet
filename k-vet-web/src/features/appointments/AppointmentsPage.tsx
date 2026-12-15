@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/PageHeader'
 import {
   CalendarBadges,
   IncompleteBadge,
+  InvoiceStateBadge,
   NotBilledBadge,
   PdfStaleBadge,
   RemindersBadge,
@@ -205,6 +206,7 @@ export function AppointmentsPage() {
                 <IncompleteBadge missing={row.missing_fields} />
                 <NotBilledBadge count={row.unbilled ? 1 : 0} />
                 <PdfStaleBadge stale={row.pdf_stale} />
+                <InvoiceStateBadge status={row.invoice_status} stale={row.pdf_stale} />
                 <RemindersBadge count={row.reminder_count} short={row.short_reminders} />
                 <CalendarBadges appointment={row} />
               </span>

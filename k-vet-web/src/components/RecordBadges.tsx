@@ -3,8 +3,10 @@ import {
   Archive,
   BriefcaseMedical,
   CalendarClock,
+  CircleCheck,
   CircleDashed,
   EyeOff,
+  FileCheck,
   FileWarning,
   MailWarning,
   PackageX,
@@ -110,6 +112,43 @@ export function NotSentBadge({ status }: { status: InvoiceStatus | undefined }) 
       {t('record.notSent')}
     </span>
   )
+}
+
+/**
+ * Where a visit's invoice stands, once it is released (2026-12-15): outlined while it has not
+ * gone out yet — its mail waiting or failed, or still to be posted — and solid once it has,
+ * the visit done. Nothing while the PDF is out of date: `PdfStaleBadge` says what is wrong, and
+ * "done" would contradict it.
+ */
+export function InvoiceStateBadge({
+  status,
+  stale,
+}: {
+  status: InvoiceStatus | null | undefined
+  stale: boolean | undefined
+}) {
+  const { t } = useTranslation()
+  if (stale) return null
+  if (status === 'accepted') {
+    return (
+      <span
+        className={cn(badge, 'border border-sage-deep/40 text-sage-deep')}
+        title={t('record.releasedHint')}
+      >
+        <FileCheck className="size-3" aria-hidden />
+        {t('record.released')}
+      </span>
+    )
+  }
+  if (status === 'sent' || status === 'submitted') {
+    return (
+      <span className={cn(badge, 'bg-sage-deep text-paper')} title={t('record.doneHint')}>
+        <CircleCheck className="size-3" aria-hidden />
+        {t('record.done')}
+      </span>
+    )
+  }
+  return null
 }
 
 /**

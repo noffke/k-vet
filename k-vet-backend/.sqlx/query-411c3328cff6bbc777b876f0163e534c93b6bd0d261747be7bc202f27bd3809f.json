@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($2))\n           SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,\n                  appointment.customer_id,\n                  concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,\n                  customer.home_street AS \"home_street?\", customer.home_zip AS \"home_zip?\",\n                  customer.home_city AS \"home_city?\", customer.home_country AS \"home_country?\",\n                  customer.address_note AS \"address_note?\",\n                  appointment.created_at, appointment.updated_at,\n                  treatment.id AS treatment_id,\n                  ARRAY(SELECT patient.name FROM patient_treatment\n                        JOIN patient ON patient.id = patient_treatment.patient_id\n                        WHERE patient_treatment.treatment_id = treatment.id\n                          AND patient.name IS NOT NULL\n                        ORDER BY patient.name) AS \"patient_names!\",\n                  (EXISTS (SELECT 1 FROM treatment_item\n                           WHERE treatment_item.treatment_id = treatment.id)\n                   AND NOT EXISTS (SELECT 1 FROM invoice\n                                   WHERE invoice.treatment_id = treatment.id\n                                     AND invoice.status <> 'cancelled')) AS \"unbilled!\",\n                  COALESCE((SELECT invoice_pdf_out_of_date(invoice.id) FROM invoice\n                            WHERE invoice.treatment_id = treatment.id\n                              AND invoice.status <> 'cancelled'), false) AS \"pdf_stale!\",\n                  (SELECT count(*) FROM appointment_reminder\n                    WHERE appointment_reminder.appointment_id = appointment.id\n                      AND appointment_reminder.taken_item_id IS NULL) AS \"reminder_count!\",\n                  COALESCE((SELECT jsonb_agg(jsonb_build_object(\n                                       'name', COALESCE(drug.name, ''),\n                                       'quantity', reminder.quantity::text,\n                                       'unit', packaging.unit)\n                                     ORDER BY reminder.position)\n                              FROM appointment_reminder reminder\n                              JOIN need ON need.reminder_id = reminder.id AND need.short\n                              JOIN drug_packaging packaging\n                                ON packaging.id = reminder.drug_packaging_id\n                              JOIN drug ON drug.id = packaging.drug_id\n                             WHERE reminder.appointment_id = appointment.id), '[]'::jsonb)\n                      AS \"short_reminders!: sqlx::types::Json<Vec<ShortReminder>>\",\n                  appointment.calendar_origin = 'phone' AS \"from_phone!\",\n                  appointment.calendar_title, appointment.calendar_hidden\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           LEFT JOIN customer ON customer.id = appointment.customer_id\n           WHERE appointment.id = $1",
+  "query": "WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($2))\n           SELECT appointment.id, appointment.starts_at, appointment.note, appointment.draft,\n                  appointment.customer_id,\n                  concat_ws(' ', customer.first_name, customer.last_name) AS customer_name,\n                  customer.home_street AS \"home_street?\", customer.home_zip AS \"home_zip?\",\n                  customer.home_city AS \"home_city?\", customer.home_country AS \"home_country?\",\n                  customer.address_note AS \"address_note?\",\n                  appointment.created_at, appointment.updated_at,\n                  treatment.id AS treatment_id,\n                  ARRAY(SELECT patient.name FROM patient_treatment\n                        JOIN patient ON patient.id = patient_treatment.patient_id\n                        WHERE patient_treatment.treatment_id = treatment.id\n                          AND patient.name IS NOT NULL\n                        ORDER BY patient.name) AS \"patient_names!\",\n                  (EXISTS (SELECT 1 FROM treatment_item\n                           WHERE treatment_item.treatment_id = treatment.id)\n                   AND NOT EXISTS (SELECT 1 FROM invoice\n                                   WHERE invoice.treatment_id = treatment.id\n                                     AND invoice.status <> 'cancelled')) AS \"unbilled!\",\n                  COALESCE((SELECT invoice_pdf_out_of_date(invoice.id) FROM invoice\n                            WHERE invoice.treatment_id = treatment.id\n                              AND invoice.status <> 'cancelled'), false) AS \"pdf_stale!\",\n                  (SELECT invoice.status FROM invoice\n                    WHERE invoice.treatment_id = treatment.id\n                      AND invoice.status <> 'cancelled') AS \"invoice_status?: InvoiceStatus\",\n                  (SELECT count(*) FROM appointment_reminder\n                    WHERE appointment_reminder.appointment_id = appointment.id\n                      AND appointment_reminder.taken_item_id IS NULL) AS \"reminder_count!\",\n                  COALESCE((SELECT jsonb_agg(jsonb_build_object(\n                                       'name', COALESCE(drug.name, ''),\n                                       'quantity', reminder.quantity::text,\n                                       'unit', packaging.unit)\n                                     ORDER BY reminder.position)\n                              FROM appointment_reminder reminder\n                              JOIN need ON need.reminder_id = reminder.id AND need.short\n                              JOIN drug_packaging packaging\n                                ON packaging.id = reminder.drug_packaging_id\n                              JOIN drug ON drug.id = packaging.drug_id\n                             WHERE reminder.appointment_id = appointment.id), '[]'::jsonb)\n                      AS \"short_reminders!: sqlx::types::Json<Vec<ShortReminder>>\",\n                  appointment.calendar_origin = 'phone' AS \"from_phone!\",\n                  appointment.calendar_title, appointment.calendar_hidden\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           LEFT JOIN customer ON customer.id = appointment.customer_id\n           WHERE appointment.id = $1",
   "describe": {
     "columns": [
       {
@@ -172,24 +172,43 @@
       },
       {
         "ordinal": 17,
+        "name": "invoice_status?: InvoiceStatus",
+        "type_info": {
+          "Custom": {
+            "name": "invoice_status",
+            "kind": {
+              "Enum": [
+                "created",
+                "accepted",
+                "sent",
+                "submitted",
+                "cancelled"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 18,
         "name": "reminder_count!",
         "type_info": "Int8",
         "origin": "Expression"
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "short_reminders!: sqlx::types::Json<Vec<ShortReminder>>",
         "type_info": "Jsonb",
         "origin": "Expression"
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "from_phone!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "calendar_title",
         "type_info": "Text",
         "origin": {
@@ -200,7 +219,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "calendar_hidden",
         "type_info": "Bool",
         "origin": {
@@ -238,9 +257,10 @@
       null,
       null,
       null,
+      null,
       true,
       false
     ]
   },
-  "hash": "18f8083f07b0b923b8226a4e28655273d43e9f314aa68e1425760b45f4ecc03e"
+  "hash": "411c3328cff6bbc777b876f0163e534c93b6bd0d261747be7bc202f27bd3809f"
 }
