@@ -192,14 +192,40 @@ describe('DashboardPage', () => {
             needed: '4.00',
             missing: '2.00',
             first_needed_at: '2026-12-16T11:00:00Z',
+            visits: [
+              {
+                appointment_id: 30,
+                starts_at: '2026-12-15T09:00:00Z',
+                customer_name: 'Hans Huber',
+                patient_names: ['Bello'],
+                quantity: '2.00',
+                short: false,
+              },
+              {
+                appointment_id: 31,
+                starts_at: '2026-12-16T11:00:00Z',
+                customer_name: 'Erika Mustermann',
+                patient_names: ['Mimi', 'Moritz'],
+                quantity: '2.00',
+                short: true,
+              },
+            ],
           },
         ],
       }),
     )
     expect(screen.getByRole('heading', { name: /Für Mitbringen bestellen/ })).toBeInTheDocument()
     expect(screen.getByText('Purevax RCP')).toBeInTheDocument()
+    // What to order and by when stand out; the stock is the quieter line (2026-12-15).
+    expect(screen.getByText('2 Dosis fehlen').parentElement).toHaveClass('font-semibold')
+    expect(screen.getByText('ab 16.12.2026')).toBeInTheDocument()
+    expect(screen.getByText('2 Dosis auf Lager, 4 Dosis gebraucht')).toBeInTheDocument()
+    // Whom it is for: every visit wanting it, the one the shelf covers saying so.
     expect(
-      screen.getByText('2 Dosis fehlen · 2 Dosis auf Lager · ab 16.12.2026'),
+      screen.getByText('15.12.2026 · Hans Huber · Bello · 2 Dosis · gedeckt'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('16.12.2026 · Erika Mustermann · Mimi, Moritz · 2 Dosis'),
     ).toBeInTheDocument()
     unmount()
 

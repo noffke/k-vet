@@ -13,7 +13,7 @@ use axum::routing::get;
 use axum::{Json, Router};
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use utoipa::ToSchema;
 
@@ -125,6 +125,24 @@ pub struct ToOrder {
     pub missing: Decimal,
     /// The first visit the stock falls short for; absent when only undated stubs want it.
     pub first_needed_at: Option<DateTime<Utc>>,
+    /// Every coming visit that wants it, in the order the stock is counted (2026-12-15): whose
+    /// it is and how much — the order is for them, and there may be several.
+    pub visits: Vec<ToOrderVisit>,
+}
+
+/// A coming visit wanting a drug to order: the appointment, whose it is, how much.
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct ToOrderVisit {
+    pub appointment_id: i64,
+    /// Absent for an undated stub, which is counted last.
+    pub starts_at: Option<DateTime<Utc>>,
+    pub customer_name: Option<String>,
+    pub patient_names: Vec<String>,
+    /// In the drug's base units.
+    #[schema(value_type = String)]
+    pub quantity: Decimal,
+    /// The stock does not cover it, the visits before it counted first.
+    pub short: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -203,10 +221,39 @@ pub async fn get_dashboard(State(state): State<AppState>) -> AppResult<Json<Dash
 /// counted with the visits before it (`open_reminder_need`) — the first one short for first.
 async fn reminders_to_order(pool: &PgPool) -> AppResult<Vec<ToOrder>> {
     let rows = sqlx::query!(
-        r#"WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($1))
+        r#"WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($1)),
+           visits AS (
+               SELECT need.drug_id, appointment.id AS appointment_id, appointment.starts_at,
+                      NULLIF(concat_ws(' ', customer.first_name, customer.last_name), '')
+                          AS customer_name,
+                      ARRAY(SELECT patient.name FROM treatment
+                            JOIN patient_treatment
+                                 ON patient_treatment.treatment_id = treatment.id
+                            JOIN patient ON patient.id = patient_treatment.patient_id
+                            WHERE treatment.appointment_id = appointment.id
+                              AND patient.name IS NOT NULL
+                            ORDER BY patient.name) AS patient_names,
+                      SUM(reminder.quantity) AS quantity,
+                      bool_or(need.short) AS short
+               FROM need
+               JOIN appointment_reminder reminder ON reminder.id = need.reminder_id
+               JOIN appointment ON appointment.id = reminder.appointment_id
+               LEFT JOIN customer ON customer.id = appointment.customer_id
+               GROUP BY need.drug_id, appointment.id, customer.id
+           )
            SELECT drug.id, COALESCE(drug.name, '') AS "name!", MAX(original.unit) AS unit,
                   MAX(need.in_stock) AS "in_stock!", MAX(need.needed) AS "needed!",
-                  MIN(appointment.starts_at) FILTER (WHERE need.short) AS first_needed_at
+                  MIN(appointment.starts_at) FILTER (WHERE need.short) AS first_needed_at,
+                  COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                                       'appointment_id', visits.appointment_id,
+                                       'starts_at', visits.starts_at,
+                                       'customer_name', visits.customer_name,
+                                       'patient_names', to_jsonb(visits.patient_names),
+                                       'quantity', visits.quantity::text,
+                                       'short', visits.short)
+                                     ORDER BY visits.starts_at NULLS LAST, visits.appointment_id)
+                            FROM visits WHERE visits.drug_id = drug.id), '[]'::jsonb)
+                      AS "visits!: sqlx::types::Json<Vec<ToOrderVisit>>"
            FROM need
            JOIN drug ON drug.id = need.drug_id
            LEFT JOIN drug_packaging original
@@ -231,6 +278,7 @@ async fn reminders_to_order(pool: &PgPool) -> AppResult<Vec<ToOrder>> {
             needed: row.needed,
             missing: row.needed - row.in_stock,
             first_needed_at: row.first_needed_at,
+            visits: row.visits.0,
         })
         .collect())
 }

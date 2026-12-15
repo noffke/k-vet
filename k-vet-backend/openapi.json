@@ -11082,7 +11082,8 @@
           "name",
           "in_stock",
           "needed",
-          "missing"
+          "missing",
+          "visits"
         ],
         "properties": {
           "drug_id": {
@@ -11116,6 +11117,57 @@
             ],
             "format": "date-time",
             "description": "The first visit the stock falls short for; absent when only undated stubs want it."
+          },
+          "visits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToOrderVisit"
+            },
+            "description": "Every coming visit that wants it, in the order the stock is counted (2026-12-15): whose\nit is and how much — the order is for them, and there may be several."
+          }
+        }
+      },
+      "ToOrderVisit": {
+        "type": "object",
+        "description": "A coming visit wanting a drug to order: the appointment, whose it is, how much.",
+        "required": [
+          "appointment_id",
+          "patient_names",
+          "quantity",
+          "short"
+        ],
+        "properties": {
+          "appointment_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "starts_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Absent for an undated stub, which is counted last."
+          },
+          "customer_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "patient_names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "quantity": {
+            "type": "string",
+            "description": "In the drug's base units."
+          },
+          "short": {
+            "type": "boolean",
+            "description": "The stock does not cover it, the visits before it counted first."
           }
         }
       },

@@ -508,7 +508,6 @@
     "failedMails": "Failed invoice mail",
     "failedMailsHint": "Invoices whose mail the mail server did not take — try again, or remove it and send the invoice by post.",
     "toOrder": "To order for Mitbringen",
-    "toOrderRow": "{{missing}} missing · {{stock}} in stock",
     "toOrderFrom": "from {{date}}",
     "lowStock": "Below minimum stock",
     "lowStockRow": "Stock {{stock}} · at least {{min}}",
@@ -524,7 +523,11 @@
     "unbilledHint": "treatments with positions and no invoice",
     "unreleased": "Not released",
     "unreleasedHint": "invoices nobody has released yet",
-    "unsent": "Not sent"
+    "unsent": "Not sent",
+    "toOrderMissing": "{{missing}} missing",
+    "toOrderUndated": "undated visit",
+    "toOrderStock": "{{stock}} in stock, {{needed}} needed",
+    "toOrderCovered": "covered"
   },
   "settings": {
     "bankName": "Bank",

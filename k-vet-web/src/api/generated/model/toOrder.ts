@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { ToOrderVisit } from './toOrderVisit';
 
 /**
  * A drug to order for Mitbringen: what the coming visits want of it, what is there, what is
@@ -25,4 +26,9 @@ export interface ToOrder {
      * @nullable
      */
   first_needed_at?: string | null;
+  /**
+     * Every coming visit that wants it, in the order the stock is counted (2026-12-15): whose
+     * it is and how much — the order is for them, and there may be several.
+     */
+  visits: ToOrderVisit[];
 }

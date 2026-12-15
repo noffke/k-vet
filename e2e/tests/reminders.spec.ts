@@ -229,7 +229,13 @@ test.describe('Mitbringen', () => {
       .locator('xpath=ancestor::section[1]')
     const row = tile.getByRole('link', { name: new RegExp(drugName) })
     await expect(row).toBeVisible()
-    await expect(row).toContainText('10 ml fehlen · 0 ml auf Lager')
+    // What to order and by when first; then the stock, and whom it is for (2026-12-15).
+    await expect(row).toContainText('10 ml fehlen')
+    await expect(row).toContainText(/ab \d{2}\.\d{2}\.\d{4}/)
+    await expect(row).toContainText('0 ml auf Lager, 10 ml gebraucht')
+    const forVisit = tile.getByRole('link', { name: new RegExp(lastName) })
+    await expect(forVisit).toContainText('10 ml')
+    await expect(forVisit).toHaveAttribute('href', `/appointments/${visit}`)
 
     // Ordered and delivered: booked in from the drug's page, reached from the tile.
     await row.click()

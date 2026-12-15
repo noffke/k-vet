@@ -162,26 +162,68 @@ export function DashboardPage() {
                 <ul className="mt-1 flex flex-col divide-y divide-line">
                   {toOrder.map((drug) => {
                     const unit = drug.unit ?? ''
-                    const row = t('dashboard.toOrderRow', {
-                      missing: `${quantity(drug.missing)} ${unit}`.trim(),
-                      stock: `${quantity(drug.in_stock)} ${unit}`.trim(),
-                    })
+                    const amount = (value: string) => `${quantity(value)} ${unit}`.trim()
                     return (
-                      <li key={drug.drug_id}>
+                      <li key={drug.drug_id} className="py-2">
                         <Link
                           to="/pharmacy/$id"
                           params={{ id: String(drug.drug_id) }}
-                          className="block py-2 hover:text-rust"
+                          className="block hover:text-rust"
                         >
                           <span className="block truncate text-sm text-ink">{drug.name}</span>
+                          {/* What to order and by when, before anything else (2026-12-15): the
+                            whole shortfall, and the nearest visit it is for. */}
+                          <span className="numeric mt-0.5 flex flex-wrap gap-x-2 text-sm font-semibold text-rust">
+                            <span>
+                              {t('dashboard.toOrderMissing', { missing: amount(drug.missing) })}
+                            </span>
+                            <span>
+                              {drug.first_needed_at
+                                ? t('dashboard.toOrderFrom', {
+                                    date: date(scheduleOf(drug.first_needed_at).date),
+                                  })
+                                : t('dashboard.toOrderUndated')}
+                            </span>
+                          </span>
                           <span className="numeric block text-xs text-ink-faint">
-                            {drug.first_needed_at
-                              ? `${row} · ${t('dashboard.toOrderFrom', {
-                                  date: date(scheduleOf(drug.first_needed_at).date),
-                                })}`
-                              : row}
+                            {t('dashboard.toOrderStock', {
+                              stock: amount(drug.in_stock),
+                              needed: amount(drug.needed),
+                            })}
                           </span>
                         </Link>
+                        {/* Whom it is for — every coming visit that wants it, as the stock is
+                          counted; those the shelf still covers say so. */}
+                        <ul className="mt-1 flex flex-col gap-0.5 border-l-2 border-line pl-2">
+                          {drug.visits.map((visit) => {
+                            const who = [visit.customer_name, visit.patient_names.join(', ')]
+                              .filter(Boolean)
+                              .join(' · ')
+                            return (
+                              <li key={visit.appointment_id}>
+                                <Link
+                                  to="/appointments/$id"
+                                  params={{ id: String(visit.appointment_id) }}
+                                  className={cn(
+                                    'block text-xs [overflow-wrap:anywhere] hover:text-rust',
+                                    visit.short ? 'text-ink-soft' : 'text-ink-faint',
+                                  )}
+                                >
+                                  {[
+                                    visit.starts_at
+                                      ? date(scheduleOf(visit.starts_at).date)
+                                      : t('appointments.undated'),
+                                    who,
+                                    amount(visit.quantity),
+                                    visit.short ? null : t('dashboard.toOrderCovered'),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </Link>
+                              </li>
+                            )
+                          })}
+                        </ul>
                       </li>
                     )
                   })}

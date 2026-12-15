@@ -452,6 +452,15 @@ async fn what_to_order_for_mitbringen_is_on_the_dashboard_until_booked_in() {
     let (tuesday, _, _) = visit(&pool, noon(2)).await;
     remind(&app, monday, drug.packaging_id, "20").await;
     remind(&app, tuesday, drug.packaging_id, "20").await;
+    // Each visit is its animal's owner's, as the appointment says.
+    let owner = |appointment: Value| appointment["customer_name"].clone();
+    let monday_owner = owner(app.get(&format!("/api/appointments/{monday}")).await.json());
+    let tuesday_owner = owner(
+        app.get(&format!("/api/appointments/{tuesday}"))
+            .await
+            .json(),
+    );
+    assert!(tuesday_owner.is_string(), "a customer to name");
 
     let dashboard = app.get("/api/dashboard").await.json();
     let to_order = dashboard["reminders_to_order"]
@@ -472,6 +481,21 @@ async fn what_to_order_for_mitbringen_is_on_the_dashboard_until_booked_in() {
         noon(2),
         "Tuesday is the first visit it falls short for"
     );
+    // Whom it is for: both visits, in the order the stock is counted — Monday covered, Tuesday
+    // not — with the customer and the animals (2026-12-15).
+    let visits = to_order[0]["visits"]
+        .as_array()
+        .expect("the visits")
+        .clone();
+    assert_eq!(visits.len(), 2, "{dashboard}");
+    assert_eq!(visits[0]["appointment_id"], monday);
+    assert_eq!(visits[0]["short"], false);
+    assert_eq!(visits[0]["customer_name"], monday_owner);
+    assert_eq!(visits[1]["appointment_id"], tuesday);
+    assert_eq!(visits[1]["short"], true);
+    assert_eq!(visits[1]["customer_name"], tuesday_owner);
+    assert_eq!(visits[1]["patient_names"], json!(["Bello"]));
+    assert_eq!(amount(&visits[1]["quantity"]), dec("20"));
 
     // A bottle booked in: enough for both, nothing to order, no chip to warn.
     let intake = app

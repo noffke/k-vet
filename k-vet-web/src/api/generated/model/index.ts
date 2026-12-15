@@ -159,6 +159,7 @@ export * from './text';
 export * from './textBlock';
 export * from './textType';
 export * from './toOrder';
+export * from './toOrderVisit';
 export * from './treatment';
 export * from './treatmentInvoice';
 export * from './treatmentItem';

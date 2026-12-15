@@ -508,7 +508,6 @@
     "failedMails": "E-Mail-Versand fehlgeschlagen",
     "failedMailsHint": "Rechnungen, deren E-Mail der Mailserver nicht angenommen hat — erneut versuchen, oder entfernen und per Post schicken.",
     "toOrder": "Für Mitbringen bestellen",
-    "toOrderRow": "{{missing}} fehlen · {{stock}} auf Lager",
     "toOrderFrom": "ab {{date}}",
     "lowStock": "Unter Mindestbestand",
     "lowStockRow": "Bestand {{stock}} · mindestens {{min}}",
@@ -524,7 +523,11 @@
     "unbilledHint": "Behandlungen mit Positionen und ohne Rechnung",
     "unreleased": "Nicht freigegeben",
     "unreleasedHint": "Rechnungen, die noch niemand freigegeben hat",
-    "unsent": "Nicht versendet"
+    "unsent": "Nicht versendet",
+    "toOrderMissing": "{{missing}} fehlen",
+    "toOrderUndated": "Termin ohne Datum",
+    "toOrderStock": "{{stock}} auf Lager, {{needed}} gebraucht",
+    "toOrderCovered": "gedeckt"
   },
   "settings": {
     "bankName": "Bank",

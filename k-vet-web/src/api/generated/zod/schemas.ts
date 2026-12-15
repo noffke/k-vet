@@ -1007,7 +1007,15 @@ export const GetDashboardResponse = zod.object({
   "in_stock": zod.string().describe('In base units, all lots together.'),
   "needed": zod.string().describe('What all the coming visits want of it together, in base units.'),
   "missing": zod.string(),
-  "first_needed_at": zod.iso.datetime({"offset":true}).nullish().describe('The first visit the stock falls short for; absent when only undated stubs want it.')
+  "first_needed_at": zod.iso.datetime({"offset":true}).nullish().describe('The first visit the stock falls short for; absent when only undated stubs want it.'),
+  "visits": zod.array(zod.object({
+  "appointment_id": zod.int(),
+  "starts_at": zod.iso.datetime({"offset":true}).nullish().describe('Absent for an undated stub, which is counted last.'),
+  "customer_name": zod.string().nullish(),
+  "patient_names": zod.array(zod.string()),
+  "quantity": zod.string().describe('In the drug\'s base units.'),
+  "short": zod.boolean().describe('The stock does not cover it, the visits before it counted first.')
+}).describe('A coming visit wanting a drug to order: the appointment, whose it is, how much.')).describe('Every coming visit that wants it, in the order the stock is counted (2026-12-15): whose\nit is and how much — the order is for them, and there may be several.')
 }).describe('A drug to order for Mitbringen: what the coming visits want of it, what is there, what is\nmissing — and from when.')).describe('Drugs the coming visits want to be brought, more than the shelf holds (migration 0048)\n— to be ordered; the most urgent first. Empty once a Wareneingang covers them.'),
   "failed_mails": zod.array(zod.object({
   "mail": zod.object({
