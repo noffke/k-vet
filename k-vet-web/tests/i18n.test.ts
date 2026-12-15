@@ -1,8 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import i18next from 'i18next'
 import { describe, expect, it } from 'vitest'
 import de from '@/i18n/de.json'
 import en from '@/i18n/en.json'
+import '@/lib/i18n'
 
 /**
  * Nothing in the UI may render an i18n key (issues.md 18).
@@ -115,6 +117,32 @@ describe('every key the code asks for exists', () => {
     for (const prefix of DYNAMIC_KEY_PREFIXES) {
       const matches = [...german.keys()].filter((key) => key.startsWith(prefix))
       expect(matches.length, `no keys under ${prefix}`).toBeGreaterThan(0)
+    }
+  })
+})
+
+/**
+ * A count of one reads as one (2026-12-15: "1 Packungen à 100 ml"): a text with a `_one` form
+ * beside it gets that form for one, and its base text — the plural — otherwise.
+ */
+describe('counted texts', () => {
+  it('take the singular for one and the plural for more, in both languages', () => {
+    const inGerman = i18next.getFixedT('de-DE')
+    expect(inGerman('pharmacy.packageCount', { count: 1, size: '100 ml' })).toBe(
+      '1 Packung à 100 ml',
+    )
+    expect(inGerman('pharmacy.packageCount', { count: 2, size: '100 ml' })).toBe(
+      '2 Packungen à 100 ml',
+    )
+    expect(inGerman('invoices.bulkSubmitConfirm', { count: 1 })).toMatch(/^1 Rechnung als/)
+    const inEnglish = i18next.getFixedT('en-US')
+    expect(inEnglish('pharmacy.packageCountOnly', { count: 1 })).toBe('1 package')
+    expect(inEnglish('pharmacy.packageCountOnly', { count: 3 })).toBe('3 packages')
+  })
+
+  it('give every singular a base text to fall back on', () => {
+    for (const key of german.keys()) {
+      if (key.endsWith('_one')) expect(german.has(key.slice(0, -'_one'.length)), key).toBe(true)
     }
   })
 })
