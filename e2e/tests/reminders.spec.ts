@@ -237,8 +237,7 @@ test.describe('Mitbringen', () => {
     await page.getByLabel('Anzahl Packungen').fill('1')
     await page.getByLabel('Chargennummer').fill('CH-NACHSCHUB')
     await page.getByLabel('Verfallsdatum').fill('31.12.2030')
-    await page.getByRole('button', { name: 'Stimmt' }).click()
-    await page.getByRole('button', { name: 'Hinzufügen' }).click()
+    await page.getByRole('button', { name: 'Preis korrekt – hinzufügen' }).click()
     await expect(page.getByText('CH-NACHSCHUB').filter({ visible: true }).first()).toBeVisible()
 
     // Without a reload: the dashboard no longer lists it, the chip no longer warns.

@@ -50,8 +50,8 @@ test.describe('booking a delivery by scanner', () => {
     await scan(page, `-${pzn}`)
     await expect(page.getByLabel('Anzahl Packungen')).toHaveValue('2')
 
-    await expect(page.getByRole('button', { name: 'Einbuchen' })).toBeDisabled()
-    await page.getByRole('button', { name: 'Stimmt' }).click()
+    // The list price stands in its field; booking says it is right (2026-12-15).
+    await expect(page.getByRole('button', { name: 'Preis korrekt – einbuchen' })).toBeEnabled()
     // Enter on the empty scan field books the pack in hand.
     await page.getByLabel('Packung scannen').press('Enter')
 
@@ -62,8 +62,8 @@ test.describe('booking a delivery by scanner', () => {
 
     // The next pack of the same drug: its list price was checked in this delivery already.
     await scan(page, `-${pzn}`)
-    await expect(page.getByText(/in dieser Lieferung schon bestätigt/)).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Einbuchen' })).toBeEnabled()
+    await expect(page.getByText('In dieser Lieferung schon bestätigt')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Einbuchen', exact: true })).toBeEnabled()
     await page.getByRole('button', { name: 'Verwerfen' }).click()
 
     // Another drug's pack while one is in hand waits.
@@ -89,8 +89,7 @@ test.describe('booking a delivery by scanner', () => {
     // Found now, with what the Data Matrix carried.
     await expect(page.getByRole('heading', { name: drugName })).toBeVisible()
     await expect(page.getByLabel('Chargennummer')).toHaveValue('CH-NEU')
-    await page.getByRole('button', { name: 'Stimmt' }).click()
-    await page.getByRole('button', { name: 'Einbuchen' }).click()
+    await page.getByRole('button', { name: 'Preis korrekt – einbuchen' }).click()
     const booked = page.getByRole('listitem').filter({ hasText: drugName })
     await expect(booked).toContainText('CH-NEU')
 

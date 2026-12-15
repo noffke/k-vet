@@ -60,7 +60,7 @@ describe('deliveryReducer', () => {
       packages: '1',
       batch: 'AB12',
       expiry: '2029-08-31',
-      price: { state: 'open' },
+      listPrice: null,
     })
   })
 
@@ -95,23 +95,25 @@ describe('deliveryReducer', () => {
     expect(otherCode.current?.newCode).toEqual({ raw: 'raw', display: 'PZN 12345678' })
   })
 
-  it('asks the list price once per drug in a delivery, and lists what is booked', () => {
+  it('remembers the drugs whose list price was booked in a delivery, and lists what is booked', () => {
     let state = run(ean(metacam))
     state = deliveryReducer(state, {
       type: 'edited',
-      intake: { ...(state.current?.intake ?? ({} as never)), price: { state: 'same' } },
+      intake: { ...(state.current?.intake ?? ({} as never)), listPrice: '12.40' },
     })
     state = deliveryReducer(state, { type: 'booked', lotId: 501 })
+    expect(state.confirmed).toEqual([7])
     expect(state.current).toBeNull()
     expect(state.booked).toEqual([
       { lotId: 501, drugName: 'Metacam 10 ml', batch: null, expiry: null, packages: 1 },
     ])
 
+    // The next pack starts from the current price again; only the page notes it was confirmed.
     state = deliveryReducer(state, { type: 'scanned', raw: 'raw', result: ean(metacam) })
-    expect(state.current?.intake.price).toEqual({ state: 'earlier' })
+    expect(state.current?.intake.listPrice).toBeNull()
     state = deliveryReducer(state, { type: 'discarded' })
     state = deliveryReducer(state, { type: 'scanned', raw: 'raw', result: ean(amoxi) })
-    expect(state.current?.intake.price).toEqual({ state: 'open' })
+    expect(state.confirmed).not.toContain(amoxi.id)
 
     state = deliveryReducer(state, { type: 'undone', lotId: 501 })
     expect(state.booked).toEqual([])

@@ -1,28 +1,35 @@
-import { Check, PencilLine } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { previewPrice } from '@/api/generated/endpoints'
 import type { Drug, Packaging, PricePreview } from '@/api/generated/model'
 import { DateInput } from '@/components/DateInput'
 import { NumberInput } from '@/components/NumberInput'
-import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { useLocaleFormat } from '@/lib/locale'
-import type { IntakeDraft, PriceCheck } from './intake'
+import type { IntakeDraft } from './intake'
 
 interface IntakeFieldsProps {
   drug: Drug
   original: Packaging
   value: IntakeDraft
   onChange: (next: IntakeDraft) => void
+  /** The delivery page: this drug's list price was booked earlier in the same delivery. */
+  confirmedEarlier?: boolean
 }
 
 /**
  * What a Wareneingang asks: arrival, packages, batch and expiry — the last two often filled from
- * a scanned Data Matrix — and the list price check. Shared by the single drug's Wareneingang and
- * the delivery page, so both ask the same.
+ * a scanned Data Matrix — and the list price. Shared by the single drug's Wareneingang and the
+ * delivery page, so both ask the same.
  */
-export function IntakeFields({ drug, original, value, onChange }: IntakeFieldsProps) {
+export function IntakeFields({
+  drug,
+  original,
+  value,
+  onChange,
+  confirmedEarlier = false,
+}: IntakeFieldsProps) {
   const { t } = useTranslation()
   const { quantity: formatQuantity } = useLocaleFormat()
   const set = (patch: Partial<IntakeDraft>) => onChange({ ...value, ...patch })
@@ -62,43 +69,50 @@ export function IntakeFields({ drug, original, value, onChange }: IntakeFieldsPr
           })}
         </p>
       ) : null}
-      <ListPriceCheck
+      <ListPrice
         drug={drug}
         original={original}
-        value={value.price}
-        onChange={(price) => set({ price })}
+        value={value.listPrice}
+        onChange={(listPrice) => set({ listPrice })}
+        confirmedEarlier={confirmedEarlier}
       />
     </div>
   )
 }
 
 /**
- * "Listenpreis 12,40 € — stimmt der noch?" A changed wholesaler price is a common error: it
- * goes unnoticed, and every sale after it is priced from the old one. So each Wareneingang asks,
- * and a new price shows what the sales price becomes before anything is booked. The price is
- * stored together with the lot.
+ * The list price, always open to typing (2026-12-15): it shows the original's current price, and
+ * booking the intake confirms whatever it holds ("Preis korrekt – hinzufügen"). A changed
+ * wholesaler price is a common error — it goes unnoticed, and every sale after it is priced from
+ * the old one — so it sits in plain sight with the intake, and a new price shows what the sales
+ * price becomes before anything is booked. The price is stored together with the lot.
  */
-function ListPriceCheck({
+function ListPrice({
   drug,
   original,
   value,
   onChange,
+  confirmedEarlier,
 }: {
   drug: Drug
   original: Packaging
-  value: PriceCheck
-  onChange: (next: PriceCheck) => void
+  value: string | null
+  onChange: (next: string | null) => void
+  confirmedEarlier: boolean
 }) {
   const { t } = useTranslation()
   const { money, currencySymbol } = useLocaleFormat()
   const [preview, setPreview] = useState<PricePreview | null>(null)
 
-  const changedTo = value.state === 'changed' ? value.value : null
+  const current = original.list_price_net ?? null
+  // Typed and different from the current price: a new one, whose sales price is shown.
+  const changedTo =
+    value !== null && Number(value) > 0 && Number(value) !== Number(current) ? value : null
   useEffect(() => {
     setPreview(null)
     // A product that is no medicine is not priced from its list price: nothing to preview.
-    if (!changedTo || Number(changedTo) <= 0 || !drug.vat_percent || drug.not_a_medicine) return
-    let current = true
+    if (!changedTo || !drug.vat_percent || drug.not_a_medicine) return
+    let live = true
     void previewPrice({
       kind: 'original',
       list_price_net: changedTo,
@@ -106,40 +120,28 @@ function ListPriceCheck({
       human_drug: drug.human_drug,
     })
       .then((result) => {
-        if (current) setPreview(result)
+        if (live) setPreview(result)
       })
       .catch(() => undefined)
     return () => {
-      current = false
+      live = false
     }
   }, [changedTo, drug.vat_percent, drug.human_drug, drug.not_a_medicine])
 
-  const listed = money(original.list_price_net)
   return (
-    <fieldset className="rounded-card border border-line bg-cream-soft/40 p-3 sm:col-span-2">
-      <legend className="eyebrow px-1">{t('intake.priceCheck')}</legend>
-      {value.state === 'earlier' ? (
-        <p className="flex items-center gap-2 text-sm text-ink-soft">
-          <Check className="size-4 text-sage-deep" aria-hidden />
-          {t('intake.priceConfirmedEarlier', { price: listed })}
-        </p>
-      ) : value.state === 'same' ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-ink">
-          <Check className="size-4 text-sage-deep" aria-hidden />
-          {t('intake.priceConfirmed', { price: listed })}
-          <Button size="small" variant="ghost" onClick={() => onChange({ state: 'open' })}>
-            {t('action.change')}
-          </Button>
-        </p>
-      ) : value.state === 'changed' ? (
-        <div className="flex flex-col gap-2">
-          <NumberInput
-            label={t('intake.newListPrice', { price: listed })}
-            value={value.value}
-            unit={currencySymbol}
-            money
-            onChange={(next) => onChange({ state: 'changed', value: next })}
-          />
+    <div className="flex flex-col gap-1 rounded-card border border-line bg-cream-soft/40 p-3 sm:col-span-2">
+      <NumberInput
+        label={t('field.listPriceNet')}
+        value={value ?? current}
+        unit={currencySymbol}
+        money
+        onChange={onChange}
+      />
+      {changedTo ? (
+        <>
+          <p className="numeric text-sm text-ink-soft">
+            {t('intake.listPriceWas', { price: money(current) })}
+          </p>
           {drug.not_a_medicine ? (
             <p className="numeric text-sm text-ink-soft">
               {t('intake.salesPriceByHand', { price: money(original.sales_price_gross) })}
@@ -154,30 +156,15 @@ function ListPriceCheck({
                   })}
             </p>
           ) : null}
-          <div>
-            <Button size="small" variant="ghost" onClick={() => onChange({ state: 'open' })}>
-              {t('action.cancel')}
-            </Button>
-          </div>
-        </div>
+        </>
+      ) : confirmedEarlier ? (
+        <p className="flex items-center gap-1.5 text-xs text-ink-soft">
+          <Check className="size-3.5 text-sage-deep" aria-hidden />
+          {t('intake.priceConfirmedEarlier')}
+        </p>
       ) : (
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-ink">
-            {t('intake.priceQuestion', { price: listed })}
-            <span className="block text-xs text-ink-faint">{t('field.listPriceHint')}</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button size="small" variant="primary" onClick={() => onChange({ state: 'same' })}>
-              <Check className="size-4" />
-              {t('intake.priceSame')}
-            </Button>
-            <Button size="small" onClick={() => onChange({ state: 'changed', value: null })}>
-              <PencilLine className="size-4" />
-              {t('intake.priceChanged')}
-            </Button>
-          </div>
-        </div>
+        <p className="text-xs text-ink-faint">{t('field.listPriceHint')}</p>
       )}
-    </fieldset>
+    </div>
   )
 }

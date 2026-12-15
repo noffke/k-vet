@@ -778,20 +778,17 @@
   },
   "intake": {
     "attachCode": "Add to “{{name}}”",
-    "needsPrice": "Confirm or change the list price first.",
-    "newListPrice": "New list price (net, so far {{price}})",
-    "priceChanged": "It has changed",
-    "priceCheck": "List price",
-    "priceConfirmed": "List price {{price}} confirmed",
-    "priceConfirmedEarlier": "List price {{price}} — already confirmed in this delivery",
-    "priceQuestion": "List price so far {{price}} net — is it still right?",
-    "priceSame": "Still right",
+    "priceConfirmedEarlier": "Already confirmed in this delivery",
     "salesPriceBecomes": "Sales price then {{price}} (so far {{before}})",
     "salesPriceManual": "Sales price set by hand ({{price}}) — stays as it is",
     "scan": "Scan the pack",
     "scanPlaceholder": "Scan the Data Matrix: fills batch and expiry",
     "unknownCode": "k-vet does not know this code yet.",
-    "salesPriceByHand": "Not a medicine: sales price by hand ({{price}}) — stays as it is"
+    "salesPriceByHand": "Not a medicine: sales price by hand ({{price}}) — stays as it is",
+    "book": "Price correct – add",
+    "discard": "Discard",
+    "missing": "Still needed to book: {{fields}}",
+    "listPriceWas": "So far {{price}} net"
   },
   "delivery": {
     "addCode": "Add",
@@ -820,7 +817,8 @@
     "undoTitle": "Take the booking back?",
     "unknown": "Unknown code {{code}}",
     "unknownHint": "Add it to an existing drug, or create a new one; “Back” returns here from there.",
-    "withoutStock": "“{{name}}” is a consumable without stock — not booked."
+    "withoutStock": "“{{name}}” is a consumable without stock — not booked.",
+    "bookPriceRight": "Price correct – book"
   },
   "dispense": {
     "anyQuantity": "any quantity",

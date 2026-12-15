@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
-import { Link2, PackagePlus } from 'lucide-react'
+import { Link2, PackagePlus, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -18,8 +18,9 @@ import { ScanField } from '@/components/ScanField'
 import { Button } from '@/components/ui/button'
 import { stockChanged } from '@/lib/stock'
 import { useGoBack } from '@/lib/trail'
+import { toCamelCase } from '@/lib/utils'
 import { IntakeFields } from './IntakeFields'
-import { canBook, freshIntake, intakeBody } from './intake'
+import { freshIntake, intakeBody, missingForBooking } from './intake'
 
 /**
  * A delivery of one drug: what arrived, when, in how many packages, until when it keeps — and
@@ -102,6 +103,7 @@ export function StockIntakePage() {
   if (drug.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
   if (!drug.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
   const record = drug.data
+  const missing = original ? missingForBooking(draft, original) : []
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -142,20 +144,29 @@ export function StockIntakePage() {
         </section>
       ) : null}
 
+      {/* One button confirms the list price and books (2026-12-15): what the field holds is the
+          price confirmed. */}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-        {!canBook(draft) && draft.price.state === 'open' ? (
-          <p className="text-xs text-ink-faint">{t('intake.needsPrice')}</p>
+        {missing.length > 0 ? (
+          <p className="text-xs text-rust">
+            {t('intake.missing', {
+              fields: missing.map((field) => t(`field.${toCamelCase(field)}`)).join(', '),
+            })}
+          </p>
         ) : null}
-        <Button onClick={() => void back()}>{t('action.cancel')}</Button>
+        <Button variant="ghost" onClick={() => void back()}>
+          <X className="size-4" />
+          {t('intake.discard')}
+        </Button>
         <Button
           variant="primary"
-          disabled={!original || !canBook(draft) || createIntake.isPending}
+          disabled={!original || missing.length > 0 || createIntake.isPending}
           onClick={() =>
             original && createIntake.mutate({ id: original.id, data: intakeBody(draft, original) })
           }
         >
           <PackagePlus className="size-4" />
-          {t('action.add')}
+          {t('intake.book')}
         </Button>
       </div>
     </div>

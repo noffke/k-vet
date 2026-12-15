@@ -149,10 +149,15 @@ test.describe('pharmacy', () => {
     await page.getByLabel('Anzahl Packungen').fill('2')
     await page.getByLabel('Chargennummer').fill('CH-2026-07')
     await page.getByLabel('Verfallsdatum').fill('31.03.2027')
-    // Nothing is booked before the list price is checked.
-    await expect(page.getByRole('button', { name: 'Hinzufügen' })).toBeDisabled()
-    await page.getByRole('button', { name: 'Stimmt' }).click()
-    await page.getByRole('button', { name: 'Hinzufügen' }).click()
+    // The list price stands in its field; booking says it is right (2026-12-15). Without a
+    // package count there is nothing to book, and the page says what is missing.
+    await expect(page.getByLabel('Listenpreis (netto)')).toHaveValue('10,00')
+    const book = page.getByRole('button', { name: 'Preis korrekt – hinzufügen' })
+    await page.getByLabel('Anzahl Packungen').fill('')
+    await expect(book).toBeDisabled()
+    await expect(page.getByText('Zum Einbuchen fehlt noch: Anzahl Packungen')).toBeVisible()
+    await page.getByLabel('Anzahl Packungen').fill('2')
+    await book.click()
 
     // 2 packages × 100 ml.
     await expect(page.getByText('CH-2026-07').filter({ visible: true }).first()).toBeVisible()
@@ -172,8 +177,7 @@ test.describe('pharmacy', () => {
     await expiry.fill('02.2028')
     await expiry.blur()
     await expect(expiry).toHaveValue('29.02.2028')
-    await page.getByRole('button', { name: 'Stimmt' }).click()
-    await page.getByRole('button', { name: 'Hinzufügen' }).click()
+    await page.getByRole('button', { name: 'Preis korrekt – hinzufügen' }).click()
     await expect(page.getByText('CH-MONAT').filter({ visible: true }).first()).toBeVisible()
 
     const lots = (await (await request.get(`/api/lots?packaging_id=${packagingId}`)).json()) as {
@@ -190,9 +194,9 @@ test.describe('pharmacy', () => {
     const { drugId, packagingId } = await seedDrug(request, { packages: 0 })
     await signIn(page, `/pharmacy/${drugId}/intake`)
 
-    await expect(page.getByText('Listenpreis bisher 10,00 € netto — stimmt er noch?')).toBeVisible()
-    await page.getByRole('button', { name: 'Hat sich geändert' }).click()
-    const newPrice = page.getByLabel(/Neuer Listenpreis/)
+    // The current price is in the field, open to typing: a new one is typed over it.
+    const newPrice = page.getByLabel('Listenpreis (netto)')
+    await expect(newPrice).toHaveValue('10,00')
     await newPrice.fill('12,00')
     await newPrice.blur()
     // What the sale will cost is shown before anything is booked — the server's AMPreisV price
@@ -204,7 +208,8 @@ test.describe('pharmacy', () => {
     ).json()) as { gross: string }
     const gross = preview.gross.replace('.', ',')
     await expect(page.getByText(`Verkaufspreis dann ${gross} €`, { exact: false })).toBeVisible()
-    await page.getByRole('button', { name: 'Hinzufügen' }).click()
+    await expect(page.getByText('Bisher 10,00 € netto')).toBeVisible()
+    await page.getByRole('button', { name: 'Preis korrekt – hinzufügen' }).click()
     await expect(page).toHaveURL(new RegExp(`/pharmacy/${drugId}$`))
 
     const packagings = (await (await request.get(`/api/drugs/${drugId}/packagings`)).json()) as {
@@ -233,8 +238,7 @@ test.describe('pharmacy', () => {
 
     // The drug does not know this pack's code yet: one click adds it.
     await page.getByRole('button', { name: `Zu „${drugName}“ hinzufügen` }).click()
-    await page.getByRole('button', { name: 'Stimmt' }).click()
-    await page.getByRole('button', { name: 'Hinzufügen' }).click()
+    await page.getByRole('button', { name: 'Preis korrekt – hinzufügen' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/pharmacy/${drugId}$`))
     await expect(page.getByText(`PZN ${pzn}`)).toBeVisible()

@@ -34,7 +34,7 @@ interface Notice {
 export interface Delivery {
   current: CurrentPack | null
   unknown: UnknownCode | null
-  /** Drugs whose list price was checked in this delivery: not asked again. */
+  /** Drugs booked in this delivery, their list price with them: said so, not asked again. */
   confirmed: number[]
   booked: BookedPack[]
   notice: Notice | null
@@ -117,9 +117,7 @@ export function deliveryReducer(state: Delivery, event: DeliveryEvent): Delivery
         if (!original || original.draft || drug.draft) {
           return { ...notice('delivery.notStockable', { name: drug.name ?? '' }), unknown: null }
         }
-        const intake = freshIntake(
-          state.confirmed.includes(drug.id) ? { state: 'earlier' } : { state: 'open' },
-        )
+        const intake = freshIntake()
         return {
           ...quiet,
           unknown: null,

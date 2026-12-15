@@ -25,9 +25,10 @@ import { Button } from '@/components/ui/button'
 import { useOperatorConfig } from '@/lib/config'
 import { useLocaleFormat } from '@/lib/locale'
 import { stockChanged } from '@/lib/stock'
+import { toCamelCase } from '@/lib/utils'
 import { type BookedPack, deliveryReducer, persist } from './delivery'
 import { IntakeFields } from './IntakeFields'
-import { canBook, intakeBody } from './intake'
+import { canBook, intakeBody, missingForBooking } from './intake'
 
 /**
  * A wholesaler's box, booked pack by pack with a barcode scanner: scan a pack, check what is
@@ -87,7 +88,7 @@ export function DeliveryPage() {
 
   const book = async () => {
     const current = state.current
-    if (!current || !canBook(current.intake)) return
+    if (!current || !canBook(current.intake, current.original)) return
     try {
       const lot = await createStockIntake(
         current.original.id,
@@ -167,6 +168,9 @@ export function DeliveryPage() {
   }
 
   const current = state.current
+  const missing = current ? missingForBooking(current.intake, current.original) : []
+  // Its list price booked once in this delivery: the button no longer says it confirms one.
+  const confirmedEarlier = current ? state.confirmed.includes(current.drug.id) : false
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader
@@ -258,19 +262,23 @@ export function DeliveryPage() {
             original={current.original}
             value={current.intake}
             onChange={(intake) => dispatch({ type: 'edited', intake })}
+            confirmedEarlier={confirmedEarlier}
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
+            {missing.length > 0 ? (
+              <p className="text-xs text-rust">
+                {t('intake.missing', {
+                  fields: missing.map((field) => t(`field.${toCamelCase(field)}`)).join(', '),
+                })}
+              </p>
+            ) : null}
             <Button variant="ghost" onClick={() => dispatch({ type: 'discarded' })}>
               <X className="size-4" />
               {t('delivery.discard')}
             </Button>
-            <Button
-              variant="primary"
-              disabled={!canBook(current.intake)}
-              onClick={() => void book()}
-            >
+            <Button variant="primary" disabled={missing.length > 0} onClick={() => void book()}>
               <PackagePlus className="size-4" />
-              {t('delivery.book')}
+              {confirmedEarlier ? t('delivery.book') : t('delivery.bookPriceRight')}
             </Button>
           </div>
         </section>

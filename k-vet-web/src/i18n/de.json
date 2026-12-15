@@ -778,20 +778,17 @@
   },
   "intake": {
     "attachCode": "Zu „{{name}}“ hinzufügen",
-    "needsPrice": "Erst den Listenpreis bestätigen oder ändern.",
-    "newListPrice": "Neuer Listenpreis (netto, bisher {{price}})",
-    "priceChanged": "Hat sich geändert",
-    "priceCheck": "Listenpreis",
-    "priceConfirmed": "Listenpreis {{price}} bestätigt",
-    "priceConfirmedEarlier": "Listenpreis {{price}} — in dieser Lieferung schon bestätigt",
-    "priceQuestion": "Listenpreis bisher {{price}} netto — stimmt er noch?",
-    "priceSame": "Stimmt",
+    "priceConfirmedEarlier": "In dieser Lieferung schon bestätigt",
     "salesPriceBecomes": "Verkaufspreis dann {{price}} (bisher {{before}})",
     "salesPriceManual": "Verkaufspreis von Hand gesetzt ({{price}}) — bleibt so",
     "scan": "Packung scannen",
     "scanPlaceholder": "Data-Matrix-Code scannen: füllt Charge und Verfall",
     "unknownCode": "Diesen Code kennt k-vet noch nicht.",
-    "salesPriceByHand": "Kein Medikament: Verkaufspreis von Hand ({{price}}) — bleibt so"
+    "salesPriceByHand": "Kein Medikament: Verkaufspreis von Hand ({{price}}) — bleibt so",
+    "book": "Preis korrekt – hinzufügen",
+    "discard": "Verwerfen",
+    "missing": "Zum Einbuchen fehlt noch: {{fields}}",
+    "listPriceWas": "Bisher {{price}} netto"
   },
   "delivery": {
     "addCode": "Hinzufügen",
@@ -820,7 +817,8 @@
     "undoTitle": "Einbuchung zurücknehmen?",
     "unknown": "Unbekannter Code {{code}}",
     "unknownHint": "Zu einem vorhandenen Medikament hinzufügen, oder ein neues anlegen; „Zurück“ führt von dort hierher zurück.",
-    "withoutStock": "„{{name}}“ ist Verbrauchsmaterial ohne Bestand – wird nicht eingebucht."
+    "withoutStock": "„{{name}}“ ist Verbrauchsmaterial ohne Bestand – wird nicht eingebucht.",
+    "bookPriceRight": "Preis korrekt – einbuchen"
   },
   "dispense": {
     "anyQuantity": "beliebige Menge",
