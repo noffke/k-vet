@@ -218,7 +218,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText('Purevax RCP')).toBeInTheDocument()
     // What to order and by when stand out; the stock is the quieter line (2026-12-15).
     expect(screen.getByText('2 Dosis fehlen').parentElement).toHaveClass('font-semibold')
-    expect(screen.getByText('ab 16.12.2026')).toBeInTheDocument()
+    expect(screen.getByText('zum 16.12.2026')).toBeInTheDocument()
     expect(screen.getByText('2 Dosis auf Lager, 4 Dosis gebraucht')).toBeInTheDocument()
     // Whom it is for: every visit wanting it, the one the shelf covers saying so.
     expect(

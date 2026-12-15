@@ -512,7 +512,7 @@
     "failedMails": "E-Mail-Versand fehlgeschlagen",
     "failedMailsHint": "Rechnungen, deren E-Mail der Mailserver nicht angenommen hat — erneut versuchen, oder entfernen und per Post schicken.",
     "toOrder": "Für Mitbringen bestellen",
-    "toOrderFrom": "ab {{date}}",
+    "toOrderBy": "zum {{date}}",
     "lowStock": "Unter Mindestbestand",
     "lowStockRow": "Bestand {{stock}} · mindestens {{min}}",
     "noAppointmentsToday": "Heute keine Termine",

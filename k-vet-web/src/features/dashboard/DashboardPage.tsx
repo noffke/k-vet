@@ -180,7 +180,7 @@ export function DashboardPage() {
                             </span>
                             <span>
                               {drug.first_needed_at
-                                ? t('dashboard.toOrderFrom', {
+                                ? t('dashboard.toOrderBy', {
                                     date: date(scheduleOf(drug.first_needed_at).date),
                                   })
                                 : t('dashboard.toOrderUndated')}
