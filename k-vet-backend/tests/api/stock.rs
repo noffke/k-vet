@@ -1352,3 +1352,33 @@ async fn the_migration_freezes_what_was_released(pool: PgPool) {
             .expect("the dispense is still there");
     assert_eq!(kept, None, "detached from the deleted line");
 }
+
+/// Migration 0050 keeps a Mindestbestand that was set, in the drug's unit now: two 100 ml
+/// bottles are 200 ml; a drug without one stays without.
+#[sqlx::test(migrations = false)]
+async fn the_migration_turns_the_minimum_stock_into_an_amount(pool: PgPool) {
+    let migrator = sqlx::migrate!("./migrations");
+    migrator.run_to(49, &pool).await.expect("migrate to 0049");
+    let with_minimum = common::seed_drug(&pool).await;
+    let without = common::seed_drug(&pool).await;
+    sqlx::query("UPDATE drug SET min_stock_packs = 2 WHERE id = $1")
+        .bind(with_minimum.drug_id)
+        .execute(&pool)
+        .await
+        .expect("two bottles at least");
+
+    migrator.run(&pool).await.expect("migrate to the end");
+
+    let minimum = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, Option<Decimal>>("SELECT min_stock FROM drug WHERE id = $1")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .expect("the drug")
+        }
+    };
+    assert_eq!(minimum(with_minimum.drug_id).await, Some(dec("200")));
+    assert_eq!(minimum(without.drug_id).await, None);
+}

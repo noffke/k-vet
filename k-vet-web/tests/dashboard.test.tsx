@@ -167,7 +167,6 @@ describe('DashboardPage', () => {
             name: 'Carprofen 50',
             unit: 'Tbl.',
             in_stock: '20.00',
-            min_stock_packs: 2,
             min_stock: '200.00',
           },
         ],

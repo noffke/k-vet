@@ -447,8 +447,8 @@ async fn the_practice_logo_is_referenced_and_can_be_removed_again() {
 }
 
 /// A drug below its Mindestbestand is on the dashboard, to be reordered (migration 0044); at or
-/// above it — after a delivery, say — it is not. The minimum is in packs, so it follows a
-/// changed pack size.
+/// above it — after a delivery, say — it is not. The minimum is in the drug's unit (0050), so a
+/// changed pack size leaves it where it is.
 #[tokio::test]
 async fn drugs_below_their_minimum_stock_are_listed() {
     let db = common::database().await;
@@ -470,22 +470,21 @@ async fn drugs_below_their_minimum_stock_are_listed() {
 
     assert!(low().await.is_empty(), "no minimum, nothing to reorder");
 
-    app.patch(&drug_uri, json!({ "min_stock_packs": 2 })).await;
+    app.patch(&drug_uri, json!({ "min_stock": "150" })).await;
     let listed = low().await;
     assert_eq!(listed.len(), 1);
     assert_eq!(listed[0]["drug_id"], drug.drug_id);
     assert_eq!(listed[0]["name"], "Amoxicillin 100");
     assert_eq!(listed[0]["in_stock"], "100.00");
-    assert_eq!(listed[0]["min_stock_packs"], 2);
-    assert_eq!(listed[0]["min_stock"], "200.00");
+    assert_eq!(listed[0]["min_stock"], "150.00");
     assert_eq!(listed[0]["unit"], "ml");
 
     // At the minimum is enough.
-    app.patch(&drug_uri, json!({ "min_stock_packs": 1 })).await;
+    app.patch(&drug_uri, json!({ "min_stock": "100" })).await;
     assert!(low().await.is_empty());
 
     // Below again, until a delivery brings it up.
-    app.patch(&drug_uri, json!({ "min_stock_packs": 3 })).await;
+    app.patch(&drug_uri, json!({ "min_stock": "300" })).await;
     assert_eq!(low().await.len(), 1);
     let intake = app
         .post(
@@ -496,13 +495,12 @@ async fn drugs_below_their_minimum_stock_are_listed() {
     assert_eq!(intake.status, StatusCode::OK);
     assert!(low().await.is_empty(), "300 ml is three bottles");
 
-    // Bigger bottles: three of them are more than the shelf holds.
+    // Bigger bottles from now on: the shelf still holds 300 ml, and 300 ml are still enough.
     app.patch(
         &format!("/api/packagings/{}", drug.packaging_id),
         json!({ "quantity": "200" }),
     )
     .await;
-    let listed = low().await;
-    assert_eq!(listed.len(), 1);
-    assert_eq!(listed[0]["min_stock"], "600.00");
+    assert!(low().await.is_empty());
+    assert_eq!(app.get(&drug_uri).await.json()["min_stock"], "300.00");
 }

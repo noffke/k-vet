@@ -19,7 +19,6 @@ export interface LowStock {
      * included until they are corrected.
      */
   in_stock: string;
-  /** The Mindestbestand in original packagings, and the same in base units. */
-  min_stock_packs: number;
+  /** The Mindestbestand, in base units like the stock. */
   min_stock: string;
 }

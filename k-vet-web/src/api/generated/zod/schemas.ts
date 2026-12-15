@@ -997,8 +997,7 @@ export const GetDashboardResponse = zod.object({
   "name": zod.string(),
   "unit": zod.string().nullish(),
   "in_stock": zod.string().describe('What its lots hold together, in base units — the Apotheke\'s Bestand column, expired lots\nincluded until they are corrected.'),
-  "min_stock_packs": zod.int().describe('The Mindestbestand in original packagings, and the same in base units.'),
-  "min_stock": zod.string()
+  "min_stock": zod.string().describe('The Mindestbestand, in base units like the stock.')
 }).describe('A drug below its Mindestbestand (migration 0044).')).describe('Drugs whose stock is below their Mindestbestand — all of them, the furthest below\nfirst: each is to be reordered.'),
   "reminders_to_order": zod.array(zod.object({
   "drug_id": zod.int(),
@@ -1070,7 +1069,7 @@ export const ListDrugsResponseItem = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -1106,7 +1105,7 @@ export const CreateDrugResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -1145,7 +1144,7 @@ export const GetDrugResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -1194,7 +1193,7 @@ export const PatchDrugBody = zod.object({
   "freely_divisible": zod.boolean().nullish(),
   "without_stock": zod.boolean().nullish(),
   "not_a_medicine": zod.boolean().nullish(),
-  "min_stock_packs": zod.int().nullish().describe('`null` clears the Mindestbestand.')
+  "min_stock": zod.string().nullish().describe('`null` clears the Mindestbestand.')
 })
 
 export const PatchDrugResponse = zod.object({
@@ -1213,7 +1212,7 @@ export const PatchDrugResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -1252,7 +1251,7 @@ export const ArchiveDrugResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -1295,7 +1294,7 @@ export const AddDrugCodeResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -1409,7 +1408,7 @@ export const UnarchiveDrugResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),
@@ -3345,7 +3344,7 @@ export const ReadScanResponse = zod.object({
   "freely_divisible": zod.boolean().describe('"Beliebig teilbar": any quantity can be dispensed — 2,7 ml from a 100 ml bottle — not\nonly whole packs and multiples of the smallest Teilmenge. For injection liquids.'),
   "without_stock": zod.boolean().describe('"Ohne Bestand": a consumable — syringe, bandage — billed without any stock kept, in\nwhole packs (migration 0043). No lots, no Teilmengen, never "Beliebig teilbar". How it\nis priced is `not_a_medicine`\'s call.'),
   "not_a_medicine": zod.boolean().describe('"Kein Medikament": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack\'s net price, without the § 4 mark-up.'),
-  "min_stock_packs": zod.int().nullish().describe('Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug "Ohne Bestand".'),
+  "min_stock": zod.string().nullish().describe('Mindestbestand, in the drug\'s unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".'),
   "vat_percent": zod.string().nullish(),
   "approval_number": zod.string().nullish(),
   "archived": zod.boolean(),

@@ -639,10 +639,10 @@ async fn the_configured_floor_lifts_a_cheap_human_teilmenge() {
     }
 }
 
-/// A Mindestbestand is a whole number of original packs (migration 0044): optional, cleared
-/// with `null`, never below one — and a consumable "Ohne Bestand" has none.
+/// A Mindestbestand is an amount in the drug's unit (migrations 0044, 0050): optional, cleared
+/// with `null`, more than nothing — and a consumable "Ohne Bestand" has none.
 #[tokio::test]
-async fn a_drug_has_an_optional_minimum_stock_in_whole_packs() {
+async fn a_drug_has_an_optional_minimum_stock_in_its_unit() {
     let db = common::database().await;
     let pool = db.pool();
     let app = TestApp::new(pool.clone()).await;
@@ -650,13 +650,14 @@ async fn a_drug_has_an_optional_minimum_stock_in_whole_packs() {
     let uri = format!("/api/drugs/{}", drug.drug_id);
     let errors = |response: common::TestResponse| response.json()["errors"].clone();
 
-    let set = app.patch(&uri, json!({ "min_stock_packs": 3 })).await;
+    // Not a whole pack (100 ml) and not a whole Teilmenge (10 ml): what the vet counts.
+    let set = app.patch(&uri, json!({ "min_stock": "25.5" })).await;
     assert_eq!(set.status, StatusCode::OK);
-    assert_eq!(set.json()["min_stock_packs"], 3);
-    for bad in [0, -1] {
+    assert_eq!(set.json()["min_stock"], "25.50");
+    for bad in ["0", "-5"] {
         assert_eq!(
-            errors(app.patch(&uri, json!({ "min_stock_packs": bad })).await),
-            json!([{ "field": "min_stock_packs", "message": "value.mustBePositive" }])
+            errors(app.patch(&uri, json!({ "min_stock": bad })).await),
+            json!([{ "field": "min_stock", "message": "value.mustBePositive" }])
         );
     }
 
@@ -665,10 +666,10 @@ async fn a_drug_has_an_optional_minimum_stock_in_whole_packs() {
         .await;
     assert_eq!(
         errors(app.patch(&uri, json!({ "without_stock": true })).await),
-        json!([{ "field": "min_stock_packs", "message": "drug.minStockWithoutStock" }])
+        json!([{ "field": "min_stock", "message": "drug.minStockWithoutStock" }])
     );
-    let cleared = app.patch(&uri, json!({ "min_stock_packs": null })).await;
-    assert_eq!(cleared.json()["min_stock_packs"], Value::Null);
+    let cleared = app.patch(&uri, json!({ "min_stock": null })).await;
+    assert_eq!(cleared.json()["min_stock"], Value::Null);
     assert_eq!(
         app.patch(&uri, json!({ "without_stock": true }))
             .await
@@ -676,8 +677,8 @@ async fn a_drug_has_an_optional_minimum_stock_in_whole_packs() {
         StatusCode::OK
     );
     assert_eq!(
-        errors(app.patch(&uri, json!({ "min_stock_packs": 2 })).await),
-        json!([{ "field": "min_stock_packs", "message": "drug.minStockWithoutStock" }])
+        errors(app.patch(&uri, json!({ "min_stock": "20" })).await),
+        json!([{ "field": "min_stock", "message": "drug.minStockWithoutStock" }])
     );
 }
 

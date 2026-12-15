@@ -68,9 +68,9 @@ pub struct Drug {
     /// does not price it (migration 0045). The vet types the net sales price; a Teilmenge is
     /// proposed as its share of the pack's net price, without the § 4 mark-up.
     pub not_a_medicine: bool,
-    /// Mindestbestand, in whole original packagings: below it the dashboard lists the drug to
-    /// reorder (migration 0044). Never for a drug "Ohne Bestand".
-    pub min_stock_packs: Option<i32>,
+    /// Mindestbestand, in the drug's unit (base units, like the Bestand): below it the dashboard
+    /// lists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".
+    pub min_stock: Option<Decimal>,
     pub vat_percent: Option<Decimal>,
     pub approval_number: Option<String>,
     pub archived: bool,
@@ -138,8 +138,7 @@ pub struct PatchDrug {
     pub not_a_medicine: Option<bool>,
     /// `null` clears the Mindestbestand.
     #[serde(default, deserialize_with = "double_option")]
-    #[schema(value_type = Option<i32>)]
-    pub min_stock_packs: Option<Option<i32>>,
+    pub min_stock: Option<Option<Decimal>>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -298,7 +297,7 @@ pub async fn patch(
                freely_divisible   = COALESCE($18, freely_divisible),
                antibiotic         = COALESCE($19, antibiotic),
                without_stock      = COALESCE($20, without_stock),
-               min_stock_packs    = CASE WHEN $21 THEN $22 ELSE min_stock_packs END,
+               min_stock          = CASE WHEN $21 THEN $22 ELSE min_stock END,
                not_a_medicine     = COALESCE($23, not_a_medicine)
            WHERE id = $1"#,
         id,
@@ -321,8 +320,8 @@ pub async fn patch(
         body.freely_divisible,
         body.antibiotic,
         body.without_stock,
-        body.min_stock_packs.is_some(),
-        body.min_stock_packs.flatten(),
+        body.min_stock.is_some(),
+        body.min_stock.flatten(),
         body.not_a_medicine,
     )
     .execute(&mut *transaction)
@@ -702,7 +701,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Drug> {
                   drug.narcotic, drug.vaccine, drug.antibiotic, drug.refrigerate,
                   drug.redesignation,
                   drug.human_drug, drug.euthanasia, drug.freely_divisible, drug.without_stock,
-                  drug.not_a_medicine, drug.min_stock_packs, drug.vat_percent, drug.approval_number, drug.archived, drug.draft,
+                  drug.not_a_medicine, drug.min_stock, drug.vat_percent, drug.approval_number, drug.archived, drug.draft,
                   drug.created_at, drug.updated_at,
                   manufacturer.name AS "manufacturer_name?",
                   (SELECT COALESCE(SUM(remaining), 0) FROM lot_remaining
@@ -747,7 +746,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Drug> {
         freely_divisible: row.freely_divisible,
         without_stock: row.without_stock,
         not_a_medicine: row.not_a_medicine,
-        min_stock_packs: row.min_stock_packs,
+        min_stock: row.min_stock,
         vat_percent: row.vat_percent,
         approval_number: row.approval_number,
         archived: row.archived,

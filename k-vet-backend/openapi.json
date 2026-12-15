@@ -7026,13 +7026,12 @@
             "type": "boolean",
             "description": "\"Kein Medikament\": not an Arzneimittel — food, shampoo, a consumable — so the AMPreisV\ndoes not price it (migration 0045). The vet types the net sales price; a Teilmenge is\nproposed as its share of the pack's net price, without the § 4 mark-up."
           },
-          "min_stock_packs": {
+          "min_stock": {
             "type": [
-              "integer",
+              "string",
               "null"
             ],
-            "format": "int32",
-            "description": "Mindestbestand, in whole original packagings: below it the dashboard lists the drug to\nreorder (migration 0044). Never for a drug \"Ohne Bestand\"."
+            "description": "Mindestbestand, in the drug's unit (base units, like the Bestand): below it the dashboard\nlists the drug to reorder (migrations 0044, 0050). Never for a drug \"Ohne Bestand\"."
           },
           "vat_percent": {
             "type": [
@@ -7758,7 +7757,6 @@
           "drug_id",
           "name",
           "in_stock",
-          "min_stock_packs",
           "min_stock"
         ],
         "properties": {
@@ -7779,13 +7777,9 @@
             "type": "string",
             "description": "What its lots hold together, in base units — the Apotheke's Bestand column, expired lots\nincluded until they are corrected."
           },
-          "min_stock_packs": {
-            "type": "integer",
-            "format": "int32",
-            "description": "The Mindestbestand in original packagings, and the same in base units."
-          },
           "min_stock": {
-            "type": "string"
+            "type": "string",
+            "description": "The Mindestbestand, in base units like the stock."
           }
         }
       },
@@ -8594,12 +8588,11 @@
               "null"
             ]
           },
-          "min_stock_packs": {
+          "min_stock": {
             "type": [
-              "integer",
+              "string",
               "null"
             ],
-            "format": "int32",
             "description": "`null` clears the Mindestbestand."
           }
         }

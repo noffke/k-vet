@@ -90,13 +90,27 @@ export function DrugDetailPage() {
   const record = drug.data
   const original = (packagings.data ?? []).find((packaging) => packaging.kind === 'original')
   const hasSubsets = (packagings.data ?? []).some((packaging) => packaging.kind === 'subset')
+  // What the Mindestbestand is in portions the vet hands out: the smallest Teilmenge, else the
+  // Originalpackung — "= 3 × 10 ml".
+  const portion = (packagings.data ?? [])
+    .filter(
+      (packaging) => !packaging.archived && packaging.quantity && Number(packaging.quantity) > 0,
+    )
+    .filter((packaging, _, all) =>
+      all.some((other) => other.kind === 'subset') ? packaging.kind === 'subset' : true,
+    )
+    .map((packaging) => Number(packaging.quantity))
+    .reduce<number | null>(
+      (smallest, size) => (smallest === null ? size : Math.min(smallest, size)),
+      null,
+    )
   // "Ohne Bestand" waits for what it excludes (migration 0043): stock left on the shelf, a
   // Teilmenge, "Beliebig teilbar". The first in the way is said under the box.
   const withoutStockBlocked = record.without_stock
     ? null
     : Number(record.in_stock) > 0
       ? t('pharmacy.withoutStockNeedsNoStock')
-      : record.min_stock_packs != null
+      : record.min_stock != null
         ? t('pharmacy.withoutStockNeedsNoMinStock')
         : hasSubsets
           ? t('pharmacy.withoutStockNeedsNoSubsets')
@@ -202,32 +216,25 @@ export function DrugDetailPage() {
           onChange={(event) => autoSave.set({ approval_number: event.target.value || null })}
           onBlur={() => void autoSave.flush()}
         />
-        {/* Below it, the dashboard lists the drug to reorder. Whole original packs, so it
-            follows a changed pack size; none for a consumable "Ohne Bestand". */}
+        {/* Below it, the dashboard lists the drug to reorder. In the drug's unit, as the vet
+            counts the shelf (migration 0050); none for a consumable "Ohne Bestand". */}
         <NumberInput
           label={t('pharmacy.minStock')}
-          value={record.min_stock_packs != null ? String(record.min_stock_packs) : null}
-          decimals={0}
-          step={1}
-          min={1}
-          unit={t('pharmacy.packs')}
+          value={record.min_stock ?? null}
+          unit={original?.unit ?? undefined}
           disabled={record.without_stock}
           hint={
             record.without_stock
               ? t('pharmacy.minStockWithoutStock')
-              : record.min_stock_packs != null && original?.quantity
+              : record.min_stock != null && portion
                 ? t('pharmacy.minStockIs', {
-                    amount:
-                      `${quantity(Number(original.quantity) * record.min_stock_packs)} ${original.unit ?? ''}`.trim(),
+                    count: quantity(Number(record.min_stock) / portion),
+                    size: `${quantity(portion)} ${original?.unit ?? ''}`.trim(),
                   })
                 : t('pharmacy.minStockHint')
           }
-          error={
-            autoSave.fieldErrors.min_stock_packs
-              ? t(autoSave.fieldErrors.min_stock_packs)
-              : undefined
-          }
-          onChange={(value) => autoSave.set({ min_stock_packs: value ? Number(value) : null })}
+          error={autoSave.fieldErrors.min_stock ? t(autoSave.fieldErrors.min_stock) : undefined}
+          onChange={(value) => autoSave.set({ min_stock: value })}
           onBlur={() => void autoSave.flush()}
         />
 

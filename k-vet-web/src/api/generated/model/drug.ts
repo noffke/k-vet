@@ -51,11 +51,11 @@ export interface Drug {
      */
   not_a_medicine: boolean;
   /**
-     * Mindestbestand, in whole original packagings: below it the dashboard lists the drug to
-     * reorder (migration 0044). Never for a drug "Ohne Bestand".
+     * Mindestbestand, in the drug's unit (base units, like the Bestand): below it the dashboard
+     * lists the drug to reorder (migrations 0044, 0050). Never for a drug "Ohne Bestand".
      * @nullable
      */
-  min_stock_packs?: number | null;
+  min_stock?: string | null;
   /** @nullable */
   vat_percent?: string | null;
   /** @nullable */

@@ -41,5 +41,5 @@ export interface PatchDrug {
      * `null` clears the Mindestbestand.
      * @nullable
      */
-  min_stock_packs?: number | null;
+  min_stock?: string | null;
 }

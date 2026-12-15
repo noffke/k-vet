@@ -102,8 +102,7 @@ pub struct LowStock {
     /// included until they are corrected.
     #[schema(value_type = String)]
     pub in_stock: Decimal,
-    /// The Mindestbestand in original packagings, and the same in base units.
-    pub min_stock_packs: i32,
+    /// The Mindestbestand, in base units like the stock.
     #[schema(value_type = String)]
     pub min_stock: Decimal,
 }
@@ -290,17 +289,15 @@ async fn low_stock(pool: &PgPool) -> AppResult<Vec<LowStock>> {
                SELECT drug_id, SUM(remaining) AS remaining FROM lot_remaining GROUP BY drug_id
            )
            SELECT drug.id, COALESCE(drug.name, '') AS "name!", original.unit,
-                  drug.min_stock_packs AS "min_stock_packs!",
-                  (drug.min_stock_packs * original.quantity) AS "min_stock!",
+                  drug.min_stock AS "min_stock!",
                   COALESCE(stock.remaining, 0) AS "in_stock!"
            FROM drug
            JOIN drug_packaging original
                 ON original.drug_id = drug.id AND original.kind = 'original'
            LEFT JOIN stock ON stock.drug_id = drug.id
-           WHERE drug.min_stock_packs IS NOT NULL AND NOT drug.archived
-             AND original.quantity IS NOT NULL
-             AND COALESCE(stock.remaining, 0) < drug.min_stock_packs * original.quantity
-           ORDER BY COALESCE(stock.remaining, 0) / (drug.min_stock_packs * original.quantity),
+           WHERE drug.min_stock IS NOT NULL AND NOT drug.archived
+             AND COALESCE(stock.remaining, 0) < drug.min_stock
+           ORDER BY COALESCE(stock.remaining, 0) / drug.min_stock,
                     drug.name"#,
     )
     .fetch_all(pool)
@@ -312,7 +309,6 @@ async fn low_stock(pool: &PgPool) -> AppResult<Vec<LowStock>> {
             name: row.name,
             unit: row.unit,
             in_stock: row.in_stock,
-            min_stock_packs: row.min_stock_packs,
             min_stock: row.min_stock,
         })
         .collect())

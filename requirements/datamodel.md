@@ -48,8 +48,9 @@ Generally, all entities should have a created and updated timestamp.
     outside the AMPreisV. The pack's net sales price is typed by the vet; a Teilmenge is proposed
     as its share of that price, without the § 4 mark-up (`prices.md`, migration 0045).
     Independent of Without Stock and Freely Divisible.
-  * Minimum Stock ("Mindestbestand") (int, optional) — in whole original packs; below it the
-    dashboard lists the drug to reorder. None for a drug Without Stock (migration 0044).
+  * Minimum Stock ("Mindestbestand") (decimal, optional, > 0) — in the drug's unit (base units,
+    like the stock; migration 0050, before in whole original packs); below it the dashboard
+    lists the drug to reorder. None for a drug Without Stock (migration 0044).
   * Relation: 1 Manufacturer
   * Relation: n Drug Packaging (exactly one of them has Kind = original)
   * Decision: the original packaging is modeled as a Drug Packaging (Kind = original), so invoice positions uniformly reference packagings and the subset price formula stays within one entity

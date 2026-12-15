@@ -297,18 +297,18 @@ test.describe('pharmacy', () => {
     const { drugId, drugName } = await seedDrug(request, { packages: 1 })
     await signIn(page, `/pharmacy/${drugId}`)
     const minimum = page.getByLabel('Mindestbestand')
-    await minimum.fill('2')
+    // In the drug's unit (2026-12-15), and what that is in Teilmengen of 10 ml.
+    await minimum.fill('150')
     await minimum.blur()
     await expect(page.getByRole('status')).toHaveText('Gespeichert')
-    // Whole packs, and what they come to.
-    await expect(page.getByText('= 200 ml.', { exact: false })).toBeVisible()
+    await expect(page.getByText('= 15 × 10 ml.', { exact: false })).toBeVisible()
 
     await navigate(page, 'Übersicht')
     const tile = page
       .locator('section')
       .filter({ has: page.getByRole('heading', { name: /Unter Mindestbestand/ }) })
     const row = tile.getByRole('link', { name: new RegExp(drugName) })
-    await expect(row).toContainText('Bestand 100 ml · mindestens 200 ml')
+    await expect(row).toContainText('Bestand 100 ml · mindestens 150 ml')
     await row.click()
     await expect(page).toHaveURL(new RegExp(`/pharmacy/${drugId}$`))
   })
