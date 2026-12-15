@@ -158,6 +158,11 @@ const drugDetailRoute = createRoute({
 const stockIntakeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pharmacy/$id/intake',
+  // A Wareneingang kept while it was entered (2026-12-15), resumed from the drug's page.
+  validateSearch: (search: Record<string, unknown>): { draft?: number } => {
+    const draft = Number(search.draft)
+    return Number.isInteger(draft) && draft > 0 ? { draft } : {}
+  },
   component: StockIntakePage,
 })
 

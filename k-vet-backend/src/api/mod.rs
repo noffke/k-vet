@@ -15,6 +15,7 @@ pub mod dispense;
 pub mod drug_codes;
 pub mod drugs;
 pub mod email_templates;
+pub mod intake_drafts;
 pub mod invoices;
 pub mod lots;
 pub mod mail_queue;
@@ -46,6 +47,7 @@ pub fn protected_routes() -> Router<AppState> {
         .merge(drug_codes::routes())
         .merge(drugs::routes())
         .merge(email_templates::routes())
+        .merge(intake_drafts::routes())
         .merge(lots::routes())
         .merge(mail_queue::routes())
         .merge(manufacturers::routes())

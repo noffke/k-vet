@@ -1,4 +1,9 @@
-import type { CreateIntake, Packaging } from '@/api/generated/model'
+import type {
+  CreateIntake,
+  Packaging,
+  PatchStockIntakeDraft,
+  StockIntakeDraft,
+} from '@/api/generated/model'
 import { todayIso } from '@/lib/format'
 
 /**
@@ -52,5 +57,35 @@ export function intakeBody(draft: IntakeDraft, original: Packaging): CreateIntak
     batch_number: draft.batch.trim() || null,
     expiration_date: draft.expiry,
     list_price_net: bookedListPrice(draft, original),
+  }
+}
+
+/**
+ * What is kept on the server while the intake is entered (2026-12-15): every field as the page
+ * shows it, so a draft resumed later is the intake as it was left. A package count that is no
+ * whole number yet is kept as missing.
+ */
+export function draftFields(draft: IntakeDraft): PatchStockIntakeDraft {
+  const packages = Number(draft.packages)
+  return {
+    arrival_date: draft.arrivalDate,
+    packages_received: draft.packages && Number.isInteger(packages) ? packages : null,
+    batch_number: draft.batch,
+    expiration_date: draft.expiry,
+    list_price_net: draft.listPrice,
+  }
+}
+
+/** An intake kept as a draft, back on the page. */
+export function fromDraft(record: StockIntakeDraft): IntakeDraft {
+  return {
+    arrivalDate: record.arrival_date ?? null,
+    packages:
+      record.packages_received === null || record.packages_received === undefined
+        ? null
+        : String(record.packages_received),
+    batch: record.batch_number ?? '',
+    expiry: record.expiration_date ?? null,
+    listPrice: record.list_price_net ?? null,
   }
 }

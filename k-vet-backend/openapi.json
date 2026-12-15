@@ -1315,6 +1315,41 @@
         }
       }
     },
+    "/api/drugs/{id}/intake-drafts": {
+      "get": {
+        "tags": [
+          "pharmacy"
+        ],
+        "operationId": "listIntakeDrafts",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Drug id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StockIntakeDraft"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/drugs/{id}/packagings": {
       "get": {
         "tags": [
@@ -1441,6 +1476,152 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/intake-drafts/{id}": {
+      "get": {
+        "tags": [
+          "pharmacy"
+        ],
+        "operationId": "getIntakeDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Intake draft id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockIntakeDraft"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pharmacy"
+        ],
+        "operationId": "deleteIntakeDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Intake draft id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "pharmacy"
+        ],
+        "operationId": "patchIntakeDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Intake draft id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchStockIntakeDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockIntakeDraft"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "A value below zero"
+          }
+        }
+      }
+    },
+    "/api/intake-drafts/{id}/book": {
+      "post": {
+        "tags": [
+          "pharmacy"
+        ],
+        "summary": "Books the intake as a lot — with the list price typed, else the current one, which booking\nconfirms — and deletes the draft, both or neither.",
+        "operationId": "bookIntakeDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Intake draft id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lot booked; the draft is gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lot"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Packages or a list price missing, or the packaging incomplete"
           }
         }
       }
@@ -2346,6 +2527,51 @@
           },
           "422": {
             "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/packagings/{id}/intake-drafts": {
+      "post": {
+        "tags": [
+          "pharmacy"
+        ],
+        "operationId": "createIntakeDraft",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The drug's original packaging",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchStockIntakeDraft"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockIntakeDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not an original packaging, or a value below zero"
           }
         }
       }
@@ -8785,6 +9011,45 @@
           }
         }
       },
+      "PatchStockIntakeDraft": {
+        "type": "object",
+        "description": "The fields of an intake draft. Absent leaves a field as it is, `null` empties it — on\ncreation, absent and `null` alike leave it empty.",
+        "properties": {
+          "arrival_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "packages_received": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "batch_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "list_price_net": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "PatchTemplate": {
         "type": "object",
         "properties": {
@@ -10480,6 +10745,108 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "StockIntakeDraft": {
+        "type": "object",
+        "description": "A Wareneingang not booked yet: what was entered so far, and what booking still needs.",
+        "required": [
+          "id",
+          "packaging_id",
+          "drug_id",
+          "missing_fields",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "packaging_id": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The drug's original packaging the intake is for."
+          },
+          "drug_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "drug_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "packaging_quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What one package holds."
+          },
+          "current_list_price_net": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The packaging's list price now — what booking confirms unless another one was typed."
+          },
+          "arrival_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "packages_received": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "batch_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiration_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "list_price_net": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The list price as typed; `null` confirms the current one."
+          },
+          "missing_fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What booking still needs: `packages_received`, and `list_price_net` when there is no\nprice at all."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },

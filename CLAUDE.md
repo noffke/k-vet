@@ -236,6 +236,11 @@ There is no save button anywhere. `POST /api/<resource>` creates a `draft` row i
 field-level `PATCH` has something to write to; responses carry `draft` and `missing_fields`, and a
 row completes itself (one-way) once its completeness set is satisfied. `PATCH` bodies use
 `api::common::double_option` to distinguish "field absent" from "explicitly null".
+Nothing the vet enters may live only in page state (2026-12-15): what is not finished is an
+incomplete record that says what is missing, can be deleted, and is shown where it belongs. A
+Wareneingang is the one record kept as a draft in a table of its own (`stock_intake_draft`,
+`api/intake_drafts.rs`, `features/pharmacy/useIntakeDraft.ts`), because a lot is stock and must
+never be half a lot; booking it goes through `lots::book_intake`, as a direct intake does.
 
 Rust library code must not `unwrap`, `expect` or `panic` (denied in `Cargo.toml [lints.clippy]`);
 tests may, via `clippy.toml` plus a per-file `#![allow(...)]`. `rustfmt.toml` is only `edition` +

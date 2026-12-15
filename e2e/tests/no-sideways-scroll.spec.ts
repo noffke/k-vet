@@ -81,6 +81,12 @@ test('no screen scrolls sideways, with long names everywhere', async ({ page, re
     `/api/packagings/${drug.packagingId}/stock-intakes`,
     { packages_received: 2, batch_number: `CH-${stamp()}-LANGE-CHARGENBEZEICHNUNG-2026` },
   )
+  // A Wareneingang entered but not booked (2026-12-15): on the drug's page and opened again.
+  const intakeDraft = await post<{ id: number }>(
+    request,
+    `/api/packagings/${drug.packagingId}/intake-drafts`,
+    { batch_number: `CH-${stamp()}-NOCH-NICHT-GEBUCHTE-LANGE-CHARGENBEZEICHNUNG-2026` },
+  )
   const { serviceId, serviceName } = await seedService(request, { name: LONG.service })
   const travel = await seedService(request, {
     name: 'Fahrtkosten Langstrecke',
@@ -159,7 +165,7 @@ test('no screen scrolls sideways, with long names everywhere', async ({ page, re
     '/pharmacy': '/pharmacy',
     '/pharmacy/delivery': '/pharmacy/delivery',
     '/pharmacy/$id': `/pharmacy/${drug.drugId}`,
-    '/pharmacy/$id/intake': `/pharmacy/${drug.drugId}/intake`,
+    '/pharmacy/$id/intake': `/pharmacy/${drug.drugId}/intake?draft=${intakeDraft.id}`,
     '/lots/$id': `/lots/${lot.id}`,
     '/lots/$id/correction': `/lots/${lot.id}/correction`,
     '/masterdata': '/masterdata',

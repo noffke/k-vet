@@ -79,6 +79,11 @@ Generally, all entities should have a created and updated timestamp.
   * Relation: 1 Drug Packaging (Kind = original, enforced via composite FK on `(packaging_id, kind)` + CHECK)
   * Relation: n Drug Stock Movement
   * A lot booked by mistake can be taken back (deleted) while untouched — no movement refers to it; after that it is stock history, put right by a correction.
+* Stock Intake Draft (unbooked Wareneingang, migration 0049, 2026-12-15) - a Wareneingang as it is being entered, kept from the first field typed or pack scanned so nothing is lost
+  * Date of arrival, packages received, batch number, expiration date — all optional while unbooked
+  * List Price Net as typed (optional; empty confirms the packaging's current one when booked)
+  * Relation: 1 Drug Packaging (Kind = original, composite FK + CHECK as for lots; deleted with the packaging)
+  * Not stock: no lot, no movement, never in the derived stock. Booking needs packages received and a list price, makes the lot exactly as a direct Wareneingang does and deletes the draft, in one transaction. Never deleted automatically — only by the vet.
 * Drug Stock Movement (Bestandsbewegung)
   * Kind (enum: dispense | correction) (see Modeling Conventions)
   * Quantity (base units, signed; CHECK: dispense < 0, correction may be positive or negative)

@@ -11,10 +11,12 @@ use axum::{Json, Router};
 use chrono::{DateTime, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use sqlx::PgConnection;
 use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
 use crate::api::drugs;
+use crate::config::PharmacyConfig;
 use crate::domain::enums::{InvoiceStatus, MovementKind};
 use crate::error::{AppError, AppResult};
 
@@ -128,6 +130,28 @@ pub async fn create_intake(
     Path(packaging_id): Path<i64>,
     Json(body): Json<CreateIntake>,
 ) -> AppResult<Json<Lot>> {
+    let mut transaction = state.pool.begin().await?;
+    let id = book_intake(
+        &mut transaction,
+        &state.config.pharmacy,
+        packaging_id,
+        &body,
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(Json(load_lot(&state.pool, id).await?))
+}
+
+/// Books a Wareneingang on an original packaging: the lot, and a changed list price with the
+/// AMPreisV prices that follow from it. Shared by `POST …/stock-intakes` and booking an intake
+/// kept as a draft (`intake_drafts::book`, 2026-12-15), so both check and book alike. Returns the
+/// new lot's id; the caller commits.
+pub(crate) async fn book_intake(
+    connection: &mut PgConnection,
+    pharmacy: &PharmacyConfig,
+    packaging_id: i64,
+    body: &CreateIntake,
+) -> AppResult<i64> {
     if body.packages_received <= 0 {
         return Err(AppError::field("packages_received", "value.mustBePositive"));
     }
@@ -138,14 +162,13 @@ pub async fn create_intake(
         return Err(AppError::field("list_price_net", "value.mustBePositive"));
     }
 
-    let mut transaction = state.pool.begin().await?;
     let packaging = sqlx::query!(
         "SELECT drug_id, quantity, list_price_net, draft FROM drug_packaging
          WHERE id = $1 AND kind = 'original'
          FOR UPDATE",
         packaging_id,
     )
-    .fetch_optional(&mut *transaction)
+    .fetch_optional(&mut *connection)
     .await?
     .ok_or_else(|| AppError::field("packaging_id", "lot.originalPackagingOnly"))?;
 
@@ -176,10 +199,9 @@ pub async fn create_intake(
             packaging_id,
             price,
         )
-        .execute(&mut *transaction)
+        .execute(&mut *connection)
         .await?;
-        drugs::recompute_prices(&mut transaction, packaging.drug_id, &state.config.pharmacy)
-            .await?;
+        drugs::recompute_prices(&mut *connection, packaging.drug_id, pharmacy).await?;
     }
 
     let id: i64 = sqlx::query_scalar!(
@@ -195,11 +217,9 @@ pub async fn create_intake(
         batch_number,
         body.expiration_date,
     )
-    .fetch_one(&mut *transaction)
+    .fetch_one(&mut *connection)
     .await?;
-    transaction.commit().await?;
-
-    Ok(Json(load_lot(&state.pool, id).await?))
+    Ok(id)
 }
 
 #[utoipa::path(
@@ -435,7 +455,7 @@ pub async fn correction_reasons(State(state): State<AppState>) -> AppResult<Json
     Ok(Json(reasons.into_iter().collect()))
 }
 
-async fn load_lot(pool: &sqlx::PgPool, id: i64) -> AppResult<Lot> {
+pub(crate) async fn load_lot(pool: &sqlx::PgPool, id: i64) -> AppResult<Lot> {
     let row = sqlx::query!(
         r#"SELECT lot.id, lot.packaging_id, lot.arrival_date, lot.packages_received,
                   lot.initial_quantity, lot.batch_number, lot.expiration_date, lot.created_at,

@@ -788,7 +788,15 @@
     "book": "Price correct – add",
     "discard": "Discard",
     "missing": "Still needed to book: {{fields}}",
-    "listPriceWas": "So far {{price}} net"
+    "listPriceWas": "So far {{price}} net",
+    "kept": "Saved, not booked yet — it waits on the drug’s page.",
+    "draftIncomplete": "Stock intake incomplete",
+    "draftNotBooked": "Stock intake not booked",
+    "draftListPrice": "List price {{price}}",
+    "draftGone": "This stock intake is gone — booked or deleted already.",
+    "resume": "Continue",
+    "deleteTitle": "Discard the stock intake?",
+    "deleteBody": "What has been entered so far is deleted. None of it has been booked."
   },
   "delivery": {
     "addCode": "Add",

@@ -21,6 +21,7 @@ mod draft;
 mod drug_codes;
 mod email_templates;
 mod got_catalogue;
+mod intake_drafts;
 mod invoice_admin;
 mod invoices;
 mod jobs;

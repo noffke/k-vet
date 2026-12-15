@@ -90,6 +90,7 @@ import type {
   PatchReminder,
   PatchService,
   PatchSettings,
+  PatchStockIntakeDraft,
   PatchTemplate,
   PatchTemplateItem,
   PatchTextBlock,
@@ -114,6 +115,7 @@ import type {
   Service,
   SessionInfo,
   Settings,
+  StockIntakeDraft,
   TakeReminder,
   Template,
   TemplateItem,
@@ -3106,6 +3108,100 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAddDrugCodeMutationOptions(options), queryClient);
     }
 
+export const getListIntakeDraftsUrl = (id: number,) => {
+
+
+
+
+  return `/api/drugs/${id}/intake-drafts`
+}
+
+export const listIntakeDrafts = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<StockIntakeDraft[]> => {
+
+  return apiFetch<StockIntakeDraft[]>(getListIntakeDraftsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListIntakeDraftsQueryKey = (id: number,) => {
+    return [
+    `/api/drugs/${id}/intake-drafts`
+    ] as const;
+    }
+
+
+export const getListIntakeDraftsQueryOptions = <TData = Awaited<ReturnType<typeof listIntakeDrafts>>, TError = unknown>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntakeDrafts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIntakeDraftsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIntakeDrafts>>> = ({ signal }) => listIntakeDrafts(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIntakeDrafts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListIntakeDraftsQueryResult = NonNullable<Awaited<ReturnType<typeof listIntakeDrafts>>>
+export type ListIntakeDraftsQueryError = unknown
+
+
+export function useListIntakeDrafts<TData = Awaited<ReturnType<typeof listIntakeDrafts>>, TError = unknown>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntakeDrafts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIntakeDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listIntakeDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIntakeDrafts<TData = Awaited<ReturnType<typeof listIntakeDrafts>>, TError = unknown>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntakeDrafts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listIntakeDrafts>>,
+          TError,
+          Awaited<ReturnType<typeof listIntakeDrafts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIntakeDrafts<TData = Awaited<ReturnType<typeof listIntakeDrafts>>, TError = unknown>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntakeDrafts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListIntakeDrafts<TData = Awaited<ReturnType<typeof listIntakeDrafts>>, TError = unknown>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listIntakeDrafts>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListIntakeDraftsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListPackagingsUrl = (id: number,) => {
 
 
@@ -3430,6 +3526,313 @@ export function useListEmailTemplates<TData = Awaited<ReturnType<typeof listEmai
 
 
 
+
+export const getGetIntakeDraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/intake-drafts/${id}`
+}
+
+export const getIntakeDraft = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<StockIntakeDraft> => {
+
+  return apiFetch<StockIntakeDraft>(getGetIntakeDraftUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetIntakeDraftQueryKey = (id: number,) => {
+    return [
+    `/api/intake-drafts/${id}`
+    ] as const;
+    }
+
+
+export const getGetIntakeDraftQueryOptions = <TData = Awaited<ReturnType<typeof getIntakeDraft>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIntakeDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIntakeDraftQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIntakeDraft>>> = ({ signal }) => getIntakeDraft(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIntakeDraft>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetIntakeDraftQueryResult = NonNullable<Awaited<ReturnType<typeof getIntakeDraft>>>
+export type GetIntakeDraftQueryError = void
+
+
+export function useGetIntakeDraft<TData = Awaited<ReturnType<typeof getIntakeDraft>>, TError = void>(
+ id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIntakeDraft>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIntakeDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getIntakeDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIntakeDraft<TData = Awaited<ReturnType<typeof getIntakeDraft>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIntakeDraft>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getIntakeDraft>>,
+          TError,
+          Awaited<ReturnType<typeof getIntakeDraft>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIntakeDraft<TData = Awaited<ReturnType<typeof getIntakeDraft>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIntakeDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetIntakeDraft<TData = Awaited<ReturnType<typeof getIntakeDraft>>, TError = void>(
+ id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getIntakeDraft>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetIntakeDraftQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getDeleteIntakeDraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/intake-drafts/${id}`
+}
+
+export const deleteIntakeDraft = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteIntakeDraftUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteIntakeDraftMutationKey = () => ['deleteIntakeDraft'] as const;
+
+export const getDeleteIntakeDraftMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteIntakeDraft>>, TError,DeleteIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteIntakeDraft>>, TError,DeleteIntakeDraftMutationVariables, TContext> => {
+
+const mutationKey = getDeleteIntakeDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteIntakeDraft>>, DeleteIntakeDraftMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteIntakeDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteIntakeDraftMutationResult = NonNullable<Awaited<ReturnType<typeof deleteIntakeDraft>>>
+
+    export type DeleteIntakeDraftMutationError = void
+    export type DeleteIntakeDraftMutationVariables = {id: number}
+
+    export const useDeleteIntakeDraft = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteIntakeDraft>>, TError,DeleteIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteIntakeDraft>>,
+        TError,
+        DeleteIntakeDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteIntakeDraftMutationOptions(options), queryClient);
+    }
+
+export const getPatchIntakeDraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/intake-drafts/${id}`
+}
+
+export const patchIntakeDraft = async (id: number,
+    patchStockIntakeDraft: PatchStockIntakeDraft, options?: Parameters<typeof apiFetch>[1]): Promise<StockIntakeDraft> => {
+
+  return apiFetch<StockIntakeDraft>(getPatchIntakeDraftUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchStockIntakeDraft)
+  }
+);}
+
+
+
+
+
+export const getPatchIntakeDraftMutationKey = () => ['patchIntakeDraft'] as const;
+
+export const getPatchIntakeDraftMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchIntakeDraft>>, TError,PatchIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchIntakeDraft>>, TError,PatchIntakeDraftMutationVariables, TContext> => {
+
+const mutationKey = getPatchIntakeDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchIntakeDraft>>, PatchIntakeDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  patchIntakeDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchIntakeDraftMutationResult = NonNullable<Awaited<ReturnType<typeof patchIntakeDraft>>>
+    export type PatchIntakeDraftMutationBody = PatchStockIntakeDraft
+    export type PatchIntakeDraftMutationError = void
+    export type PatchIntakeDraftMutationVariables = {id: number;data: PatchStockIntakeDraft}
+
+    export const usePatchIntakeDraft = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchIntakeDraft>>, TError,PatchIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof patchIntakeDraft>>,
+        TError,
+        PatchIntakeDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPatchIntakeDraftMutationOptions(options), queryClient);
+    }
+
+export const getBookIntakeDraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/intake-drafts/${id}/book`
+}
+
+/**
+ * @summary Books the intake as a lot — with the list price typed, else the current one, which booking
+confirms — and deletes the draft, both or neither.
+ */
+export const bookIntakeDraft = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<Lot> => {
+
+  return apiFetch<Lot>(getBookIntakeDraftUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getBookIntakeDraftMutationKey = () => ['bookIntakeDraft'] as const;
+
+export const getBookIntakeDraftMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bookIntakeDraft>>, TError,BookIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bookIntakeDraft>>, TError,BookIntakeDraftMutationVariables, TContext> => {
+
+const mutationKey = getBookIntakeDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bookIntakeDraft>>, BookIntakeDraftMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  bookIntakeDraft(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BookIntakeDraftMutationResult = NonNullable<Awaited<ReturnType<typeof bookIntakeDraft>>>
+
+    export type BookIntakeDraftMutationError = void
+    export type BookIntakeDraftMutationVariables = {id: number}
+
+    /**
+ * @summary Books the intake as a lot — with the list price typed, else the current one, which booking
+confirms — and deletes the draft, both or neither.
+ */
+export const useBookIntakeDraft = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bookIntakeDraft>>, TError,BookIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bookIntakeDraft>>,
+        TError,
+        BookIntakeDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBookIntakeDraftMutationOptions(options), queryClient);
+    }
 
 export const getListInvoicesUrl = (params?: ListInvoicesParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -5409,6 +5812,75 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getPatchPackagingMutationOptions(options), queryClient);
+    }
+
+export const getCreateIntakeDraftUrl = (id: number,) => {
+
+
+
+
+  return `/api/packagings/${id}/intake-drafts`
+}
+
+export const createIntakeDraft = async (id: number,
+    patchStockIntakeDraft: PatchStockIntakeDraft, options?: Parameters<typeof apiFetch>[1]): Promise<StockIntakeDraft> => {
+
+  return apiFetch<StockIntakeDraft>(getCreateIntakeDraftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(patchStockIntakeDraft)
+  }
+);}
+
+
+
+
+
+export const getCreateIntakeDraftMutationKey = () => ['createIntakeDraft'] as const;
+
+export const getCreateIntakeDraftMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIntakeDraft>>, TError,CreateIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createIntakeDraft>>, TError,CreateIntakeDraftMutationVariables, TContext> => {
+
+const mutationKey = getCreateIntakeDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createIntakeDraft>>, CreateIntakeDraftMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createIntakeDraft(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateIntakeDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createIntakeDraft>>>
+    export type CreateIntakeDraftMutationBody = PatchStockIntakeDraft
+    export type CreateIntakeDraftMutationError = void
+    export type CreateIntakeDraftMutationVariables = {id: number;data: PatchStockIntakeDraft}
+
+    export const useCreateIntakeDraft = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIntakeDraft>>, TError,CreateIntakeDraftMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createIntakeDraft>>,
+        TError,
+        CreateIntakeDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateIntakeDraftMutationOptions(options), queryClient);
     }
 
 export const getCreateStockIntakeUrl = (id: number,) => {

@@ -1306,6 +1306,30 @@ export const AddDrugCodeResponse = zod.object({
 })
 
 
+export const ListIntakeDraftsParams = zod.object({
+  "id": zod.int().describe('Drug id')
+})
+
+export const ListIntakeDraftsResponseItem = zod.object({
+  "id": zod.int(),
+  "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
+  "drug_id": zod.int(),
+  "drug_name": zod.string().nullish(),
+  "unit": zod.string().nullish(),
+  "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
+  "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
+  "arrival_date": zod.iso.date().nullish(),
+  "packages_received": zod.int().nullish(),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "list_price_net": zod.string().nullish().describe('The list price as typed; `null` confirms the current one.'),
+  "missing_fields": zod.array(zod.string()).describe('What booking still needs: `packages_received`, and `list_price_net` when there is no\nprice at all.'),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+}).describe('A Wareneingang not booked yet: what was entered so far, and what booking still needs.')
+export const ListIntakeDraftsResponse = zod.array(ListIntakeDraftsResponseItem)
+
+
 export const ListPackagingsParams = zod.object({
   "id": zod.int()
 })
@@ -1402,6 +1426,93 @@ export const ListEmailTemplatesResponseItem = zod.object({
   "available": zod.boolean().describe('The file is there and readable; a template without one cannot be chosen.')
 })
 export const ListEmailTemplatesResponse = zod.array(ListEmailTemplatesResponseItem)
+
+
+export const GetIntakeDraftParams = zod.object({
+  "id": zod.int().describe('Intake draft id')
+})
+
+export const GetIntakeDraftResponse = zod.object({
+  "id": zod.int(),
+  "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
+  "drug_id": zod.int(),
+  "drug_name": zod.string().nullish(),
+  "unit": zod.string().nullish(),
+  "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
+  "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
+  "arrival_date": zod.iso.date().nullish(),
+  "packages_received": zod.int().nullish(),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "list_price_net": zod.string().nullish().describe('The list price as typed; `null` confirms the current one.'),
+  "missing_fields": zod.array(zod.string()).describe('What booking still needs: `packages_received`, and `list_price_net` when there is no\nprice at all.'),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+}).describe('A Wareneingang not booked yet: what was entered so far, and what booking still needs.')
+
+
+export const DeleteIntakeDraftParams = zod.object({
+  "id": zod.int().describe('Intake draft id')
+})
+
+export const DeleteIntakeDraftResponse = zod.void()
+
+
+export const PatchIntakeDraftParams = zod.object({
+  "id": zod.int().describe('Intake draft id')
+})
+
+export const PatchIntakeDraftBody = zod.object({
+  "arrival_date": zod.iso.date().nullish(),
+  "packages_received": zod.int().nullish(),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "list_price_net": zod.string().nullish()
+}).describe('The fields of an intake draft. Absent leaves a field as it is, `null` empties it — on\ncreation, absent and `null` alike leave it empty.')
+
+export const PatchIntakeDraftResponse = zod.object({
+  "id": zod.int(),
+  "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
+  "drug_id": zod.int(),
+  "drug_name": zod.string().nullish(),
+  "unit": zod.string().nullish(),
+  "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
+  "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
+  "arrival_date": zod.iso.date().nullish(),
+  "packages_received": zod.int().nullish(),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "list_price_net": zod.string().nullish().describe('The list price as typed; `null` confirms the current one.'),
+  "missing_fields": zod.array(zod.string()).describe('What booking still needs: `packages_received`, and `list_price_net` when there is no\nprice at all.'),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+}).describe('A Wareneingang not booked yet: what was entered so far, and what booking still needs.')
+
+
+/**
+ * @summary Books the intake as a lot — with the list price typed, else the current one, which booking
+confirms — and deletes the draft, both or neither.
+ */
+export const BookIntakeDraftParams = zod.object({
+  "id": zod.int().describe('Intake draft id')
+})
+
+export const BookIntakeDraftResponse = zod.object({
+  "id": zod.int(),
+  "packaging_id": zod.int(),
+  "drug_id": zod.int(),
+  "drug_name": zod.string().nullish(),
+  "drug_without_stock": zod.boolean().describe('The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction.'),
+  "unit": zod.string().nullish(),
+  "arrival_date": zod.iso.date(),
+  "packages_received": zod.int(),
+  "packaging_quantity": zod.string().nullish().describe('The packaging\'s size at the time of reading — what one package holds. The lot row\nsays "2 Packungen à 100 ml", which needs the size as well as the count.'),
+  "initial_quantity": zod.string().describe('Snapshot of `packages × packaging quantity` at intake (FR-015).'),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "remaining": zod.string().describe('Derived, never stored.'),
+  "created_at": zod.iso.datetime({"offset":true})
+})
 
 
 export const ListInvoicesQueryParams = zod.object({
@@ -2092,6 +2203,37 @@ export const PatchPackagingResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string())
 })
+
+
+export const CreateIntakeDraftParams = zod.object({
+  "id": zod.int().describe('The drug\'s original packaging')
+})
+
+export const CreateIntakeDraftBody = zod.object({
+  "arrival_date": zod.iso.date().nullish(),
+  "packages_received": zod.int().nullish(),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "list_price_net": zod.string().nullish()
+}).describe('The fields of an intake draft. Absent leaves a field as it is, `null` empties it — on\ncreation, absent and `null` alike leave it empty.')
+
+export const CreateIntakeDraftResponse = zod.object({
+  "id": zod.int(),
+  "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
+  "drug_id": zod.int(),
+  "drug_name": zod.string().nullish(),
+  "unit": zod.string().nullish(),
+  "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
+  "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
+  "arrival_date": zod.iso.date().nullish(),
+  "packages_received": zod.int().nullish(),
+  "batch_number": zod.string().nullish(),
+  "expiration_date": zod.iso.date().nullish(),
+  "list_price_net": zod.string().nullish().describe('The list price as typed; `null` confirms the current one.'),
+  "missing_fields": zod.array(zod.string()).describe('What booking still needs: `packages_received`, and `list_price_net` when there is no\nprice at all.'),
+  "created_at": zod.iso.datetime({"offset":true}),
+  "updated_at": zod.iso.datetime({"offset":true})
+}).describe('A Wareneingang not booked yet: what was entered so far, and what booking still needs.')
 
 
 export const CreateStockIntakeParams = zod.object({

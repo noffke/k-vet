@@ -29,6 +29,7 @@ import { toCamelCase } from '@/lib/utils'
 import { type BookedPack, deliveryReducer, persist } from './delivery'
 import { IntakeFields } from './IntakeFields'
 import { canBook, intakeBody, missingForBooking } from './intake'
+import { useIntakeDraft } from './useIntakeDraft'
 
 /**
  * A wholesaler's box, booked pack by pack with a barcode scanner: scan a pack, check what is
@@ -38,6 +39,10 @@ import { canBook, intakeBody, missingForBooking } from './intake'
  * Each scan is read by the server (`readScan`); what it means for the delivery is
  * `deliveryReducer`'s call. A code no drug has can be added to a drug, or a new drug made for it
  * — whose page "Zurück" leaves for this one again, where the delivery waits in session storage.
+ *
+ * The pack in hand is kept on the server from its scan on (2026-12-15, `useIntakeDraft`): a pack
+ * never booked — the tab closed, the delivery finished with it still in hand — waits on its
+ * drug's page as an unbooked Wareneingang instead of being lost.
  */
 export function DeliveryPage() {
   const { t } = useTranslation()
@@ -52,6 +57,23 @@ export function DeliveryPage() {
 
   useEffect(() => persist.save(state), [state])
 
+  const intake = useIntakeDraft(state.current?.drug.id, {
+    initialId: state.current?.draftId ?? null,
+    onCreated: (record) => dispatch({ type: 'kept', draftId: record.id }),
+    // Booked or deleted from its drug's page meanwhile: the pack in hand is no longer this one.
+    onGone: () => {
+      dispatch({ type: 'discarded' })
+      dispatch({ type: 'failed', notice: { key: 'intake.draftGone' } })
+    },
+  })
+  // Every change of the pack in hand is kept: its scan, a field typed, one more pack counted.
+  const packIntake = state.current?.intake
+  const packagingId = state.current?.original.id
+  const keep = intake.save
+  useEffect(() => {
+    if (packIntake && packagingId !== undefined) keep(packagingId, packIntake)
+  }, [packIntake, packagingId, keep])
+
   const failed = (error: unknown) =>
     dispatch({
       type: 'failed',
@@ -59,7 +81,9 @@ export function DeliveryPage() {
         key:
           error instanceof ApiError && error.status === 409
             ? 'pharmacy.codeTaken'
-            : 'error.generic',
+            : error instanceof ApiError && error.status === 404
+              ? 'intake.draftGone'
+              : 'error.generic',
       },
     })
 
@@ -90,16 +114,38 @@ export function DeliveryPage() {
     const current = state.current
     if (!current || !canBook(current.intake, current.original)) return
     try {
-      const lot = await createStockIntake(
-        current.original.id,
-        intakeBody(current.intake, current.original),
-      )
+      // The kept pack is booked as the page shows it; one never kept is booked directly.
+      const lot =
+        (await intake.book()) ??
+        (await createStockIntake(current.original.id, intakeBody(current.intake, current.original)))
       dispatch({ type: 'booked', lotId: lot.id })
       await refresh(current.drug.id)
     } catch (error) {
       failed(error)
     }
     focusScan()
+  }
+
+  // "Verwerfen" on the pack in hand deletes what was kept of it.
+  const discardPack = async () => {
+    try {
+      await intake.discard()
+      dispatch({ type: 'discarded' })
+    } catch (error) {
+      failed(error)
+    }
+    focusScan()
+  }
+
+  // A pack still in hand stays an unbooked Wareneingang on its drug's page.
+  const finish = async () => {
+    try {
+      await intake.release()
+    } catch (error) {
+      failed(error)
+      return
+    }
+    dispatch({ type: 'finished' })
   }
 
   const assign = async (drugId: number) => {
@@ -179,7 +225,7 @@ export function DeliveryPage() {
         title={t('delivery.title')}
         actions={
           state.booked.length > 0 ? (
-            <Button onClick={() => dispatch({ type: 'finished' })}>
+            <Button onClick={() => void finish()}>
               <PackageCheck className="size-4" />
               {t('delivery.finish')}
             </Button>
@@ -272,7 +318,7 @@ export function DeliveryPage() {
                 })}
               </p>
             ) : null}
-            <Button variant="ghost" onClick={() => dispatch({ type: 'discarded' })}>
+            <Button variant="ghost" onClick={() => void discardPack()}>
               <X className="size-4" />
               {t('delivery.discard')}
             </Button>

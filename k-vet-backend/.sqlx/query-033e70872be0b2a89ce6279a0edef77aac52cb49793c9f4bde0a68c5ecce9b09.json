@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE stock_intake_draft SET\n               arrival_date      = CASE WHEN $2 THEN $3 ELSE arrival_date END,\n               packages_received = CASE WHEN $4 THEN $5 ELSE packages_received END,\n               batch_number      = CASE WHEN $6 THEN $7 ELSE batch_number END,\n               expiration_date   = CASE WHEN $8 THEN $9 ELSE expiration_date END,\n               list_price_net    = CASE WHEN $10 THEN $11 ELSE list_price_net END\n           WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool",
+        "Date",
+        "Bool",
+        "Int4",
+        "Bool",
+        "Text",
+        "Bool",
+        "Date",
+        "Bool",
+        "Numeric"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "033e70872be0b2a89ce6279a0edef77aac52cb49793c9f4bde0a68c5ecce9b09"
+}

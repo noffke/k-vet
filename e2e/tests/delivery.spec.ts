@@ -126,4 +126,35 @@ test.describe('booking a delivery by scanner', () => {
     await expect(page).toHaveURL(/\/pharmacy\/delivery$/)
     await expect(page.getByRole('alert')).toContainText('noch keine vollständige Originalpackung')
   })
+
+  // Nothing entered is lost (2026-12-15): the pack in hand is kept from its scan on, and one
+  // never booked waits on its drug's page.
+  test('a pack scanned but never booked waits on its drug’s page', async ({ page, request }) => {
+    const { drugId, drugName, pzn } = await drugWithCode(request)
+    await openDelivery(page)
+
+    await scan(page, ifaMatrix(pzn, 'CH-OFFEN', '300600'))
+    await expect(page.getByRole('heading', { name: drugName })).toBeVisible()
+    await expect(page.getByLabel('Chargennummer')).toHaveValue('CH-OFFEN')
+    await expect
+      .poll(async () => {
+        const kept = await request.get(`/api/drugs/${drugId}/intake-drafts`)
+        return ((await kept.json()) as { batch_number: string }[]).map((d) => d.batch_number)
+      })
+      .toEqual(['CH-OFFEN'])
+
+    // The tab is left with the pack in hand; the drug's page has it.
+    await page.goto(`/pharmacy/${drugId}`)
+    const unbooked = page.getByRole('listitem').filter({ hasText: 'Wareneingang nicht gebucht' })
+    await expect(unbooked).toContainText('CH-OFFEN')
+
+    // "Verwerfen" in the delivery deletes it again.
+    await openDelivery(page)
+    await expect(page.getByRole('heading', { name: drugName })).toBeVisible()
+    await page.getByRole('button', { name: 'Verwerfen' }).click()
+    await expect(page.getByRole('heading', { name: drugName })).toHaveCount(0)
+    await expect
+      .poll(async () => await (await request.get(`/api/drugs/${drugId}/intake-drafts`)).json())
+      .toEqual([])
+  })
 })

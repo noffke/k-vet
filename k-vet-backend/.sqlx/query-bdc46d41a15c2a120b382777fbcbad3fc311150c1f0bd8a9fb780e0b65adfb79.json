@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT packaging_id, arrival_date, packages_received, batch_number, expiration_date,\n                  list_price_net\n           FROM stock_intake_draft WHERE id = $1 FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "packaging_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "packaging_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "arrival_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "arrival_date"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "packages_received",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "packages_received"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "batch_number",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "batch_number"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "expiration_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "expiration_date"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "list_price_net",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "list_price_net"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "bdc46d41a15c2a120b382777fbcbad3fc311150c1f0bd8a9fb780e0b65adfb79"
+}

@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM drug_packaging WHERE id = $1 AND kind = 'original') AS \"original!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "original!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "40eafa8dbbb87cdf577167b467c7ba40a53b3d031efdc72177c1d212fadaebb3"
+}

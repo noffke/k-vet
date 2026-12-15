@@ -119,6 +119,16 @@ describe('deliveryReducer', () => {
     expect(state.booked).toEqual([])
   })
 
+  it('remembers the draft that keeps the pack in hand, and starts the next pack without one', () => {
+    let state = run(ean(metacam))
+    expect(state.current?.draftId).toBeNull()
+    state = deliveryReducer(state, { type: 'kept', draftId: 41 })
+    expect(state.current?.draftId).toBe(41)
+    state = deliveryReducer(state, { type: 'booked', lotId: 502 })
+    state = deliveryReducer(state, { type: 'scanned', raw: 'raw', result: ean(metacam) })
+    expect(state.current?.draftId).toBeNull()
+  })
+
   it('refuses what cannot be booked or read', () => {
     expect(run(scanned({ gtin: null })).notice?.key).toBe('code.invalid')
     const noOriginal = run(scanned({ gtin: '04006381333931', drug: metacam, original: null }))

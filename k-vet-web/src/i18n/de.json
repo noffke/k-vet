@@ -788,7 +788,15 @@
     "book": "Preis korrekt – hinzufügen",
     "discard": "Verwerfen",
     "missing": "Zum Einbuchen fehlt noch: {{fields}}",
-    "listPriceWas": "Bisher {{price}} netto"
+    "listPriceWas": "Bisher {{price}} netto",
+    "kept": "Gespeichert, noch nicht gebucht — wartet auf der Seite des Medikaments.",
+    "draftIncomplete": "Wareneingang unvollständig",
+    "draftNotBooked": "Wareneingang nicht gebucht",
+    "draftListPrice": "Listenpreis {{price}}",
+    "draftGone": "Dieser Wareneingang ist nicht mehr da — schon gebucht oder gelöscht.",
+    "resume": "Fortsetzen",
+    "deleteTitle": "Wareneingang verwerfen?",
+    "deleteBody": "Was bisher erfasst ist, wird gelöscht. Gebucht ist davon noch nichts."
   },
   "delivery": {
     "addCode": "Hinzufügen",

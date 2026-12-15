@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO stock_intake_draft\n               (packaging_id, arrival_date, packages_received, batch_number, expiration_date,\n                list_price_net)\n           VALUES ($1, $2, $3, $4, $5, $6)\n           RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "stock_intake_draft",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Date",
+        "Int4",
+        "Text",
+        "Date",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "47dfbfb89b94a837885f413f3d69ea5c22c595c999330ca87511f6ab5b19d8a7"
+}

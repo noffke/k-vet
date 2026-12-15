@@ -8,6 +8,11 @@ interface CurrentPack {
   intake: IntakeDraft
   /** A code of this pack the drug does not know yet (its Data Matrix after its EAN, say). */
   newCode: { raw: string; display: string } | null
+  /**
+   * The pack kept on the server as an unbooked Wareneingang (2026-12-15) — from its scan on, so
+   * a pack never booked waits on its drug's page instead of being lost with the tab.
+   */
+  draftId?: number | null
 }
 
 /** A code no drug has: waiting to be added to a drug, or for a new one made for it. */
@@ -43,6 +48,7 @@ export interface Delivery {
 export type DeliveryEvent =
   | { type: 'scanned'; raw: string; result: ScanResult }
   | { type: 'edited'; intake: IntakeDraft }
+  | { type: 'kept'; draftId: number }
   | { type: 'booked'; lotId: number }
   | { type: 'discarded' }
   | { type: 'codeAdded' }
@@ -126,6 +132,7 @@ export function deliveryReducer(state: Delivery, event: DeliveryEvent): Delivery
             original,
             intake: { ...intake, batch: result.batch ?? '', expiry: result.expiry ?? null },
             newCode: null,
+            draftId: null,
           },
         }
       }
@@ -151,6 +158,11 @@ export function deliveryReducer(state: Delivery, event: DeliveryEvent): Delivery
     case 'edited':
       return state.current
         ? { ...quiet, current: { ...state.current, intake: event.intake } }
+        : state
+
+    case 'kept':
+      return state.current
+        ? { ...state, current: { ...state.current, draftId: event.draftId } }
         : state
 
     case 'booked': {
