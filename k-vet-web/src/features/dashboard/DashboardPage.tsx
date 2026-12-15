@@ -53,9 +53,177 @@ export function DashboardPage() {
     <div className="mx-auto max-w-5xl">
       <PageHeader eyebrow={t('app.practice')} title={t('dashboard.title')} />
 
-      {/* The day ahead first: where to go, and what of it is still to bill. */}
-      <div className="mt-5">
+      {/* One grid for every tile, the day ahead first — where to go, and what of it is still to
+          bill — at the width of the others (2026-12-15), not across the whole page. One explicit
+          column on a phone (`minmax(0, 1fr)`): an implicit one grows to its widest card, and a
+          long line in one pushed the whole page sideways. */}
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <TodayCard />
+        {nothing ? (
+          <p className="flex items-center gap-2 self-start rounded-card border border-line bg-surface p-4 text-sm text-ink-soft">
+            <CircleCheck className="size-4 shrink-0 text-sage-deep" aria-hidden />
+            {t('dashboard.allDone')}
+          </p>
+        ) : null}
+        {data && !nothing ? (
+          <>
+            {/* First: an invoice mail that failed needs a decision, and nothing else would say so. */}
+            <FailedMailsCard mails={data.failed_mails} />
+            {/* Then an invoice whose PDF no longer shows what it bills: it must be updated before
+              it goes out. */}
+            <AtRiskCard
+              icon={<FileWarning className="size-3.5" />}
+              title={t('dashboard.stalePdfs')}
+              hint={t('dashboard.stalePdfsHint')}
+              data={data.stale_pdfs}
+            />
+            {/* In the order the money moves: worked, billed, sent. */}
+            <AtRiskCard
+              icon={<ReceiptText className="size-3.5" />}
+              title={t('dashboard.unbilled')}
+              hint={t('dashboard.unbilledHint')}
+              data={data.unbilled}
+            />
+            <AtRiskCard
+              icon={<Stamp className="size-3.5" />}
+              title={t('dashboard.unreleased')}
+              hint={t('dashboard.unreleasedHint')}
+              data={data.unreleased}
+            />
+            {/* No explanation here: "never reached the customer" was untrue of a mail merely
+              scheduled for later. Each row says where its mail is instead. */}
+            <AtRiskCard
+              icon={<MailWarning className="size-3.5" />}
+              title={t('dashboard.unsent')}
+              data={data.unsent}
+              mailState
+            />
+
+            {pendingCount > 0 ? (
+              <Link
+                to="/invoices"
+                className="rounded-card border border-line bg-cream-soft p-4 hover:border-rust/40"
+              >
+                <span className="eyebrow flex items-center gap-1.5">
+                  <ReceiptText className="size-3.5" />
+                  {t('dashboard.pendingInvoices')}
+                </span>
+                <span className="numeric mt-1 block text-4xl font-bold text-rust">
+                  {pendingCount}
+                </span>
+                <span className="mt-1 block text-sm text-ink-soft">
+                  {t('dashboard.pendingInvoicesHint')}
+                </span>
+              </Link>
+            ) : null}
+
+            {/* What to reorder: drugs below their Mindestbestand, the furthest below first. */}
+            {lowStock.length > 0 ? (
+              <section className="rounded-card border border-line bg-surface p-4">
+                <h2 className="eyebrow flex items-center gap-1.5">
+                  <PackageMinus className="size-3.5" />
+                  {t('dashboard.lowStock')}
+                  <span className="numeric ml-auto rounded-full bg-rust-soft px-2 py-0.5 text-xs font-bold text-rust">
+                    {lowStock.length}
+                  </span>
+                </h2>
+                <ul className="mt-1 flex flex-col divide-y divide-line">
+                  {lowStock.map((drug) => (
+                    <li key={drug.drug_id}>
+                      <Link
+                        to="/pharmacy/$id"
+                        params={{ id: String(drug.drug_id) }}
+                        className="block py-2 hover:text-rust"
+                      >
+                        <span className="block truncate text-sm text-ink">{drug.name}</span>
+                        <span className="numeric block text-xs text-ink-faint">
+                          {t('dashboard.lowStockRow', {
+                            stock: `${quantity(drug.in_stock)} ${drug.unit ?? ''}`.trim(),
+                            min: `${quantity(drug.min_stock)} ${drug.unit ?? ''}`.trim(),
+                          })}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            {/* What Mitbringen wants more of than the shelf holds (2026-12-14), the most urgent
+              first — gone once a Wareneingang covers it. */}
+            {toOrder.length > 0 ? (
+              <section className="rounded-card border border-line bg-surface p-4">
+                <h2 className="eyebrow flex items-center gap-1.5">
+                  <ShoppingCart className="size-3.5" />
+                  {t('dashboard.toOrder')}
+                  <span className="numeric ml-auto rounded-full bg-rust-soft px-2 py-0.5 text-xs font-bold text-rust">
+                    {toOrder.length}
+                  </span>
+                </h2>
+                <ul className="mt-1 flex flex-col divide-y divide-line">
+                  {toOrder.map((drug) => {
+                    const unit = drug.unit ?? ''
+                    const row = t('dashboard.toOrderRow', {
+                      missing: `${quantity(drug.missing)} ${unit}`.trim(),
+                      stock: `${quantity(drug.in_stock)} ${unit}`.trim(),
+                    })
+                    return (
+                      <li key={drug.drug_id}>
+                        <Link
+                          to="/pharmacy/$id"
+                          params={{ id: String(drug.drug_id) }}
+                          className="block py-2 hover:text-rust"
+                        >
+                          <span className="block truncate text-sm text-ink">{drug.name}</span>
+                          <span className="numeric block text-xs text-ink-faint">
+                            {drug.first_needed_at
+                              ? `${row} · ${t('dashboard.toOrderFrom', {
+                                  date: date(scheduleOf(drug.first_needed_at).date),
+                                })}`
+                              : row}
+                          </span>
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ) : null}
+            {lots.length > 0 ? (
+              <section className="rounded-card border border-line bg-surface p-4 sm:col-span-2">
+                <h2 className="eyebrow flex items-center gap-1.5">
+                  <CalendarClock className="size-3.5" />
+                  {t('dashboard.expiringLots')}
+                </h2>
+                <ul className="mt-2 flex flex-col divide-y divide-line">
+                  {lots.map((lot) => (
+                    <li key={lot.lot_id}>
+                      <Link
+                        to="/lots/$id"
+                        params={{ id: String(lot.lot_id) }}
+                        className="flex items-baseline justify-between gap-3 py-2 hover:text-rust"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm text-ink">{lot.drug_name}</span>
+                          {/* What is left comes first — that is what decides whether the expiry
+                            matters — and the batch number says what it is. */}
+                          <span className="numeric block text-xs text-ink-faint">
+                            {quantity(lot.remaining)} {lot.unit ?? ''}
+                            {lot.batch_number
+                              ? ` · ${t('pharmacy.batchShort')} ${lot.batch_number}`
+                              : ''}
+                          </span>
+                        </span>
+                        <span className="numeric shrink-0 text-sm text-ink-soft">
+                          {date(lot.expiration_date)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </>
+        ) : null}
       </div>
 
       {dashboard.isError ? (
@@ -65,175 +233,6 @@ export function DashboardPage() {
       ) : null}
       {dashboard.isPending ? (
         <p className="mt-5 text-sm text-ink-faint">{t('list.loading')}</p>
-      ) : null}
-
-      {nothing ? (
-        <p className="mt-5 flex items-center gap-2 rounded-card border border-line bg-surface p-4 text-sm text-ink-soft">
-          <CircleCheck className="size-4 shrink-0 text-sage-deep" aria-hidden />
-          {t('dashboard.allDone')}
-        </p>
-      ) : null}
-
-      {data && !nothing ? (
-        // One explicit column on a phone (`minmax(0, 1fr)`): an implicit one grows to its
-        // widest card, and a long line in one pushed the whole page sideways.
-        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {/* First: an invoice mail that failed needs a decision, and nothing else would say so. */}
-          <FailedMailsCard mails={data.failed_mails} />
-          {/* Then an invoice whose PDF no longer shows what it bills: it must be updated before
-              it goes out. */}
-          <AtRiskCard
-            icon={<FileWarning className="size-3.5" />}
-            title={t('dashboard.stalePdfs')}
-            hint={t('dashboard.stalePdfsHint')}
-            data={data.stale_pdfs}
-          />
-          {/* In the order the money moves: worked, billed, sent. */}
-          <AtRiskCard
-            icon={<ReceiptText className="size-3.5" />}
-            title={t('dashboard.unbilled')}
-            hint={t('dashboard.unbilledHint')}
-            data={data.unbilled}
-          />
-          <AtRiskCard
-            icon={<Stamp className="size-3.5" />}
-            title={t('dashboard.unreleased')}
-            hint={t('dashboard.unreleasedHint')}
-            data={data.unreleased}
-          />
-          {/* No explanation here: "never reached the customer" was untrue of a mail merely
-              scheduled for later. Each row says where its mail is instead. */}
-          <AtRiskCard
-            icon={<MailWarning className="size-3.5" />}
-            title={t('dashboard.unsent')}
-            data={data.unsent}
-            mailState
-          />
-
-          {pendingCount > 0 ? (
-            <Link
-              to="/invoices"
-              className="rounded-card border border-line bg-cream-soft p-4 hover:border-rust/40"
-            >
-              <span className="eyebrow flex items-center gap-1.5">
-                <ReceiptText className="size-3.5" />
-                {t('dashboard.pendingInvoices')}
-              </span>
-              <span className="numeric mt-1 block text-4xl font-bold text-rust">
-                {pendingCount}
-              </span>
-              <span className="mt-1 block text-sm text-ink-soft">
-                {t('dashboard.pendingInvoicesHint')}
-              </span>
-            </Link>
-          ) : null}
-
-          {/* What to reorder: drugs below their Mindestbestand, the furthest below first. */}
-          {lowStock.length > 0 ? (
-            <section className="rounded-card border border-line bg-surface p-4">
-              <h2 className="eyebrow flex items-center gap-1.5">
-                <PackageMinus className="size-3.5" />
-                {t('dashboard.lowStock')}
-                <span className="numeric ml-auto rounded-full bg-rust-soft px-2 py-0.5 text-xs font-bold text-rust">
-                  {lowStock.length}
-                </span>
-              </h2>
-              <ul className="mt-1 flex flex-col divide-y divide-line">
-                {lowStock.map((drug) => (
-                  <li key={drug.drug_id}>
-                    <Link
-                      to="/pharmacy/$id"
-                      params={{ id: String(drug.drug_id) }}
-                      className="block py-2 hover:text-rust"
-                    >
-                      <span className="block truncate text-sm text-ink">{drug.name}</span>
-                      <span className="numeric block text-xs text-ink-faint">
-                        {t('dashboard.lowStockRow', {
-                          stock: `${quantity(drug.in_stock)} ${drug.unit ?? ''}`.trim(),
-                          min: `${quantity(drug.min_stock)} ${drug.unit ?? ''}`.trim(),
-                        })}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {/* What Mitbringen wants more of than the shelf holds (2026-12-14), the most urgent
-              first — gone once a Wareneingang covers it. */}
-          {toOrder.length > 0 ? (
-            <section className="rounded-card border border-line bg-surface p-4">
-              <h2 className="eyebrow flex items-center gap-1.5">
-                <ShoppingCart className="size-3.5" />
-                {t('dashboard.toOrder')}
-                <span className="numeric ml-auto rounded-full bg-rust-soft px-2 py-0.5 text-xs font-bold text-rust">
-                  {toOrder.length}
-                </span>
-              </h2>
-              <ul className="mt-1 flex flex-col divide-y divide-line">
-                {toOrder.map((drug) => {
-                  const unit = drug.unit ?? ''
-                  const row = t('dashboard.toOrderRow', {
-                    missing: `${quantity(drug.missing)} ${unit}`.trim(),
-                    stock: `${quantity(drug.in_stock)} ${unit}`.trim(),
-                  })
-                  return (
-                    <li key={drug.drug_id}>
-                      <Link
-                        to="/pharmacy/$id"
-                        params={{ id: String(drug.drug_id) }}
-                        className="block py-2 hover:text-rust"
-                      >
-                        <span className="block truncate text-sm text-ink">{drug.name}</span>
-                        <span className="numeric block text-xs text-ink-faint">
-                          {drug.first_needed_at
-                            ? `${row} · ${t('dashboard.toOrderFrom', {
-                                date: date(scheduleOf(drug.first_needed_at).date),
-                              })}`
-                            : row}
-                        </span>
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ) : null}
-          {lots.length > 0 ? (
-            <section className="rounded-card border border-line bg-surface p-4 sm:col-span-2">
-              <h2 className="eyebrow flex items-center gap-1.5">
-                <CalendarClock className="size-3.5" />
-                {t('dashboard.expiringLots')}
-              </h2>
-              <ul className="mt-2 flex flex-col divide-y divide-line">
-                {lots.map((lot) => (
-                  <li key={lot.lot_id}>
-                    <Link
-                      to="/lots/$id"
-                      params={{ id: String(lot.lot_id) }}
-                      className="flex items-baseline justify-between gap-3 py-2 hover:text-rust"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm text-ink">{lot.drug_name}</span>
-                        {/* What is left comes first — that is what decides whether the expiry
-                            matters — and the batch number says what it is. */}
-                        <span className="numeric block text-xs text-ink-faint">
-                          {quantity(lot.remaining)} {lot.unit ?? ''}
-                          {lot.batch_number
-                            ? ` · ${t('pharmacy.batchShort')} ${lot.batch_number}`
-                            : ''}
-                        </span>
-                      </span>
-                      <span className="numeric shrink-0 text-sm text-ink-soft">
-                        {date(lot.expiration_date)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
       ) : null}
     </div>
   )
