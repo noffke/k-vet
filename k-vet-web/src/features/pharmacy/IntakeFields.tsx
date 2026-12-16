@@ -31,7 +31,7 @@ export function IntakeFields({
   confirmedEarlier = false,
 }: IntakeFieldsProps) {
   const { t } = useTranslation()
-  const { quantity: formatQuantity } = useLocaleFormat()
+  const { amount } = useLocaleFormat()
   const set = (patch: Partial<IntakeDraft>) => onChange({ ...value, ...patch })
 
   return (
@@ -64,8 +64,10 @@ export function IntakeFields({
       {original.quantity && value.packages ? (
         <p className="numeric text-xs text-ink-faint sm:col-span-2">
           {t('pharmacy.intakeResult', {
-            quantity: formatQuantity(String(Number(original.quantity) * Number(value.packages))),
-            unit: original.unit ?? '',
+            amount: amount(
+              String(Number(original.quantity) * Number(value.packages)),
+              original.unit,
+            ),
           })}
         </p>
       ) : null}

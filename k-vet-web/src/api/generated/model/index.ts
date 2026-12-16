@@ -48,6 +48,7 @@ export * from './dispenseRule';
 export * from './docType';
 export * from './drug';
 export * from './drugCode';
+export * from './drugUnit';
 export * from './duplicateRequest';
 export * from './emailTemplate';
 export * from './emailType';

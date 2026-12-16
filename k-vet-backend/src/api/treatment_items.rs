@@ -19,7 +19,7 @@ use crate::api::common::{MoveDirection, MoveRequest, double_option};
 use crate::api::dispense::{self, Dispense};
 use crate::api::travel_distance::{self, KmSource, TreatmentItemWithKm};
 use crate::config::{Config, PharmacyConfig};
-use crate::domain::enums::TreatmentItemKind;
+use crate::domain::enums::{DrugUnit, TreatmentItemKind};
 use crate::domain::money::{self, DispensePricing};
 use crate::domain::stock::{self, Dispensed, LotAllocation};
 use crate::error::{AppError, AppResult, FieldError};
@@ -40,7 +40,7 @@ pub struct TreatmentItem {
     /// A drug line: what was dispensed, in the original pack's base unit (`unit`) — or, for a
     /// line billed before migration 0039 (`dispense` absent), how many of its packaging.
     pub quantity: Decimal,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// GOT factor in percent (100 = single rate).
     pub factor: Option<Decimal>,
     pub got_number: Option<String>,
@@ -197,7 +197,7 @@ pub struct CatalogLine {
     pub name: String,
     pub price_net: Decimal,
     pub vat_percent: Decimal,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     pub factor: Option<Decimal>,
     pub got_number: Option<String>,
     pub travel_expenses: bool,
@@ -487,7 +487,7 @@ pub async fn insert_pinned_item(
         per_visit,
         catalog.name,
         quantity,
-        catalog.unit,
+        catalog.unit as Option<DrugUnit>,
         catalog.factor,
         catalog.got_number,
         price_net,
@@ -1138,7 +1138,8 @@ pub async fn load_items(
     let rows = sqlx::query!(
         r#"SELECT item.id, item.treatment_id, item.position,
                   item.kind AS "kind: TreatmentItemKind", item.drug_packaging_id,
-                  item.service_id, item.patient_treatment_id, item.name, item.quantity, item.unit,
+                  item.service_id, item.patient_treatment_id, item.name, item.quantity,
+                  item.unit AS "unit: DrugUnit",
                   item.factor, item.got_number, item.price_net, item.vat_percent, item.km,
                   item.redesignation,
                   item.km_multiplier, item.created_at,

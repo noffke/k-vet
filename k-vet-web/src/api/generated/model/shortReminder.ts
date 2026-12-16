@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 
 /**
  * A drug to bring that the stock does not cover yet.
@@ -13,6 +14,5 @@ export interface ShortReminder {
   name: string;
   /** Base units, as the reminder counts them. */
   quantity: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
 }

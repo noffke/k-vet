@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT reminder.appointment_id, reminder.quantity, reminder.note,\n                  COALESCE(drug.name, '') AS \"name!\", packaging.unit\n           FROM appointment_reminder reminder\n           JOIN drug_packaging packaging ON packaging.id = reminder.drug_packaging_id\n           JOIN drug ON drug.id = packaging.drug_id\n           WHERE reminder.appointment_id = ANY($1) AND reminder.taken_item_id IS NULL\n           ORDER BY reminder.appointment_id, reminder.position",
+  "query": "SELECT reminder.appointment_id, reminder.quantity, reminder.note,\n                  COALESCE(drug.name, '') AS \"name!\", packaging.unit AS \"unit: DrugUnit\"\n           FROM appointment_reminder reminder\n           JOIN drug_packaging packaging ON packaging.id = reminder.drug_packaging_id\n           JOIN drug ON drug.id = packaging.drug_id\n           WHERE reminder.appointment_id = ANY($1) AND reminder.taken_item_id IS NULL\n           ORDER BY reminder.appointment_id, reminder.position",
   "describe": {
     "columns": [
       {
@@ -44,8 +44,26 @@
       },
       {
         "ordinal": 4,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "drug_packaging",
@@ -67,5 +85,5 @@
       true
     ]
   },
-  "hash": "dc98e44768cb93c16a8c6a9db0766a15816553e779e00c3a1c27f9d90a77fcb4"
+  "hash": "14ae08ae9c6c0a5e3cfc0d3b7ab3bfb401360643411cae0c76b6630d8707bd33"
 }

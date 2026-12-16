@@ -5,14 +5,14 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 import type { PackagingKind } from './packagingKind';
 
 export interface Packaging {
   id: number;
   drug_id: number;
   kind: PackagingKind;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /** @nullable */
   quantity?: string | null;
   /**

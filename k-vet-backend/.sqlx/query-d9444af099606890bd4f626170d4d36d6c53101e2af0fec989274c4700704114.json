@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT unit AS \"unit: DrugUnit\" FROM drug_packaging\n                WHERE drug_id = $1 AND kind = 'original'",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "drug_packaging",
+            "name": "unit"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d9444af099606890bd4f626170d4d36d6c53101e2af0fec989274c4700704114"
+}

@@ -19,7 +19,7 @@ use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::api::{appointments, invoices, mail_queue, treatment_items, treatments};
-use crate::domain::enums::InvoiceStatus;
+use crate::domain::enums::{DrugUnit, InvoiceStatus};
 use crate::error::AppResult;
 
 /// How many expiring lots the dashboard shows before it stops being a glance.
@@ -97,7 +97,7 @@ pub struct AtRiskEntry {
 pub struct LowStock {
     pub drug_id: i64,
     pub name: String,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// What its lots hold together, in base units — the Apotheke's Bestand column, expired lots
     /// included until they are corrected.
     #[schema(value_type = String)]
@@ -113,7 +113,7 @@ pub struct LowStock {
 pub struct ToOrder {
     pub drug_id: i64,
     pub name: String,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// In base units, all lots together.
     #[schema(value_type = String)]
     pub in_stock: Decimal,
@@ -154,7 +154,7 @@ pub struct ExpiringLot {
     /// Remaining base units, from the `lot_remaining` view.
     #[schema(value_type = String)]
     pub remaining: Decimal,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
 }
 
 #[utoipa::path(
@@ -176,7 +176,7 @@ pub async fn get_dashboard(State(state): State<AppState>) -> AppResult<Json<Dash
         r#"SELECT lot.lot_id AS "lot_id!", lot.drug_id AS "drug_id!",
                   drug.name AS "drug_name?", lot.batch_number,
                   lot.expiration_date AS "expiration_date!", lot.remaining AS "remaining!",
-                  packaging.unit
+                  packaging.unit AS "unit: DrugUnit"
            FROM lot_remaining lot
            JOIN drug_packaging packaging ON packaging.id = lot.packaging_id
            JOIN drug ON drug.id = lot.drug_id
@@ -240,7 +240,7 @@ async fn reminders_to_order(pool: &PgPool) -> AppResult<Vec<ToOrder>> {
                LEFT JOIN customer ON customer.id = appointment.customer_id
                GROUP BY need.drug_id, appointment.id, customer.id
            )
-           SELECT drug.id, COALESCE(drug.name, '') AS "name!", MAX(original.unit) AS unit,
+           SELECT drug.id, COALESCE(drug.name, '') AS "name!", MAX(original.unit) AS "unit: DrugUnit",
                   MAX(need.in_stock) AS "in_stock!", MAX(need.needed) AS "needed!",
                   MIN(appointment.starts_at) FILTER (WHERE need.short) AS first_needed_at,
                   COALESCE((SELECT jsonb_agg(jsonb_build_object(
@@ -288,7 +288,7 @@ async fn low_stock(pool: &PgPool) -> AppResult<Vec<LowStock>> {
         r#"WITH stock AS (
                SELECT drug_id, SUM(remaining) AS remaining FROM lot_remaining GROUP BY drug_id
            )
-           SELECT drug.id, COALESCE(drug.name, '') AS "name!", original.unit,
+           SELECT drug.id, COALESCE(drug.name, '') AS "name!", original.unit AS "unit: DrugUnit",
                   drug.min_stock AS "min_stock!",
                   COALESCE(stock.remaining, 0) AS "in_stock!"
            FROM drug

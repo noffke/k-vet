@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DispenseRule } from './dispenseRule';
+import type { DrugUnit } from './drugUnit';
 
 export interface Reminder {
   id: number;
@@ -14,8 +15,7 @@ export interface Reminder {
   drug_id: number;
   /** The drug's name. */
   name: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * The original pack's size in its unit — `100` (ml).
      * @nullable

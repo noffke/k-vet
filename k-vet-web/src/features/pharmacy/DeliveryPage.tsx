@@ -46,7 +46,7 @@ import { useIntakeDraft } from './useIntakeDraft'
  */
 export function DeliveryPage() {
   const { t } = useTranslation()
-  const { date, quantity } = useLocaleFormat()
+  const { date, amount } = useLocaleFormat()
   const client = useQueryClient()
   const navigate = useNavigate()
   const { vat_rates } = useOperatorConfig()
@@ -287,8 +287,7 @@ export function DeliveryPage() {
             <h2 className="text-lg">{current.drug.name}</h2>
             <p className="numeric text-sm text-ink-soft">
               {t('delivery.originalPack', {
-                quantity: quantity(current.original.quantity ?? ''),
-                unit: current.original.unit ?? '',
+                size: amount(current.original.quantity ?? '', current.original.unit),
               })}
             </p>
           </div>

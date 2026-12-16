@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT draft.id, draft.packaging_id, packaging.drug_id, drug.name AS drug_name,\n                  packaging.unit, packaging.quantity AS packaging_quantity,\n                  packaging.list_price_net AS current_list_price_net,\n                  draft.arrival_date, draft.packages_received, draft.batch_number,\n                  draft.expiration_date, draft.list_price_net,\n                  draft.created_at, draft.updated_at\n           FROM stock_intake_draft draft\n           JOIN drug_packaging packaging ON packaging.id = draft.packaging_id\n           JOIN drug ON drug.id = packaging.drug_id\n           WHERE packaging.drug_id = $1\n           ORDER BY draft.created_at, draft.id",
+  "query": "SELECT draft.id, draft.packaging_id, packaging.drug_id, drug.name AS drug_name,\n                  packaging.unit AS \"unit: DrugUnit\", packaging.quantity AS packaging_quantity,\n                  packaging.list_price_net AS current_list_price_net,\n                  draft.arrival_date, draft.packages_received, draft.batch_number,\n                  draft.expiration_date, draft.list_price_net,\n                  draft.created_at, draft.updated_at\n           FROM stock_intake_draft draft\n           JOIN drug_packaging packaging ON packaging.id = draft.packaging_id\n           JOIN drug ON drug.id = packaging.drug_id\n           WHERE draft.id = $1",
   "describe": {
     "columns": [
       {
@@ -49,8 +49,26 @@
       },
       {
         "ordinal": 4,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "drug_packaging",
@@ -180,5 +198,5 @@
       false
     ]
   },
-  "hash": "59076500a54bf5f7d3676048ff5f70ef1ea07e40d454b1cfde3ffe37b11e7b7d"
+  "hash": "ad19f589cc4ecb4b1b9f532fe9a8558aafcff8771c1b99a61c28c39aa739d132"
 }

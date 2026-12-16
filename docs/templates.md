@@ -182,7 +182,7 @@ A patient group (`invoice.patient_groups[]`):
 | `service_date` | Treatment date, repeated per group. |
 | `items` | The group's lines, in the vet's order. |
 
-A line (`invoice.items[]`) is one printed row. A drug position counts what was dispensed (12 Tbl.,
+A line (`invoice.items[]`) is one printed row. A drug position counts what was dispensed (12 Tabletten,
 150 ml) and prints as **two rows** when it is more than whole packs: the whole packs at the pack
 price, and the rest as a Teilmenge with its own unit price. Both rows carry the position's
 `position`, `name` and `patient`; a template that prints the rows as they come shows both.
@@ -193,7 +193,7 @@ price, and the rest as a Teilmenge with its own unit price. Both rows carry the 
 | `name` | Drug or service name as pinned when the line was added. |
 | `patient` | Animal name — only filled when the invoice covers more than one animal. |
 | `quantity` | Number of units, German decimals: whole packs on a drug's pack row, base units (`50`) on its Teilmenge row. |
-| `unit` | e.g. `ml` on a Teilmenge row, `Originalpackung` on a pack row, `Stück` on a consumable's ("Ohne Bestand"); empty for services. |
+| `unit` | e.g. `ml` on a Teilmenge row, `Originalpackung` on a pack row, `Stück` on a consumable's ("Ohne Bestand"); empty for services. Singular for exactly one, plural otherwise (`Tablette`, `Tabletten`), like the unit in `detail` ("2 Originalpackungen à 100 Tabletten"). |
 | `factor` | GOT factor as a percentage (`150 %`); empty when none applies. The default template does not print it (§ 7 GOT does not ask for it): the unit price already carries it. |
 | `got_number` | GOT position number; empty for drugs and for self-defined services that name none. |
 | `km` | Kilometres on a travel-expense line; empty otherwise. |

@@ -131,7 +131,7 @@ export function TemplateDetailPage() {
   const templateId = Number(id)
   const client = useQueryClient()
   const navigate = useNavigate()
-  const { quantity: formatQuantity } = useLocaleFormat()
+  const { quantity: formatQuantity, unitName } = useLocaleFormat()
 
   const template = useGetTemplate(templateId)
   const items = useListTemplateItems(templateId)
@@ -266,7 +266,7 @@ export function TemplateDetailPage() {
                 <NumberInput
                   label={t('field.quantity')}
                   value={item.quantity}
-                  unit={item.unit ?? undefined}
+                  unit={unitName(item.unit, item.quantity)}
                   hint={
                     item.rule
                       ? dispenseRuleText(item.rule, item.unit, t, formatQuantity)

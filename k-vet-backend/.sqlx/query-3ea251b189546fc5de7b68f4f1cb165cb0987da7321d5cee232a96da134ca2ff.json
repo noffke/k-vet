@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT item.kind AS \"kind: TreatmentItemKind\", item.drug_packaging_id,\n                  item.service_id, record.patient_id AS \"patient_id?\",\n                  item.name, item.quantity, item.unit, item.factor, item.got_number,\n                  item.price_net, item.vat_percent, item.km, item.km_multiplier,\n                  item.redesignation, item.per_visit, item.pack_size, item.subset_size,\n                  item.subset_price_net, item.freely_divisible\n           FROM treatment_item item\n           LEFT JOIN patient_treatment record ON record.id = item.patient_treatment_id\n           WHERE item.treatment_id = $1 ORDER BY item.position",
+  "query": "SELECT item.kind AS \"kind: TreatmentItemKind\", item.drug_packaging_id,\n                  item.service_id, record.patient_id AS \"patient_id?\",\n                  item.name, item.quantity, item.unit AS \"unit: DrugUnit\", item.factor, item.got_number,\n                  item.price_net, item.vat_percent, item.km, item.km_multiplier,\n                  item.redesignation, item.per_visit, item.pack_size, item.subset_size,\n                  item.subset_price_net, item.freely_divisible\n           FROM treatment_item item\n           LEFT JOIN patient_treatment record ON record.id = item.patient_treatment_id\n           WHERE item.treatment_id = $1 ORDER BY item.position",
   "describe": {
     "columns": [
       {
@@ -81,8 +81,26 @@
       },
       {
         "ordinal": 6,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "treatment_item",
@@ -250,5 +268,5 @@
       false
     ]
   },
-  "hash": "3e1b17f78fa0bb8250c0913d28375dd7e2d8e5dbac9a57fc6481b46738e4711f"
+  "hash": "3ea251b189546fc5de7b68f4f1cb165cb0987da7321d5cee232a96da134ca2ff"
 }

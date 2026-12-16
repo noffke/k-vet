@@ -59,7 +59,7 @@ export const ListAppointmentsResponseItem = zod.object({
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
   "quantity": zod.string().describe('Base units, as the reminder counts them.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 }).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
@@ -101,7 +101,7 @@ export const CreateAppointmentResponse = zod.object({
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
   "quantity": zod.string().describe('Base units, as the reminder counts them.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 }).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
@@ -139,7 +139,7 @@ export const GetAppointmentResponse = zod.object({
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
   "quantity": zod.string().describe('Base units, as the reminder counts them.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 }).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
@@ -191,7 +191,7 @@ export const PatchAppointmentResponse = zod.object({
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
   "quantity": zod.string().describe('Base units, as the reminder counts them.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 }).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
@@ -250,7 +250,7 @@ export const DuplicateAppointmentResponse = zod.object({
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
   "quantity": zod.string().describe('Base units, as the reminder counts them.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 }).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),
@@ -270,7 +270,7 @@ export const ListRemindersResponseItem = zod.object({
   "drug_packaging_id": zod.int(),
   "drug_id": zod.int(),
   "name": zod.string().describe('The drug\'s name.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "size": zod.string().nullish().describe('The original pack\'s size in its unit — `100` (ml).'),
   "quantity": zod.string().describe('Base units of the original pack (Tbl., ml), as a line counts them.'),
   "rule": zod.union([zod.object({
@@ -306,7 +306,7 @@ export const CreateReminderResponse = zod.object({
   "drug_packaging_id": zod.int(),
   "drug_id": zod.int(),
   "name": zod.string().describe('The drug\'s name.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "size": zod.string().nullish().describe('The original pack\'s size in its unit — `100` (ml).'),
   "quantity": zod.string().describe('Base units of the original pack (Tbl., ml), as a line counts them.'),
   "rule": zod.union([zod.object({
@@ -995,19 +995,19 @@ export const GetDashboardResponse = zod.object({
   "batch_number": zod.string().nullish(),
   "expiration_date": zod.iso.date(),
   "remaining": zod.string().describe('Remaining base units, from the `lot_remaining` view.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 })).describe('The lots expiring soonest that still hold stock.'),
   "low_stock": zod.array(zod.object({
   "drug_id": zod.int(),
   "name": zod.string(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "in_stock": zod.string().describe('What its lots hold together, in base units — the Apotheke\'s Bestand column, expired lots\nincluded until they are corrected.'),
   "min_stock": zod.string().describe('The Mindestbestand, in base units like the stock.')
 }).describe('A drug below its Mindestbestand (migration 0044).')).describe('Drugs whose stock is below their Mindestbestand — all of them, the furthest below\nfirst: each is to be reordered.'),
   "reminders_to_order": zod.array(zod.object({
   "drug_id": zod.int(),
   "name": zod.string(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "in_stock": zod.string().describe('In base units, all lots together.'),
   "needed": zod.string().describe('What all the coming visits want of it together, in base units.'),
   "missing": zod.string(),
@@ -1081,7 +1081,7 @@ export const ListDrugsResponseItem = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1117,7 +1117,7 @@ export const CreateDrugResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1156,7 +1156,7 @@ export const GetDrugResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1224,7 +1224,7 @@ export const PatchDrugResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1263,7 +1263,7 @@ export const ArchiveDrugResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1306,7 +1306,7 @@ export const AddDrugCodeResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1327,7 +1327,7 @@ export const ListIntakeDraftsResponseItem = zod.object({
   "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
   "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
   "arrival_date": zod.iso.date().nullish(),
@@ -1350,7 +1350,7 @@ export const ListPackagingsResponseItem = zod.object({
   "id": zod.int(),
   "drug_id": zod.int(),
   "kind": zod.enum(['original', 'subset']).describe('Original packaging (bought, stocked) versus a subset dispensed from it.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "quantity": zod.string().nullish(),
   "list_price_net": zod.string().nullish().describe('Purchase price without VAT; derived pro rata for subsets.'),
   "sales_price_net": zod.string().nullish().describe('Sales price **without** VAT — the figure AMPreisV computes and the vet edits.'),
@@ -1378,7 +1378,7 @@ export const CreatePackagingResponse = zod.object({
   "id": zod.int(),
   "drug_id": zod.int(),
   "kind": zod.enum(['original', 'subset']).describe('Original packaging (bought, stocked) versus a subset dispensed from it.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "quantity": zod.string().nullish(),
   "list_price_net": zod.string().nullish().describe('Purchase price without VAT; derived pro rata for subsets.'),
   "sales_price_net": zod.string().nullish().describe('Sales price **without** VAT — the figure AMPreisV computes and the vet edits.'),
@@ -1420,7 +1420,7 @@ export const UnarchiveDrugResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -1449,7 +1449,7 @@ export const GetIntakeDraftResponse = zod.object({
   "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
   "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
   "arrival_date": zod.iso.date().nullish(),
@@ -1487,7 +1487,7 @@ export const PatchIntakeDraftResponse = zod.object({
   "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
   "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
   "arrival_date": zod.iso.date().nullish(),
@@ -1515,7 +1515,7 @@ export const BookIntakeDraftResponse = zod.object({
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
   "drug_without_stock": zod.boolean().describe('The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "arrival_date": zod.iso.date(),
   "packages_received": zod.int(),
   "packaging_quantity": zod.string().nullish().describe('The packaging\'s size at the time of reading — what one package holds. The lot row\nsays "2 Packungen à 100 ml", which needs the size as well as the count.'),
@@ -1887,7 +1887,7 @@ export const ListLotsResponseItem = zod.object({
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
   "drug_without_stock": zod.boolean().describe('The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "arrival_date": zod.iso.date(),
   "packages_received": zod.int(),
   "packaging_quantity": zod.string().nullish().describe('The packaging\'s size at the time of reading — what one package holds. The lot row\nsays "2 Packungen à 100 ml", which needs the size as well as the count.'),
@@ -1910,7 +1910,7 @@ export const GetLotResponse = zod.object({
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
   "drug_without_stock": zod.boolean().describe('The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "arrival_date": zod.iso.date(),
   "packages_received": zod.int(),
   "packaging_quantity": zod.string().nullish().describe('The packaging\'s size at the time of reading — what one package holds. The lot row\nsays "2 Packungen à 100 ml", which needs the size as well as the count.'),
@@ -1968,7 +1968,7 @@ export const CreateCorrectionResponse = zod.object({
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
   "drug_without_stock": zod.boolean().describe('The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "arrival_date": zod.iso.date(),
   "packages_received": zod.int(),
   "packaging_quantity": zod.string().nullish().describe('The packaging\'s size at the time of reading — what one package holds. The lot row\nsays "2 Packungen à 100 ml", which needs the size as well as the count.'),
@@ -2191,7 +2191,7 @@ export const PatchPackagingParams = zod.object({
 })
 
 export const PatchPackagingBody = zod.object({
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "quantity": zod.string().nullish(),
   "list_price_net": zod.string().nullish().describe('Only meaningful for originals; subsets derive it pro rata.'),
   "sales_price_net": zod.string().nullish().describe('Setting this overrides the computed price; `null` returns to the computed one.'),
@@ -2202,7 +2202,7 @@ export const PatchPackagingResponse = zod.object({
   "id": zod.int(),
   "drug_id": zod.int(),
   "kind": zod.enum(['original', 'subset']).describe('Original packaging (bought, stocked) versus a subset dispensed from it.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "quantity": zod.string().nullish(),
   "list_price_net": zod.string().nullish().describe('Purchase price without VAT; derived pro rata for subsets.'),
   "sales_price_net": zod.string().nullish().describe('Sales price **without** VAT — the figure AMPreisV computes and the vet edits.'),
@@ -2234,7 +2234,7 @@ export const CreateIntakeDraftResponse = zod.object({
   "packaging_id": zod.int().describe('The drug\'s original packaging the intake is for.'),
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "packaging_quantity": zod.string().nullish().describe('What one package holds.'),
   "current_list_price_net": zod.string().nullish().describe('The packaging\'s list price now — what booking confirms unless another one was typed.'),
   "arrival_date": zod.iso.date().nullish(),
@@ -2266,7 +2266,7 @@ export const CreateStockIntakeResponse = zod.object({
   "drug_id": zod.int(),
   "drug_name": zod.string().nullish(),
   "drug_without_stock": zod.boolean().describe('The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "arrival_date": zod.iso.date(),
   "packages_received": zod.int(),
   "packaging_quantity": zod.string().nullish().describe('The packaging\'s size at the time of reading — what one package holds. The lot row\nsays "2 Packungen à 100 ml", which needs the size as well as the count.'),
@@ -2293,7 +2293,7 @@ export const GetPackingListResponse = zod.object({
   "drug_packaging_id": zod.int(),
   "drug_id": zod.int(),
   "name": zod.string(),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "size": zod.string().nullish().describe('The original pack\'s size in its unit.'),
   "quantity": zod.string().describe('Base units, summed over the day\'s appointments.'),
   "in_stock": zod.string().describe('What the drug\'s lots hold together, in base units.'),
@@ -2311,7 +2311,7 @@ export const GetPackingListResponse = zod.object({
   "drug_packaging_id": zod.int(),
   "drug_id": zod.int(),
   "name": zod.string().describe('The drug\'s name.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "size": zod.string().nullish().describe('The original pack\'s size in its unit — `100` (ml).'),
   "quantity": zod.string().describe('Base units of the original pack (Tbl., ml), as a line counts them.'),
   "rule": zod.union([zod.object({
@@ -2888,10 +2888,6 @@ export const UnarchivePatientResponse = zod.object({
 })
 
 
-export const ListUnitsResponseItem = zod.string()
-export const ListUnitsResponse = zod.array(ListUnitsResponseItem)
-
-
 export const PickerItemsQueryParams = zod.object({
   "q": zod.string().optional().describe('Search term; empty returns the most-used entries.')
 })
@@ -2900,7 +2896,7 @@ export const PickerItemsResponseItem = zod.union([zod.object({
   "id": zod.int().describe('The original packaging\'s id.'),
   "drug_id": zod.int(),
   "name": zod.string().describe('Drug name; the UI composes the display label with locale formatting.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "quantity": zod.string().nullish().describe('Base units in one pack.'),
   "price_net": zod.string().describe('One pack, net; `price_gross` with VAT.'),
   "price_gross": zod.string(),
@@ -2995,7 +2991,7 @@ export const CreateQuoteResponse = zod.object({
   "vat_percent": zod.string(),
   "travel_expenses": zod.boolean().describe('The service bills travel expenses: the line takes kilometres.'),
   "quantity": zod.string().describe('A drug: base units dispensed (Tbl., ml).'),
-  "unit": zod.string().nullish().describe('A drug: the original pack\'s base unit.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('A drug: the original pack\'s base unit.'),zod.null()]).optional(),
   "km": zod.string().nullish(),
   "km_multiplier": zod.string().nullish(),
   "price_net": zod.string().describe('Net per unit before the factor, as quoted — the catalogue price, or the Wegegeld for `km`.\nOn a drug line, one whole pack.'),
@@ -3089,7 +3085,7 @@ export const GetQuoteResponse = zod.object({
   "vat_percent": zod.string(),
   "travel_expenses": zod.boolean().describe('The service bills travel expenses: the line takes kilometres.'),
   "quantity": zod.string().describe('A drug: base units dispensed (Tbl., ml).'),
-  "unit": zod.string().nullish().describe('A drug: the original pack\'s base unit.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('A drug: the original pack\'s base unit.'),zod.null()]).optional(),
   "km": zod.string().nullish(),
   "km_multiplier": zod.string().nullish(),
   "price_net": zod.string().describe('Net per unit before the factor, as quoted — the catalogue price, or the Wegegeld for `km`.\nOn a drug line, one whole pack.'),
@@ -3191,7 +3187,7 @@ export const PatchQuoteResponse = zod.object({
   "vat_percent": zod.string(),
   "travel_expenses": zod.boolean().describe('The service bills travel expenses: the line takes kilometres.'),
   "quantity": zod.string().describe('A drug: base units dispensed (Tbl., ml).'),
-  "unit": zod.string().nullish().describe('A drug: the original pack\'s base unit.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('A drug: the original pack\'s base unit.'),zod.null()]).optional(),
   "km": zod.string().nullish(),
   "km_multiplier": zod.string().nullish(),
   "price_net": zod.string().describe('Net per unit before the factor, as quoted — the catalogue price, or the Wegegeld for `km`.\nOn a drug line, one whole pack.'),
@@ -3266,7 +3262,7 @@ export const PatchReminderResponse = zod.object({
   "drug_packaging_id": zod.int(),
   "drug_id": zod.int(),
   "name": zod.string().describe('The drug\'s name.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "size": zod.string().nullish().describe('The original pack\'s size in its unit — `100` (ml).'),
   "quantity": zod.string().describe('Base units of the original pack (Tbl., ml), as a line counts them.'),
   "rule": zod.union([zod.object({
@@ -3304,7 +3300,7 @@ export const TakeReminderResponse = zod.object({
   "drug_packaging_id": zod.int(),
   "drug_id": zod.int(),
   "name": zod.string().describe('The drug\'s name.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "size": zod.string().nullish().describe('The original pack\'s size in its unit — `100` (ml).'),
   "quantity": zod.string().describe('Base units of the original pack (Tbl., ml), as a line counts them.'),
   "rule": zod.union([zod.object({
@@ -3356,7 +3352,7 @@ export const ReadScanResponse = zod.object({
   "draft": zod.boolean(),
   "missing_fields": zod.array(zod.string()),
   "in_stock": zod.string().describe('Derived stock over the lots of the original packaging, in base units.'),
-  "unit": zod.string().nullish().describe('The original packaging\'s unit — what `in_stock` is counted in.'),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('The original packaging\'s unit — what `in_stock` is counted in.'),zod.null()]).optional(),
   "original_price_gross": zod.string().nullish().describe('Gross sales price of the original packaging — the figure the vet reads out to a customer\nasking what something costs. `None` until that packaging has a price.'),
   "codes": zod.array(zod.object({
   "id": zod.int(),
@@ -3370,7 +3366,7 @@ export const ReadScanResponse = zod.object({
   "id": zod.int(),
   "drug_id": zod.int(),
   "kind": zod.enum(['original', 'subset']).describe('Original packaging (bought, stocked) versus a subset dispensed from it.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "quantity": zod.string().nullish(),
   "list_price_net": zod.string().nullish().describe('Purchase price without VAT; derived pro rata for subsets.'),
   "sales_price_net": zod.string().nullish().describe('Sales price **without** VAT — the figure AMPreisV computes and the vet edits.'),
@@ -3776,7 +3772,7 @@ export const PatchTemplateItemResponseItem = zod.object({
   "service_id": zod.int().nullish(),
   "name": zod.string().describe('Current catalog name — a template stores the reference, not a price.'),
   "quantity": zod.string().describe('A drug: base units of its original pack (Tbl., ml), as a treatment line counts them.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "rule": zod.union([zod.object({
   "pack_size": zod.string().describe('Base units in one original pack: 10 (Tbl.), 100 (ml).'),
   "step": zod.string().nullish().describe('The smallest Teilmenge: a rest after whole packs goes in multiples of it. Absent, and not\n`freely_divisible`: whole packs only.'),
@@ -3804,7 +3800,7 @@ export const MoveTemplateItemResponseItem = zod.object({
   "service_id": zod.int().nullish(),
   "name": zod.string().describe('Current catalog name — a template stores the reference, not a price.'),
   "quantity": zod.string().describe('A drug: base units of its original pack (Tbl., ml), as a treatment line counts them.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "rule": zod.union([zod.object({
   "pack_size": zod.string().describe('Base units in one original pack: 10 (Tbl.), 100 (ml).'),
   "step": zod.string().nullish().describe('The smallest Teilmenge: a rest after whole packs goes in multiples of it. Absent, and not\n`freely_divisible`: whole packs only.'),
@@ -4231,7 +4227,7 @@ export const PatchTreatmentItemResponse = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -4296,7 +4292,7 @@ export const SetTreatmentItemLotsResponse = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -4359,7 +4355,7 @@ export const MoveTreatmentItemResponseItem = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -4419,7 +4415,7 @@ export const RecomputeTreatmentItemKmResponse = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -4579,7 +4575,7 @@ export const ListTemplateItemsResponseItem = zod.object({
   "service_id": zod.int().nullish(),
   "name": zod.string().describe('Current catalog name — a template stores the reference, not a price.'),
   "quantity": zod.string().describe('A drug: base units of its original pack (Tbl., ml), as a treatment line counts them.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "rule": zod.union([zod.object({
   "pack_size": zod.string().describe('Base units in one original pack: 10 (Tbl.), 100 (ml).'),
   "step": zod.string().nullish().describe('The smallest Teilmenge: a rest after whole packs goes in multiples of it. Absent, and not\n`freely_divisible`: whole packs only.'),
@@ -4610,7 +4606,7 @@ export const CreateTemplateItemResponseItem = zod.object({
   "service_id": zod.int().nullish(),
   "name": zod.string().describe('Current catalog name — a template stores the reference, not a price.'),
   "quantity": zod.string().describe('A drug: base units of its original pack (Tbl., ml), as a treatment line counts them.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "rule": zod.union([zod.object({
   "pack_size": zod.string().describe('Base units in one original pack: 10 (Tbl.), 100 (ml).'),
   "step": zod.string().nullish().describe('The smallest Teilmenge: a rest after whole packs goes in multiples of it. Absent, and not\n`freely_divisible`: whole packs only.'),
@@ -4771,7 +4767,7 @@ export const ApplyQuoteResponseItem = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -4836,7 +4832,7 @@ export const ApplyTemplateResponseItem = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -4946,7 +4942,7 @@ export const ListTreatmentItemsResponseItem = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -5017,7 +5013,7 @@ export const CreateTreatmentItemResponse = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -5088,7 +5084,7 @@ export const BulkDeleteTreatmentItemsResponseItem = zod.object({
   "patient_treatment_id": zod.int().nullish().describe('The Patientenbehandlung this line belongs to, or null for a line that covers the\nvisit rather than one animal — the Wegegeld of a house call for two of them.'),
   "name": zod.string().describe('Copied from the catalog; the vet may override it per line.'),
   "quantity": zod.string().describe('A drug line: what was dispensed, in the original pack\'s base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging.'),
-  "unit": zod.string().nullish(),
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional(),
   "factor": zod.string().nullish().describe('GOT factor in percent (100 = single rate).'),
   "got_number": zod.string().nullish(),
   "got_analogous": zod.boolean().describe('`true` when the number above is a position this line is only charged *analogously* to\n(§ 8 GOT), rather than the line\'s own GOT position. Read from the service, like\n`travel_expenses` — the number itself stays pinned, this only picks the label.'),
@@ -5402,7 +5398,7 @@ export const MoveAnimalToOwnAppointmentResponse = zod.object({
   "short_reminders": zod.array(zod.object({
   "name": zod.string(),
   "quantity": zod.string().describe('Base units, as the reminder counts them.'),
-  "unit": zod.string().nullish()
+  "unit": zod.union([zod.enum(['ml', 'gram', 'tablet', 'capsule', 'dose', 'ampoule', 'applicator', 'bottle', 'piece', 'original_pack']).describe('What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration\'s type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).'),zod.null()]).optional()
 }).describe('A drug to bring that the stock does not cover yet.')).describe('Those of them the stock does not cover, counted with the visits before this one\n(migration 0048) — what the list\'s chip warns of.'),
   "from_phone": zod.boolean().describe('Made on the phone\'s calendar (migration 0036); its customer is chosen in k-vet.'),
   "calendar_title": zod.string().nullish().describe('The title it was given on the phone — what the customer suggestions read.'),

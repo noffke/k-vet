@@ -3,7 +3,7 @@ import { FileText, PackageX, Pill, Stethoscope } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useListTemplates, usePickerItems } from '@/api/generated/endpoints'
-import type { PickerItem, Template } from '@/api/generated/model'
+import type { DrugUnit, PickerItem, Template } from '@/api/generated/model'
 import { unmarkCmdkInput } from '@/lib/cmdk'
 import { useLocaleFormat } from '@/lib/locale'
 import { closeWhenReleased } from '@/lib/pointer'
@@ -18,10 +18,10 @@ const SEARCH_DEBOUNCE_MS = 200
  */
 function pickerLabel(
   item: PickerItem,
-  formatQuantity: (value: string | null | undefined) => string,
+  amount: (value: string | null | undefined, unit: DrugUnit | null | undefined) => string,
 ): string {
   if (item.kind === 'drug_packaging') {
-    const size = item.quantity ? `${formatQuantity(item.quantity)} ${item.unit ?? ''}`.trim() : ''
+    const size = item.quantity ? amount(item.quantity, item.unit) : ''
     return size ? `${item.name} · ${size}` : item.name
   }
   return item.got_number ? `${item.got_number} · ${item.name}` : item.name
@@ -77,8 +77,8 @@ export function ItemPicker({
   inputRef,
 }: ItemPickerProps) {
   const { t } = useTranslation()
-  const { money, quantity } = useLocaleFormat()
-  const label = (item: PickerItem) => pickerLabel(item, quantity)
+  const { money, amount } = useLocaleFormat()
+  const label = (item: PickerItem) => pickerLabel(item, amount)
   const [term, setTerm] = useState('')
   const [debounced, setDebounced] = useState('')
   const [open, setOpen] = useState(false)
@@ -263,11 +263,11 @@ export function ItemPicker({
                     title={t('treatments.stockShort')}
                   >
                     <PackageX className="size-3.5" aria-label={t('treatments.stockShort')} />
-                    {quantity(item.in_stock)} {item.unit ?? ''}
+                    {amount(item.in_stock, item.unit)}
                   </span>
                 ) : (
                   <span className="numeric shrink-0 text-xs text-ink-faint">
-                    {quantity(item.in_stock)} {item.unit ?? ''}
+                    {amount(item.in_stock, item.unit)}
                   </span>
                 )
               ) : null}

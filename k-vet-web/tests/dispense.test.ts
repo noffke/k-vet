@@ -65,6 +65,21 @@ describe('dispensing a drug', () => {
       dispenseBreakdown({ ...dispense, packs: null }, 'ml', t, { quantity, money, unitPrice }),
     ).toBe('50 ml Teilmenge à 0,298 €/ml')
   })
+
+  // A unit agrees with its number, and a price is per one (2026-12-16).
+  it('says one tablet, many tablets, and a price per tablet', () => {
+    const tablets: Dispense = {
+      rule: { pack_size: '100.00', step: '1.00', freely_divisible: false, preset: '1.00' },
+      packs: { quantity: '2', price_gross: '20.00', line_net: '33.61', line_gross: '40.00' },
+      remainder: { quantity: '1.00', price_gross: '0.30', line_net: '0.25', line_gross: '0.30' },
+    }
+    expect(dispenseBreakdown(tablets, 'tablet', t, { quantity, money, unitPrice })).toBe(
+      '2 × 100 Tabletten à 20,00\u00a0€ + 1 Tablette Teilmenge à 0,30\u00a0€/Tablette',
+    )
+    expect(dispenseRuleText(tablets.rule, 'tablet', t, quantity)).toBe(
+      'in Schritten von 1 Tablette',
+    )
+  })
 })
 
 describe('a unit price', () => {

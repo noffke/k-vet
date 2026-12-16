@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 
 use crate::api::drugs::pricing_policy;
 use crate::config::PharmacyConfig;
+use crate::domain::enums::DrugUnit;
 use crate::domain::money::{self, DispensePricing, DispenseRefusal, DispenseRows, SubsetPrice};
 use crate::error::{AppError, AppResult};
 
@@ -169,7 +170,7 @@ pub struct DrugDispense {
     /// The original packaging — what a line references and whose lots it draws from.
     pub original_id: i64,
     pub name: String,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     pub vat_percent: Decimal,
     pub pricing: DispensePricing,
 }
@@ -182,7 +183,7 @@ pub async fn drug_dispense(
     pharmacy: &PharmacyConfig,
 ) -> AppResult<DrugDispense> {
     let row = sqlx::query!(
-        r#"SELECT rule.original_id, rule.unit, rule.pack_size, rule.pack_price_net,
+        r#"SELECT rule.original_id, rule.unit AS "unit: DrugUnit", rule.pack_size, rule.pack_price_net,
                   rule.list_price_net, rule.original_draft, rule.drug_name, rule.vat_percent,
                   rule.human_drug, rule.freely_divisible, rule.subset_size, rule.subset_price_net,
                   rule.not_a_medicine

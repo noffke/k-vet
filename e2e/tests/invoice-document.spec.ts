@@ -1,4 +1,11 @@
-import { doc, seedCustomer, seedPatient, seedService, seedTreatment } from '../fixtures/seed'
+import {
+  doc,
+  seedCustomer,
+  seedDrug,
+  seedPatient,
+  seedService,
+  seedTreatment,
+} from '../fixtures/seed'
 import { expect, test } from '../fixtures/test'
 import { pdfText, position, positions, signIn } from './helpers'
 
@@ -50,6 +57,32 @@ test.describe('the invoice document', () => {
     expect(text).toContain(`Chipnummer: ${chip}`)
     // After the date of birth, which is what keeps it out of the Behandlungsbericht heading.
     expect(text.indexOf('Geburtsdatum')).toBeLessThan(text.indexOf('Chipnummer'))
+  })
+
+  // A unit agrees with its number on the invoice too (2026-12-16). As free text it could not:
+  // the line read "1 Tabletten" or "3 Tablette", whichever the vet had typed.
+  test('says one tablet and many tablets', async ({ request }) => {
+    const { customerId } = await seedCustomer(request)
+    const patientId = await seedPatient(request, customerId, `Tab-${Date.now() % 1e6}`)
+    const { treatmentId } = await seedTreatment(request, patientId)
+    const drug = await seedDrug(request, { unit: 'tablet' })
+    // A Teilmenge of a single tablet, so that the rest can be one.
+    const subset = await request.patch(`/api/packagings/${drug.subsetPackagingId}`, {
+      data: { quantity: '1' },
+    })
+    expect(subset.ok(), await subset.text()).toBe(true)
+    const line = await request.post(`/api/treatments/${treatmentId}/items`, {
+      data: { kind: 'drug_packaging', drug_packaging_id: drug.packagingId, quantity: '201' },
+    })
+    expect(line.ok(), await line.text()).toBe(true)
+    const invoice = (await (
+      await request.post(`/api/treatments/${treatmentId}/invoice`, { data: {} })
+    ).json()) as { id: number }
+
+    const pdf = await request.get(`/api/invoices/${invoice.id}/pdf`)
+    const text = (await pdfText(Buffer.from(await pdf.body()))).replace(/\s+/g, ' ')
+    expect(text).toContain('2 Originalpackungen à 100 Tabletten')
+    expect(text).toContain('Teilmenge 1 Tablette,')
   })
 
   test('prices the unit with the factor, and closes with the payment details', async ({

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT drug.id, drug.name, drug.manufacturer_id, drug.submission_receipt,\n                  drug.narcotic, drug.vaccine, drug.antibiotic, drug.refrigerate,\n                  drug.redesignation,\n                  drug.human_drug, drug.euthanasia, drug.freely_divisible, drug.without_stock,\n                  drug.not_a_medicine, drug.min_stock, drug.vat_percent, drug.approval_number, drug.archived, drug.draft,\n                  drug.created_at, drug.updated_at,\n                  manufacturer.name AS \"manufacturer_name?\",\n                  (SELECT COALESCE(SUM(remaining), 0) FROM lot_remaining\n                    WHERE lot_remaining.drug_id = drug.id) AS \"in_stock?\",\n                  (SELECT unit FROM drug_packaging\n                    WHERE drug_packaging.drug_id = drug.id\n                      AND drug_packaging.kind = 'original') AS \"unit?\",\n                  (SELECT sales_price_net FROM drug_packaging\n                    WHERE drug_packaging.drug_id = drug.id\n                      AND drug_packaging.kind = 'original') AS \"original_price_net?\"\n           FROM drug\n           LEFT JOIN manufacturer ON manufacturer.id = drug.manufacturer_id\n           WHERE drug.id = $1",
+  "query": "SELECT drug.id, drug.name, drug.manufacturer_id, drug.submission_receipt,\n                  drug.narcotic, drug.vaccine, drug.antibiotic, drug.refrigerate,\n                  drug.redesignation,\n                  drug.human_drug, drug.euthanasia, drug.freely_divisible, drug.without_stock,\n                  drug.not_a_medicine, drug.min_stock, drug.vat_percent, drug.approval_number, drug.archived, drug.draft,\n                  drug.created_at, drug.updated_at,\n                  manufacturer.name AS \"manufacturer_name?\",\n                  (SELECT COALESCE(SUM(remaining), 0) FROM lot_remaining\n                    WHERE lot_remaining.drug_id = drug.id) AS \"in_stock?\",\n                  (SELECT unit FROM drug_packaging\n                    WHERE drug_packaging.drug_id = drug.id\n                      AND drug_packaging.kind = 'original') AS \"unit?: DrugUnit\",\n                  (SELECT sales_price_net FROM drug_packaging\n                    WHERE drug_packaging.drug_id = drug.id\n                      AND drug_packaging.kind = 'original') AS \"original_price_net?\"\n           FROM drug\n           LEFT JOIN manufacturer ON manufacturer.id = drug.manufacturer_id\n           WHERE drug.id = $1",
   "describe": {
     "columns": [
       {
@@ -253,8 +253,26 @@
       },
       {
         "ordinal": 23,
-        "name": "unit?",
-        "type_info": "Text",
+        "name": "unit?: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": "Expression"
       },
       {
@@ -297,5 +315,5 @@
       null
     ]
   },
-  "hash": "8b55c784722578936cdc210016b32ce2e61471f34917b19c28b11a95e0d118a8"
+  "hash": "c6bcac88111354738dc8de619d1e928d426bd597189dbb9eb380bb93db5934f8"
 }

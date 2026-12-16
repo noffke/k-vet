@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 
 export interface Lot {
   id: number;
@@ -17,8 +18,7 @@ export interface Lot {
      * readable as history, and takes no correction.
      */
   drug_without_stock: boolean;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   arrival_date: string;
   packages_received: number;
   /**

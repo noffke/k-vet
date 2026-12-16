@@ -16,6 +16,7 @@ use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
 use crate::api::dispense::{self, DispenseRule};
+use crate::domain::enums::DrugUnit;
 use crate::domain::money;
 use crate::error::AppResult;
 
@@ -41,7 +42,7 @@ pub enum PickerItem {
         drug_id: i64,
         /// Drug name; the UI composes the display label with locale formatting.
         name: String,
-        unit: Option<String>,
+        unit: Option<DrugUnit>,
         /// Base units in one pack.
         quantity: Option<Decimal>,
         /// One pack, net; `price_gross` with VAT.
@@ -105,7 +106,7 @@ pub async fn items(
                   original.id             AS id,
                   drug.id                 AS reference_id,
                   drug.name               AS name,
-                  original.unit           AS unit,
+                  original.unit           AS "unit: DrugUnit",
                   original.quantity       AS quantity,
                   original.sales_price_net AS price_net,
                   drug.vat_percent        AS vat_percent,
@@ -149,7 +150,7 @@ pub async fn items(
                   service.id        AS id,
                   service.id        AS reference_id,
                   service.name      AS name,
-                  NULL::text        AS unit,
+                  NULL::drug_unit   AS unit,
                   NULL::numeric     AS quantity,
                   service.net_price AS price_net,
                   service.vat_percent AS vat_percent,

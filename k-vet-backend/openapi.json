@@ -3178,29 +3178,6 @@
         }
       }
     },
-    "/api/pharmacy/units": {
-      "get": {
-        "tags": [
-          "pharmacy"
-        ],
-        "operationId": "listUnits",
-        "responses": {
-          "200": {
-            "description": "Units already in use, alphabetical",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/picker/items": {
       "get": {
         "tags": [
@@ -7073,11 +7050,15 @@
             "description": "Derived stock over the lots of the original packaging, in base units."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The original packaging's unit — what `in_stock` is counted in."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit",
+                "description": "The original packaging's unit — what `in_stock` is counted in."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "original_price_gross": {
             "type": [
@@ -7124,6 +7105,22 @@
             "description": "As people know it: \"PZN 12345678\", or the EAN-13."
           }
         }
+      },
+      "DrugUnit": {
+        "type": "string",
+        "description": "What a drug is counted in (migration 0051): a fixed list, so that each has its singular\nand plural. A new unit is a code change — here, in the migration's type, and its texts in\nthe frontend (`unit.*`, `unitName.*`).",
+        "enum": [
+          "ml",
+          "gram",
+          "tablet",
+          "capsule",
+          "dose",
+          "ampoule",
+          "applicator",
+          "bottle",
+          "piece",
+          "original_pack"
+        ]
       },
       "DuplicateRequest": {
         "type": "object",
@@ -7200,9 +7197,13 @@
             "description": "Remaining base units, from the `lot_remaining` view."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }
@@ -7677,9 +7678,13 @@
             "description": "The drug is \"Ohne Bestand\" now (migration 0043): a lot left from before the flag stays\nreadable as history, and takes no correction."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "arrival_date": {
@@ -7779,9 +7784,13 @@
             "type": "string"
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "in_stock": {
@@ -8029,9 +8038,13 @@
             "$ref": "#/components/schemas/PackagingKind"
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "quantity": {
@@ -8196,9 +8209,13 @@
             "type": "string"
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "size": {
@@ -8612,9 +8629,13 @@
         "type": "object",
         "properties": {
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "quantity": {
@@ -9552,9 +9573,13 @@
                 "description": "Drug name; the UI composes the display label with locale formatting."
               },
               "unit": {
-                "type": [
-                  "string",
-                  "null"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/DrugUnit"
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "quantity": {
@@ -10078,11 +10103,15 @@
             "description": "A drug: base units dispensed (Tbl., ml)."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "A drug: the original pack's base unit."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit",
+                "description": "A drug: the original pack's base unit."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "km": {
             "type": [
@@ -10354,9 +10383,13 @@
             "description": "The drug's name."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "size": {
@@ -10745,9 +10778,13 @@
             "description": "Base units, as the reminder counts them."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }
@@ -10784,9 +10821,13 @@
             ]
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "packaging_quantity": {
@@ -10964,9 +11005,13 @@
             "description": "A drug: base units of its original pack (Tbl., ml), as a treatment line counts them."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rule": {
@@ -11098,9 +11143,13 @@
             "type": "string"
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "in_stock": {
@@ -11364,9 +11413,13 @@
             "description": "A drug line: what was dispensed, in the original pack's base unit (`unit`) — or, for a\nline billed before migration 0039 (`dispense` absent), how many of its packaging."
           },
           "unit": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DrugUnit"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "factor": {

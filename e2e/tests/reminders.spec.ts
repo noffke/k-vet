@@ -72,7 +72,7 @@ test.describe('Mitbringen', () => {
     const { customerId } = await seedCustomer(request)
     const patientId = await seedPatient(request, customerId, `Tab-${Date.now() % 1e6}`)
     const { appointmentId } = await seedTreatment(request, patientId)
-    const { drugName } = await seedDrug(request, { unit: 'Tablette' })
+    const { drugName } = await seedDrug(request, { unit: 'tablet' })
 
     await signIn(page, `/appointments/${appointmentId}`)
     await page.getByRole('button', { name: 'Medikament hinzufügen' }).click()
@@ -85,7 +85,8 @@ test.describe('Mitbringen', () => {
     const row = card.getByRole('listitem').filter({ has: page.getByLabel('Notiz') })
     const quantity = row.getByLabel('Menge')
     await expect(quantity).toHaveValue('10')
-    await expectInside(row.getByText('Tablette', { exact: true }), quantity)
+    // Ten of them: the plural, which is the longer word.
+    await expectInside(row.getByText('Tabletten', { exact: true }), quantity)
   })
 
   // Only where it can still matter (2026-11-30): ahead or undated, or already holding something.

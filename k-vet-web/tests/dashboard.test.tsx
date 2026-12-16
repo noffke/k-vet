@@ -165,7 +165,7 @@ describe('DashboardPage', () => {
           {
             drug_id: 4,
             name: 'Carprofen 50',
-            unit: 'Tbl.',
+            unit: 'tablet',
             in_stock: '20.00',
             min_stock: '200.00',
           },
@@ -174,7 +174,7 @@ describe('DashboardPage', () => {
     )
     expect(screen.getByRole('heading', { name: /Unter Mindestbestand/ })).toBeInTheDocument()
     expect(screen.getByText('Carprofen 50')).toBeInTheDocument()
-    expect(screen.getByText('Bestand 20 Tbl. · mindestens 200 Tbl.')).toBeInTheDocument()
+    expect(screen.getByText('Bestand 20 Tabletten · mindestens 200 Tabletten')).toBeInTheDocument()
     expect(screen.queryByText('Alles erledigt — nichts wartet.')).not.toBeInTheDocument()
   })
 
@@ -186,7 +186,7 @@ describe('DashboardPage', () => {
           {
             drug_id: 4,
             name: 'Purevax RCP',
-            unit: 'Dosis',
+            unit: 'dose',
             in_stock: '2.00',
             needed: '4.00',
             missing: '2.00',
@@ -216,15 +216,15 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { name: /Für Mitbringen bestellen/ })).toBeInTheDocument()
     expect(screen.getByText('Purevax RCP')).toBeInTheDocument()
     // What to order and by when stand out; the stock is the quieter line (2026-12-15).
-    expect(screen.getByText('2 Dosis fehlen').parentElement).toHaveClass('font-semibold')
+    expect(screen.getByText('2 Dosen fehlen').parentElement).toHaveClass('font-semibold')
     expect(screen.getByText('zum 16.12.2026')).toBeInTheDocument()
-    expect(screen.getByText('2 Dosis auf Lager, 4 Dosis gebraucht')).toBeInTheDocument()
+    expect(screen.getByText('2 Dosen auf Lager, 4 Dosen gebraucht')).toBeInTheDocument()
     // Whom it is for: every visit wanting it, the one the shelf covers saying so.
     expect(
-      screen.getByText('15.12.2026 · Hans Huber · Bello · 2 Dosis · gedeckt'),
+      screen.getByText('15.12.2026 · Hans Huber · Bello · 2 Dosen · gedeckt'),
     ).toBeInTheDocument()
     expect(
-      screen.getByText('16.12.2026 · Erika Mustermann · Mimi, Moritz · 2 Dosis'),
+      screen.getByText('16.12.2026 · Erika Mustermann · Mimi, Moritz · 2 Dosen'),
     ).toBeInTheDocument()
     unmount()
 

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { DrugUnit } from '@/api/generated/model'
 import { useOperatorConfig } from '@/lib/config'
 import {
   currencySymbol,
@@ -16,6 +17,7 @@ import {
   parseNumberToWire,
 } from '@/lib/format'
 import { currentLocale } from '@/lib/i18n'
+import { unitName, withUnit } from '@/lib/units'
 
 /**
  * Locale-bound formatters and parsers for components.
@@ -25,7 +27,7 @@ import { currentLocale } from '@/lib/i18n'
  */
 export function useLocaleFormat() {
   // Subscribing to i18next re-renders the caller on a language switch.
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
   const locale: Locale = (['de-DE', 'en-US'] as string[]).includes(i18n.language)
     ? (i18n.language as Locale)
     : currentLocale()
@@ -41,6 +43,15 @@ export function useLocaleFormat() {
     number: (value: string | number | null | undefined, options?: Intl.NumberFormatOptions) =>
       formatNumber(value, locale, options),
     quantity: (value: string | number | null | undefined) => formatQuantity(value, locale),
+    /** A quantity in a drug's unit, singular for exactly one: "2 Tabletten", "1 Tablette". */
+    amount: (value: string | number | null | undefined, unit: DrugUnit | null | undefined) =>
+      withUnit(t, formatQuantity(value, locale), value, unit),
+    /**
+     * A drug's unit alone, as many as `value` says — "Tablette" for one, else (and without a
+     * value) "Tabletten": the suffix of a quantity field, "je Tablette" with 1.
+     */
+    unitName: (unit: DrugUnit | null | undefined, value?: string | number | null) =>
+      unitName(t, unit, value),
     money: (value: string | number | null | undefined) => formatMoney(value, locale, currency),
     /** A price per tablet or ml, to up to four decimals. */
     unitPrice: (value: string | number | null | undefined) =>

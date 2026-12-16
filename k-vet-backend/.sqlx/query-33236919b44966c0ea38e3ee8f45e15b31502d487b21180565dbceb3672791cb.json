@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT item.id, item.template_id, item.position,\n                  item.kind AS \"kind: TemplateItemKind\", item.drug_packaging_id,\n                  item.service_id, item.quantity, item.unit,\n                  drug.name AS \"drug_name?\", service.name AS \"service_name?\",\n                  rule.pack_size, rule.pack_price_net, rule.list_price_net, rule.subset_size,\n                  rule.subset_price_net, rule.freely_divisible AS \"freely_divisible?\",\n                  rule.human_drug AS \"human_drug?\", rule.vat_percent AS \"vat_percent?\",\n                  rule.not_a_medicine AS \"not_a_medicine?\"\n           FROM treatment_template_item item\n           LEFT JOIN drug_packaging packaging ON packaging.id = item.drug_packaging_id\n           LEFT JOIN drug ON drug.id = packaging.drug_id\n           LEFT JOIN drug_dispense_rule rule ON rule.drug_id = drug.id\n           LEFT JOIN service ON service.id = item.service_id\n           WHERE item.template_id = $1\n           ORDER BY item.position",
+  "query": "SELECT item.id, item.template_id, item.position,\n                  item.kind AS \"kind: TemplateItemKind\", item.drug_packaging_id,\n                  item.service_id, item.quantity, item.unit AS \"unit: DrugUnit\",\n                  drug.name AS \"drug_name?\", service.name AS \"service_name?\",\n                  rule.pack_size, rule.pack_price_net, rule.list_price_net, rule.subset_size,\n                  rule.subset_price_net, rule.freely_divisible AS \"freely_divisible?\",\n                  rule.human_drug AS \"human_drug?\", rule.vat_percent AS \"vat_percent?\",\n                  rule.not_a_medicine AS \"not_a_medicine?\"\n           FROM treatment_template_item item\n           LEFT JOIN drug_packaging packaging ON packaging.id = item.drug_packaging_id\n           LEFT JOIN drug ON drug.id = packaging.drug_id\n           LEFT JOIN drug_dispense_rule rule ON rule.drug_id = drug.id\n           LEFT JOIN service ON service.id = item.service_id\n           WHERE item.template_id = $1\n           ORDER BY item.position",
   "describe": {
     "columns": [
       {
@@ -92,8 +92,26 @@
       },
       {
         "ordinal": 7,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "treatment_template_item",
@@ -250,5 +268,5 @@
       true
     ]
   },
-  "hash": "95855f414eafb3e68273e27a162eaca2252a0fe6caf8141f5bd8cc57a3159eb0"
+  "hash": "33236919b44966c0ea38e3ee8f45e15b31502d487b21180565dbceb3672791cb"
 }

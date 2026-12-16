@@ -1,0 +1,82 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH stock AS (\n               SELECT drug_id, SUM(remaining) AS remaining FROM lot_remaining GROUP BY drug_id\n           )\n           SELECT drug.id, COALESCE(drug.name, '') AS \"name!\", original.unit AS \"unit: DrugUnit\",\n                  drug.min_stock AS \"min_stock!\",\n                  COALESCE(stock.remaining, 0) AS \"in_stock!\"\n           FROM drug\n           JOIN drug_packaging original\n                ON original.drug_id = drug.id AND original.kind = 'original'\n           LEFT JOIN stock ON stock.drug_id = drug.id\n           WHERE drug.min_stock IS NOT NULL AND NOT drug.archived\n             AND COALESCE(stock.remaining, 0) < drug.min_stock\n           ORDER BY COALESCE(stock.remaining, 0) / drug.min_stock,\n                    drug.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "drug",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "drug_packaging",
+            "name": "unit"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "min_stock!",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "drug",
+            "name": "min_stock"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "in_stock!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      null,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "95cba94419602daed5e7661b0ffd42fcd77eb674ae5faccea00cbf359953bef7"
+}

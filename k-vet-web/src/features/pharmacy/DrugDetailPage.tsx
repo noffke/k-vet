@@ -48,7 +48,7 @@ const FLAGS = [
 /** One drug: identity, VAT, flags, its packagings and its stock. */
 export function DrugDetailPage() {
   const { t } = useTranslation()
-  const { quantity } = useLocaleFormat()
+  const { quantity, amount, unitName } = useLocaleFormat()
   const { id } = useParams({ from: '/app/pharmacy/$id' })
   const drugId = Number(id)
   const client = useQueryClient()
@@ -221,7 +221,7 @@ export function DrugDetailPage() {
         <NumberInput
           label={t('pharmacy.minStock')}
           value={record.min_stock ?? null}
-          unit={original?.unit ?? undefined}
+          unit={unitName(original?.unit, record.min_stock)}
           disabled={record.without_stock}
           hint={
             record.without_stock
@@ -229,7 +229,7 @@ export function DrugDetailPage() {
               : record.min_stock != null && portion
                 ? t('pharmacy.minStockIs', {
                     count: quantity(Number(record.min_stock) / portion),
-                    size: `${quantity(portion)} ${original?.unit ?? ''}`.trim(),
+                    size: amount(portion, original?.unit),
                   })
                 : t('pharmacy.minStockHint')
           }

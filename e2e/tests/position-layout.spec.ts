@@ -16,8 +16,11 @@ import {
  * open or closed.
  */
 const LONG = 'Amoxicillin/Clavulansäure 400/100 mg Filmtabletten für Hunde und Katzen'
-/** The longest unit in the practice's catalogue: a drug sold as whole packs (Cortavance). */
-const UNIT = 'Originalpackung'
+/**
+ * The longest unit in the practice's catalogue: a drug sold as whole packs (Cortavance) — as
+ * the page shows ten of them, in the plural.
+ */
+const UNIT = 'Originalpackungen'
 const SEARCH = 'Medikament, Leistung oder Gruppe suchen …'
 
 /**
@@ -79,7 +82,7 @@ test.describe('positions with a long name and a long unit', () => {
       request,
       await seedPatient(request, customerId, `Lang-${Date.now() % 1e6}`),
     )
-    const { drugId } = await seedDrug(request, { unit: UNIT })
+    const { drugId } = await seedDrug(request, { unit: 'original_pack' })
     const name = `${LONG} ${Date.now() % 1e6}`
     await request.patch(`/api/drugs/${drugId}`, { data: { name } })
     const pattern = new RegExp(name.slice(-20))

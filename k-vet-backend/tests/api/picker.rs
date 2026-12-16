@@ -286,7 +286,7 @@ async fn ranked_results_arrive_well_within_a_second() {
     sqlx::query(
         "INSERT INTO drug_packaging
              (drug_id, kind, unit, quantity, list_price_net, sales_price_net, supplier_id, draft)
-         SELECT id, 'original', 'Stück', 1, 5.00, 7.50, $1, false FROM drug",
+         SELECT id, 'original', 'piece', 1, 5.00, 7.50, $1, false FROM drug",
     )
     .bind(common::seed_supplier(&pool).await)
     .execute(&pool)

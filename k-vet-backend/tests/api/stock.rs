@@ -1382,3 +1382,166 @@ async fn the_migration_turns_the_minimum_stock_into_an_amount(pool: PgPool) {
     assert_eq!(minimum(with_minimum.drug_id).await, Some(dec("200")));
     assert_eq!(minimum(without.drug_id).await, None);
 }
+
+/// Migration 0051 turns the free-text units into the fixed list: what the practice wrote is
+/// mapped ("ID" and "Dosen" are a Dosis, "Tbl" and "Kautablette" a Tablette, "Rolle" a Stück,
+/// "Gramm" a g) — and a released invoice whose PDF was current is still current, its
+/// `updated_at` untouched, while one already out of date stays so.
+#[sqlx::test(migrations = false)]
+async fn the_migration_maps_the_units_and_keeps_released_pdfs_current(pool: PgPool) {
+    let migrator = sqlx::migrate!("./migrations");
+    migrator.run_to(50, &pool).await.expect("migrate to 0050");
+    let drug = common::seed_drug(&pool).await;
+    sqlx::query("UPDATE drug_packaging SET unit = 'ml Injektion' WHERE drug_id = $1")
+        .bind(drug.drug_id)
+        .execute(&pool)
+        .await
+        .expect("as it was written");
+    let customer_id = common::seed_customer(&pool).await;
+    let patient_id = common::seed_patient(&pool, customer_id).await;
+
+    // A released visit with one line per spelling, and its invoice as it was printed.
+    let spellings = [
+        "ID",
+        "Dosen",
+        "Tbl",
+        " Kautablette ",
+        "Rolle",
+        "ml Injektion",
+        "Gramm",
+    ];
+    let visit = |number: &'static str| {
+        let pool = pool.clone();
+        async move {
+            let appointment = common::seed_appointment(&pool, Utc::now()).await;
+            let (treatment, record) =
+                common::seed_patient_treatment(&pool, appointment, patient_id).await;
+            for (position, unit) in spellings.iter().enumerate() {
+                sqlx::query(
+                    "INSERT INTO treatment_item
+                         (treatment_id, position, kind, drug_packaging_id, patient_treatment_id,
+                          per_visit, name, quantity, unit, price_net, vat_percent)
+                     VALUES ($1, $2, 'drug_packaging', $3, $4, false, 'Amoxicillin 100', 2, $5,
+                             12.50, 19)",
+                )
+                .bind(treatment)
+                .bind(i32::try_from(position).unwrap_or_default() + 1)
+                .bind(drug.packaging_id)
+                .bind(record)
+                .bind(unit)
+                .execute(&pool)
+                .await
+                .expect("a line");
+            }
+            let pdf: i64 = sqlx::query_scalar(
+                "INSERT INTO attachment (kind, orig_name, mime_type, size_bytes, sha256)
+                 VALUES ('referenced', 'rechnung.pdf', 'application/pdf', 3, repeat('ab', 32))
+                 RETURNING id",
+            )
+            .fetch_one(&pool)
+            .await
+            .expect("its PDF");
+            sqlx::query_scalar::<_, i64>(
+                "INSERT INTO invoice (treatment_id, invoice_number, invoice_date, status,
+                                      ts_accepted, pdf_attachment_id, pdf_snapshot,
+                                      updated_at)
+                 VALUES ($1, $2, current_date, 'accepted', now(), $3,
+                         print_snapshot($1, false), '2026-12-01T10:00:00Z')
+                 RETURNING id",
+            )
+            .bind(treatment)
+            .bind(number)
+            .bind(pdf)
+            .fetch_one(&pool)
+            .await
+            .expect("an invoice")
+        }
+    };
+    let current = visit("2026-0001").await;
+    let stale = visit("2026-0002").await;
+    // Changed after its PDF was made: out of date before the migration as after it.
+    sqlx::query(
+        "UPDATE treatment_item SET quantity = 3
+          WHERE treatment_id = (SELECT treatment_id FROM invoice WHERE id = $1)",
+    )
+    .bind(stale)
+    .execute(&pool)
+    .await
+    .expect("a change after the PDF");
+
+    migrator.run(&pool).await.expect("migrate to the end");
+
+    let units: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT unit::text FROM treatment_item
+          WHERE treatment_id = (SELECT treatment_id FROM invoice WHERE id = $1)
+          ORDER BY position",
+    )
+    .bind(current)
+    .fetch_all(&pool)
+    .await
+    .expect("the lines");
+    let expected = ["dose", "dose", "tablet", "tablet", "piece", "ml", "gram"];
+    let expected: Vec<Option<String>> = expected
+        .iter()
+        .map(|unit| Some((*unit).to_owned()))
+        .collect();
+    assert_eq!(units, expected);
+    let packaging: Vec<String> =
+        sqlx::query_scalar("SELECT unit::text FROM drug_packaging WHERE drug_id = $1")
+            .bind(drug.drug_id)
+            .fetch_all(&pool)
+            .await
+            .expect("the packagings");
+    assert_eq!(packaging, ["ml", "ml"]);
+
+    let out_of_date = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query_scalar::<_, bool>("SELECT invoice_pdf_out_of_date($1)")
+                .bind(id)
+                .fetch_one(&pool)
+                .await
+                .expect("the PDF's state")
+        }
+    };
+    assert!(
+        !out_of_date(current).await,
+        "only renamed: still what the PDF shows"
+    );
+    assert!(
+        out_of_date(stale).await,
+        "changed before: still out of date"
+    );
+    let touched: bool = sqlx::query_scalar(
+        "SELECT updated_at <> '2026-12-01T10:00:00Z' FROM invoice WHERE id = $1",
+    )
+    .bind(current)
+    .fetch_one(&pool)
+    .await
+    .expect("its updated_at");
+    assert!(!touched, "nobody changed the invoice");
+}
+
+/// A unit nobody mapped stops migration 0051 — on staging, before prod — and names it, rather
+/// than turning into no unit unnoticed.
+#[sqlx::test(migrations = false)]
+async fn the_migration_stops_at_a_unit_it_does_not_know(pool: PgPool) {
+    let migrator = sqlx::migrate!("./migrations");
+    migrator.run_to(50, &pool).await.expect("migrate to 0050");
+    let drug = common::seed_drug(&pool).await;
+    sqlx::query("UPDATE drug_packaging SET unit = 'Furlong' WHERE id = $1")
+        .bind(drug.packaging_id)
+        .execute(&pool)
+        .await
+        .expect("an odd unit");
+
+    let refused = migrator
+        .run(&pool)
+        .await
+        .expect_err("an unknown unit stops it");
+    let message = refused.to_string();
+    assert!(
+        message.contains("\"Furlong\" (drug_packaging)"),
+        "{message}"
+    );
+}

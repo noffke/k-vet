@@ -7,16 +7,15 @@ import {
   getListLotsQueryKey,
   getListPackagingsQueryKey,
   useCreatePackaging,
-  useListUnits,
   usePatchPackaging,
 } from '@/api/generated/endpoints'
-import type { AddressBookEntry, Drug, Packaging } from '@/api/generated/model'
+import { type AddressBookEntry, type Drug, DrugUnit, type Packaging } from '@/api/generated/model'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
 import { NumberInput } from '@/components/NumberInput'
 import { IncompleteBadge } from '@/components/RecordBadges'
 import { Button } from '@/components/ui/button'
-import { SelectField, TextField } from '@/components/ui/field'
+import { SelectField } from '@/components/ui/field'
 import { NEW_ENTRY, NewEntryDialog } from '@/features/masterdata/NewEntryDialog'
 import { useLocaleFormat } from '@/lib/locale'
 
@@ -36,9 +35,12 @@ interface PackagingEditorProps {
  */
 export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditorProps) {
   const { t } = useTranslation()
-  const { money, quantity: formatQuantity, currencySymbol } = useLocaleFormat()
+  const { money, amount, unitName, currencySymbol } = useLocaleFormat()
   const client = useQueryClient()
-  const units = useListUnits()
+  // The fixed list (migration 0051), in the order of its names: what the vet reads.
+  const units = Object.values(DrugUnit)
+    .map((unit) => ({ unit, label: unitName(unit, 1) }))
+    .sort((a, b) => a.label.localeCompare(b.label))
 
   const refresh = async () => {
     await client.invalidateQueries({ queryKey: getListPackagingsQueryKey(drug.id) })
@@ -51,9 +53,7 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
   // The Teilmenge whose deletion is being confirmed.
   const [pendingSubset, setPendingSubset] = useState<Packaging | null>(null)
   const subsetLabel = (packaging: Packaging | null) =>
-    packaging?.quantity
-      ? `${formatQuantity(packaging.quantity)} ${packaging.unit ?? ''}`.trim()
-      : t('pharmacy.subset')
+    packaging?.quantity ? amount(packaging.quantity, packaging.unit) : t('pharmacy.subset')
   // The packaging a new supplier is being made for, from its "Neuer Lieferant …".
   const [newSupplierFor, setNewSupplierFor] = useState<number | null>(null)
 
@@ -91,12 +91,6 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
         </div>
       </div>
 
-      <datalist id="packaging-units">
-        {(units.data ?? []).map((unit) => (
-          <option key={unit} value={unit} />
-        ))}
-      </datalist>
-
       <ul className="mt-3 flex flex-col gap-3">
         {packagings.map((packaging) => {
           const isOriginal = packaging.kind === 'original'
@@ -115,7 +109,7 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
                   {isOriginal ? t('pharmacy.original') : t('pharmacy.subset')}
                   {packaging.quantity ? (
                     <span className="numeric text-ink-soft">
-                      {formatQuantity(packaging.quantity)} {packaging.unit ?? ''}
+                      {amount(packaging.quantity, packaging.unit)}
                     </span>
                   ) : null}
                 </span>
@@ -163,22 +157,30 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
               </div>
 
               <div className="mt-2 grid gap-3 sm:grid-cols-4">
-                {/* An editable select: the units the practice already uses, plus free text. */}
-                <TextField
+                {/* One of the fixed list (migration 0051): each has its singular and plural. A
+                    packaging without one yet offers "bitte wählen"; once set, there is no way
+                    back to none. */}
+                <SelectField
                   label={t('field.unit')}
-                  list="packaging-units"
                   defaultValue={packaging.unit ?? ''}
-                  onBlur={(event) =>
-                    event.target.value !== (packaging.unit ?? '') &&
-                    patch({ unit: event.target.value || null })
-                  }
-                />
+                  onChange={(event) => {
+                    const unit = units.find((entry) => entry.unit === event.target.value)?.unit
+                    if (unit && unit !== packaging.unit) patch({ unit })
+                  }}
+                >
+                  {packaging.unit ? null : <option value="">{t('packaging.chooseUnit')}</option>}
+                  {units.map(({ unit, label }) => (
+                    <option key={unit} value={unit}>
+                      {label}
+                    </option>
+                  ))}
+                </SelectField>
                 {/* The packaging's own unit: this quantity is in base units (100 ml), unlike a
                     line quantity, which counts whole packagings. */}
                 <NumberInput
                   label={t('field.quantity')}
                   value={packaging.quantity ?? null}
-                  unit={packaging.unit ?? undefined}
+                  unit={unitName(packaging.unit, packaging.quantity)}
                   onChange={(value) => value && patch({ quantity: value })}
                 />
                 <NumberInput

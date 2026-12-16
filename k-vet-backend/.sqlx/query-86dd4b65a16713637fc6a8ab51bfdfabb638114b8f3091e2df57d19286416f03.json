@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT lot.lot_id AS \"lot_id!\", lot.drug_id AS \"drug_id!\",\n                  drug.name AS \"drug_name?\", lot.batch_number,\n                  lot.expiration_date AS \"expiration_date!\", lot.remaining AS \"remaining!\",\n                  packaging.unit\n           FROM lot_remaining lot\n           JOIN drug_packaging packaging ON packaging.id = lot.packaging_id\n           JOIN drug ON drug.id = lot.drug_id\n           WHERE lot.expiration_date IS NOT NULL\n             AND lot.remaining > 0\n             AND NOT drug.archived\n           ORDER BY lot.expiration_date, lot.lot_id\n           LIMIT $1",
+  "query": "SELECT lot.lot_id AS \"lot_id!\", lot.drug_id AS \"drug_id!\",\n                  drug.name AS \"drug_name?\", lot.batch_number,\n                  lot.expiration_date AS \"expiration_date!\", lot.remaining AS \"remaining!\",\n                  packaging.unit AS \"unit: DrugUnit\"\n           FROM lot_remaining lot\n           JOIN drug_packaging packaging ON packaging.id = lot.packaging_id\n           JOIN drug ON drug.id = lot.drug_id\n           WHERE lot.expiration_date IS NOT NULL\n             AND lot.remaining > 0\n             AND NOT drug.archived\n           ORDER BY lot.expiration_date, lot.lot_id\n           LIMIT $1",
   "describe": {
     "columns": [
       {
@@ -71,8 +71,26 @@
       },
       {
         "ordinal": 6,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "drug_packaging",
@@ -96,5 +114,5 @@
       true
     ]
   },
-  "hash": "d76de9198658ec69d31dbf95eebc4e6687de5add5954100799fc8ebed701c31c"
+  "hash": "86dd4b65a16713637fc6a8ab51bfdfabb638114b8f3091e2df57d19286416f03"
 }

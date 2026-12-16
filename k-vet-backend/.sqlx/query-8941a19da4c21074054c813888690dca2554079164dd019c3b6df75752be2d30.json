@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT drug_id, kind AS \"kind: PackagingKind\", unit, quantity, list_price_net,\n                  supplier_id, price_overridden, draft\n           FROM drug_packaging WHERE id = $1 FOR UPDATE",
+  "query": "SELECT drug_id, kind AS \"kind: PackagingKind\", unit AS \"unit: DrugUnit\", quantity, list_price_net,\n                  supplier_id, price_overridden, draft\n           FROM drug_packaging WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -37,8 +37,26 @@
       },
       {
         "ordinal": 2,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "drug_packaging",
@@ -118,5 +136,5 @@
       false
     ]
   },
-  "hash": "62689bca93b0695306041896bde0d8df192167e2fbf1ba38b3810540211ef903"
+  "hash": "8941a19da4c21074054c813888690dca2554079164dd019c3b6df75752be2d30"
 }

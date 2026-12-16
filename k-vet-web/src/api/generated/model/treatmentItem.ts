@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Dispense } from './dispense';
+import type { DrugUnit } from './drugUnit';
 import type { ItemLot } from './itemLot';
 import type { TreatmentItemKind } from './treatmentItemKind';
 
@@ -31,8 +32,7 @@ export interface TreatmentItem {
      * line billed before migration 0039 (`dispense` absent), how many of its packaging.
      */
   quantity: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * GOT factor in percent (100 = single rate).
      * @nullable

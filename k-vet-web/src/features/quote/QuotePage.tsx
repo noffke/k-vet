@@ -661,7 +661,7 @@ function QuoteLineCard({
   onRemove,
 }: QuoteLineCardProps) {
   const { t } = useTranslation()
-  const { money, percent, unitPrice, quantity } = useLocaleFormat()
+  const { money, percent, unitPrice, quantity, amount, unitName } = useLocaleFormat()
   const [editing, setEditing] = useState<QuoteCell | null>(null)
   const Icon = line.kind === 'drug_packaging' ? Pill : Stethoscope
   const rule = priced?.today_rule ?? priced?.dispense?.rule
@@ -721,9 +721,13 @@ function QuoteLineCard({
         ) : (
           <ValueCell
             label={t('field.quantity')}
-            display={`${quantity(line.quantity)} ${line.kind === 'service' ? '×' : (priced?.unit ?? '')}`.trim()}
+            display={
+              line.kind === 'service'
+                ? `${quantity(line.quantity)} ×`
+                : amount(line.quantity, priced?.unit)
+            }
             value={line.quantity}
-            unit={priced?.unit ?? undefined}
+            unit={line.kind === 'service' ? undefined : unitName(priced?.unit, line.quantity)}
             open={isOpen('quantity')}
             onOpen={() => setEditing('quantity')}
             onClose={closeCell('quantity')}

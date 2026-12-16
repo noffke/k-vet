@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 
 export interface ExpiringLot {
   lot_id: number;
@@ -15,6 +16,5 @@ export interface ExpiringLot {
   expiration_date: string;
   /** Remaining base units, from the `lot_remaining` view. */
   remaining: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
 }

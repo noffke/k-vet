@@ -25,7 +25,7 @@ export function PharmacyPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const client = useQueryClient()
-  const { quantity, money } = useLocaleFormat()
+  const { amount, money } = useLocaleFormat()
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
 
@@ -94,9 +94,7 @@ export function PharmacyPage() {
       // The unit belongs to the packaging, not the drug — but a bare "100" says nothing.
       // A consumable keeps no stock: "Ohne Bestand", not a misleading 0.
       cell: (row) =>
-        row.without_stock
-          ? t('pharmacy.withoutStock')
-          : `${quantity(row.in_stock)} ${row.unit ?? ''}`.trim(),
+        row.without_stock ? t('pharmacy.withoutStock') : amount(row.in_stock, row.unit),
     },
   ]
 

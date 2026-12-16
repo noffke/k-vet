@@ -17,7 +17,7 @@ use crate::AppState;
 use crate::api::common::{DuplicateRequest, ListQuery, double_option};
 use crate::api::treatments;
 use crate::domain::draft::recompute_draft;
-use crate::domain::enums::InvoiceStatus;
+use crate::domain::enums::{DrugUnit, InvoiceStatus};
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -77,7 +77,7 @@ pub struct ShortReminder {
     /// Base units, as the reminder counts them.
     #[schema(value_type = String)]
     pub quantity: Decimal,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
 }
 
 /// A customer's home address, its parts as the customer record holds them.

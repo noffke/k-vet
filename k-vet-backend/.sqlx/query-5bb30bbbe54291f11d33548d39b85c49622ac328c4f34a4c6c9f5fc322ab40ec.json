@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "WITH stock AS (\n               SELECT drug_id, SUM(remaining) AS remaining FROM lot_remaining GROUP BY drug_id\n           )\n           SELECT reminder.id, reminder.appointment_id, reminder.drug_packaging_id,\n                  drug.id AS drug_id, COALESCE(drug.name, '') AS \"name!\",\n                  packaging.unit, packaging.quantity AS size,\n                  reminder.quantity, reminder.note, reminder.packed, reminder.position,\n                  reminder.taken_item_id,\n                  COALESCE(need.short,\n                           rule.original_id IS NOT NULL AND NOT drug.without_stock\n                           AND COALESCE(stock.remaining, 0) < reminder.quantity)\n                      AS \"stock_short!\",\n                  COALESCE(need.needed, reminder.quantity) AS \"needed!\",\n                  COALESCE(stock.remaining, 0) AS \"in_stock!\",\n                  drug.without_stock,\n                  rule.pack_size, rule.pack_price_net, rule.list_price_net, rule.subset_size,\n                  rule.subset_price_net, rule.freely_divisible AS \"freely_divisible?\",\n                  rule.human_drug AS \"human_drug?\", rule.vat_percent AS \"vat_percent?\",\n                  rule.not_a_medicine AS \"not_a_medicine?\"\n           FROM appointment_reminder reminder\n           JOIN appointment ON appointment.id = reminder.appointment_id\n           JOIN drug_packaging packaging ON packaging.id = reminder.drug_packaging_id\n           JOIN drug ON drug.id = packaging.drug_id\n           LEFT JOIN drug_dispense_rule rule ON rule.drug_id = drug.id\n           LEFT JOIN stock ON stock.drug_id = drug.id\n           LEFT JOIN open_reminder_need($5) need ON need.reminder_id = reminder.id\n           WHERE ($1::bigint IS NULL OR reminder.id = $1)\n             AND ($2::bigint IS NULL OR reminder.appointment_id = $2)\n             AND ($3::timestamptz IS NULL\n                  OR (appointment.starts_at >= $3 AND appointment.starts_at < $4\n                      AND reminder.taken_item_id IS NULL))\n           ORDER BY appointment.starts_at, reminder.appointment_id, reminder.position",
+  "query": "WITH stock AS (\n               SELECT drug_id, SUM(remaining) AS remaining FROM lot_remaining GROUP BY drug_id\n           )\n           SELECT reminder.id, reminder.appointment_id, reminder.drug_packaging_id,\n                  drug.id AS drug_id, COALESCE(drug.name, '') AS \"name!\",\n                  packaging.unit AS \"unit: DrugUnit\", packaging.quantity AS size,\n                  reminder.quantity, reminder.note, reminder.packed, reminder.position,\n                  reminder.taken_item_id,\n                  COALESCE(need.short,\n                           rule.original_id IS NOT NULL AND NOT drug.without_stock\n                           AND COALESCE(stock.remaining, 0) < reminder.quantity)\n                      AS \"stock_short!\",\n                  COALESCE(need.needed, reminder.quantity) AS \"needed!\",\n                  COALESCE(stock.remaining, 0) AS \"in_stock!\",\n                  drug.without_stock,\n                  rule.pack_size, rule.pack_price_net, rule.list_price_net, rule.subset_size,\n                  rule.subset_price_net, rule.freely_divisible AS \"freely_divisible?\",\n                  rule.human_drug AS \"human_drug?\", rule.vat_percent AS \"vat_percent?\",\n                  rule.not_a_medicine AS \"not_a_medicine?\"\n           FROM appointment_reminder reminder\n           JOIN appointment ON appointment.id = reminder.appointment_id\n           JOIN drug_packaging packaging ON packaging.id = reminder.drug_packaging_id\n           JOIN drug ON drug.id = packaging.drug_id\n           LEFT JOIN drug_dispense_rule rule ON rule.drug_id = drug.id\n           LEFT JOIN stock ON stock.drug_id = drug.id\n           LEFT JOIN open_reminder_need($5) need ON need.reminder_id = reminder.id\n           WHERE ($1::bigint IS NULL OR reminder.id = $1)\n             AND ($2::bigint IS NULL OR reminder.appointment_id = $2)\n             AND ($3::timestamptz IS NULL\n                  OR (appointment.starts_at >= $3 AND appointment.starts_at < $4\n                      AND reminder.taken_item_id IS NULL))\n           ORDER BY appointment.starts_at, reminder.appointment_id, reminder.position",
   "describe": {
     "columns": [
       {
@@ -55,8 +55,26 @@
       },
       {
         "ordinal": 5,
-        "name": "unit",
-        "type_info": "Text",
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "origin": {
           "Table": {
             "table": "drug_packaging",
@@ -296,5 +314,5 @@
       true
     ]
   },
-  "hash": "d415f757abf10c6af5a1284823594eaf4821e5c95e10c27442d130aa0405e898"
+  "hash": "5bb30bbbe54291f11d33548d39b85c49622ac328c4f34a4c6c9f5fc322ab40ec"
 }

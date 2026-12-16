@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 
 /**
  * A Wareneingang not booked yet: what was entered so far, and what booking still needs.
@@ -16,8 +17,7 @@ export interface StockIntakeDraft {
   drug_id: number;
   /** @nullable */
   drug_name?: string | null;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * What one package holds.
      * @nullable

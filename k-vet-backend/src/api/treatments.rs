@@ -23,7 +23,7 @@ use crate::api::dispense;
 use crate::api::travel_distance::{self, KmSource};
 use crate::api::treatment_items::{self, Attribution, CatalogLine, PinnedDispense, TreatmentItem};
 use crate::config::Config;
-use crate::domain::enums::{InvoiceStatus, TreatmentItemKind};
+use crate::domain::enums::{DrugUnit, InvoiceStatus, TreatmentItemKind};
 use crate::domain::money;
 use crate::domain::rich_text::RichText;
 use crate::domain::stock;
@@ -661,7 +661,7 @@ pub async fn copy_treatment(
     let items = sqlx::query!(
         r#"SELECT item.kind AS "kind: TreatmentItemKind", item.drug_packaging_id,
                   item.service_id, record.patient_id AS "patient_id?",
-                  item.name, item.quantity, item.unit, item.factor, item.got_number,
+                  item.name, item.quantity, item.unit AS "unit: DrugUnit", item.factor, item.got_number,
                   item.price_net, item.vat_percent, item.km, item.km_multiplier,
                   item.redesignation, item.per_visit, item.pack_size, item.subset_size,
                   item.subset_price_net, item.freely_divisible

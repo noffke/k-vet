@@ -1260,16 +1260,17 @@ fn invoice_rows(
             redesignation,
         }
     };
+    // The unit agrees with the number before it (2026-12-16): "1 Tablette", "2 Tabletten".
+    let unit = |quantity: Decimal| item.unit.map(|unit| unit.de(quantity)).unwrap_or_default();
     let Some(dispense) = &item.dispense else {
         return vec![row(
             item.quantity,
-            item.unit.clone().unwrap_or_default(),
+            unit(item.quantity).to_owned(),
             line_detail(item, packagings),
             money_de(item.price_gross, currency),
             item.line_gross,
         )];
     };
-    let unit = item.unit.clone().unwrap_or_default();
     let mut rows = Vec::with_capacity(2);
     if let Some(packs) = &dispense.packs {
         let consumable = item
@@ -1287,9 +1288,10 @@ fn invoice_rows(
             format!("{} {label}", number_de(packs.quantity))
         } else {
             format!(
-                "{} {label} à {} {unit}",
+                "{} {label} à {} {}",
                 number_de(packs.quantity),
-                number_de(dispense.rule.pack_size)
+                number_de(dispense.rule.pack_size),
+                unit(dispense.rule.pack_size)
             )
         };
         if let Some(approval) = item
@@ -1323,8 +1325,14 @@ fn invoice_rows(
         };
         rows.push(row(
             rest.quantity,
-            unit.clone(),
-            format!("Teilmenge {} {unit}{surcharge}", number_de(rest.quantity)).replace(" ,", ","),
+            unit(rest.quantity).to_owned(),
+            format!(
+                "Teilmenge {} {}{surcharge}",
+                number_de(rest.quantity),
+                unit(rest.quantity)
+            )
+            .trim_end()
+            .replace(" ,", ","),
             unit_price_de(rest.price_gross, currency),
             rest.line_gross,
         ));
@@ -1365,9 +1373,9 @@ fn line_detail(item: &treatment_items::TreatmentItem, packagings: &[PackagingDet
                 _ => label,
             }
         }
-        PackagingKind::Subset => match item.unit.as_deref().map(str::trim) {
-            Some(unit) if !unit.is_empty() => format!("{} {unit}", number_de(item.quantity)),
-            _ => number_de(item.quantity),
+        PackagingKind::Subset => match item.unit {
+            Some(unit) => format!("{} {}", number_de(item.quantity), unit.de(item.quantity)),
+            None => number_de(item.quantity),
         },
     }
 }
@@ -1880,7 +1888,7 @@ mod tests {
             patient_treatment_id: Some(1),
             name: "Amoxicillin 100".to_owned(),
             quantity: dec("150"),
-            unit: Some("ml".to_owned()),
+            unit: Some(crate::domain::enums::DrugUnit::Ml),
             factor: None,
             got_number: None,
             got_analogous: false,
@@ -1979,6 +1987,45 @@ mod tests {
         assert_eq!(rows[0].detail, "2 Originalpackungen à 100 ml");
     }
 
+    /// The unit agrees with its number (2026-12-16): one tablet is "Tablette", anything else
+    /// "Tabletten" — in the pack row's "à 100 Tabletten" and in the Teilmenge row alike.
+    #[test]
+    fn units_are_singular_for_one_and_plural_otherwise() {
+        let rows = |rest: &str| {
+            let mut line = dispensed_line();
+            line.unit = Some(crate::domain::enums::DrugUnit::Tablet);
+            if let Some(dispense) = line.dispense.as_mut() {
+                if let Some(packs) = dispense.packs.as_mut() {
+                    packs.quantity = Decimal::from(2);
+                }
+                if let Some(remainder) = dispense.remainder.as_mut() {
+                    remainder.quantity = Decimal::from_str_exact(rest).unwrap_or_default();
+                }
+            }
+            invoice_rows(&line, &[], String::new(), "EUR")
+                .into_iter()
+                .map(|row| (row.detail, row.unit))
+                .collect::<Vec<_>>()
+        };
+        let one = rows("1");
+        assert_eq!(one[0].0, "2 Originalpackungen à 100 Tabletten");
+        assert_eq!(
+            one[1],
+            (
+                "Teilmenge 1 Tablette, mit Anbruchaufschlag".to_owned(),
+                "Tablette".to_owned()
+            )
+        );
+        let half = rows("1.5");
+        assert_eq!(
+            half[1],
+            (
+                "Teilmenge 1,5 Tabletten, mit Anbruchaufschlag".to_owned(),
+                "Tabletten".to_owned()
+            )
+        );
+    }
+
     /// A consumable "Ohne Bestand" is no Arzneimittel: it is counted in "Stück" — just the
     /// number for one set up as a single piece, with its content for a larger pack.
     #[test]
@@ -2000,7 +2047,11 @@ mod tests {
                     part.quantity = Decimal::from(packs);
                 }
             }
-            line.unit = Some(if pack_size == 1 { "Stück" } else { "m" }.to_owned());
+            line.unit = Some(if pack_size == 1 {
+                crate::domain::enums::DrugUnit::Piece
+            } else {
+                crate::domain::enums::DrugUnit::Ml
+            });
             invoice_rows(&line, &consumable, String::new(), "EUR")[0]
                 .detail
                 .clone()
@@ -2008,8 +2059,8 @@ mod tests {
         // A syringe, set up as one piece: three of them.
         assert_eq!(detail(1, 3), "3 Stück");
         assert_eq!(detail(1, 1), "1 Stück");
-        // A roll of bandage of 5 m: two rolls.
-        assert_eq!(detail(5, 2), "2 Stück à 5 m");
+        // A 500 ml bottle of disinfectant: two bottles.
+        assert_eq!(detail(500, 2), "2 Stück à 500 ml");
     }
 
     /// A Teilmenge of a product that is no medicine is its share of the pack, not an AMPreisV

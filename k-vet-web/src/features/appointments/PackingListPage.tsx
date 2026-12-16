@@ -33,7 +33,7 @@ function nextDay(iso: string): string {
  */
 export function PackingListPage() {
   const { t } = useTranslation()
-  const { date: formatDate, time, quantity } = useLocaleFormat()
+  const { date: formatDate, time } = useLocaleFormat()
   const navigate = useNavigate()
   const client = useQueryClient()
   const today = todayIso()
@@ -137,7 +137,6 @@ export function PackingListPage() {
                         key={reminder.id}
                         reminder={reminder}
                         onPacked={(packed) => pack.mutate({ id: reminder.id, data: { packed } })}
-                        format={quantity}
                       />
                     ))}
                   </ul>
@@ -153,15 +152,13 @@ export function PackingListPage() {
 
 function TotalRow({ total }: { total: PackingTotal }) {
   const { t } = useTranslation()
-  const { quantity } = useLocaleFormat()
+  const { amount } = useLocaleFormat()
   // Counted in the pack's unit, as a line counts it: "170 ml Amoxicillin · Packung 100 ml".
-  const size = total.size ? `${quantity(total.size)} ${total.unit ?? ''}`.trim() : ''
+  const size = total.size ? amount(total.size, total.unit) : ''
   return (
     <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 py-2">
       <span className="text-ink">
-        <span className="numeric font-semibold">
-          {`${quantity(total.quantity)} ${total.unit ?? ''}`.trim()}
-        </span>{' '}
+        <span className="numeric font-semibold">{amount(total.quantity, total.unit)}</span>{' '}
         {total.name}
         {size ? <span className="text-ink-soft"> · {t('packing.pack', { size })}</span> : null}
       </span>
@@ -169,7 +166,7 @@ function TotalRow({ total }: { total: PackingTotal }) {
         <span className="flex items-center gap-1 text-xs font-semibold text-danger">
           <PackageX className="size-3.5" aria-hidden />
           {t('packing.short', {
-            stock: `${quantity(total.in_stock)} ${total.unit ?? ''}`.trim(),
+            stock: amount(total.in_stock, total.unit),
           })}
         </span>
       ) : null}
@@ -180,12 +177,11 @@ function TotalRow({ total }: { total: PackingTotal }) {
 function PackRow({
   reminder,
   onPacked,
-  format,
 }: {
   reminder: Reminder
   onPacked: (packed: boolean) => void
-  format: (value: string | null | undefined) => string
 }) {
+  const { amount } = useLocaleFormat()
   // Ticked at once, saved behind it; the server's answer (or a refusal) puts it right.
   const [packed, setPacked] = useState(reminder.packed)
   useEffect(() => setPacked(reminder.packed), [reminder.packed])
@@ -207,9 +203,7 @@ function PackRow({
           }}
         />
         <span>
-          <span className="numeric font-semibold">
-            {`${format(reminder.quantity)} ${reminder.unit ?? ''}`.trim()}
-          </span>{' '}
+          <span className="numeric font-semibold">{amount(reminder.quantity, reminder.unit)}</span>{' '}
           {reminder.name}
           {reminder.note ? <span className="text-ink-soft"> — {reminder.note}</span> : null}
         </span>

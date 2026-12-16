@@ -234,7 +234,6 @@ const SESSION_LIFETIME_DAYS: i64 = 14;
         api::mail_queue::remove,
         api::dashboard::get_dashboard,
         api::config::get_config,
-        api::drugs::units,
         api::patients::races,
         api::settings::get_settings,
         api::settings::patch_settings,

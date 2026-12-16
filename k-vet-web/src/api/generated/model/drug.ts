@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DrugCode } from './drugCode';
+import type { DrugUnit } from './drugUnit';
 
 export interface Drug {
   id: number;
@@ -65,11 +66,7 @@ export interface Drug {
   missing_fields: string[];
   /** Derived stock over the lots of the original packaging, in base units. */
   in_stock: string;
-  /**
-     * The original packaging's unit — what `in_stock` is counted in.
-     * @nullable
-     */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * Gross sales price of the original packaging — the figure the vet reads out to a customer
      * asking what something costs. `None` until that packaging has a price.

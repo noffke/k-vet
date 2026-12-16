@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 
 /**
  * A drug below its Mindestbestand (migration 0044).
@@ -12,8 +13,7 @@
 export interface LowStock {
   drug_id: number;
   name: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * What its lots hold together, in base units — the Apotheke's Bestand column, expired lots
      * included until they are corrected.

@@ -176,7 +176,7 @@ export function RemindersBadge({
   short?: ShortReminder[] | undefined
 }) {
   const { t } = useTranslation()
-  const { quantity } = useLocaleFormat()
+  const { amount } = useLocaleFormat()
   if (!count) return null
   if (short.length === 0) {
     return (
@@ -189,9 +189,7 @@ export function RemindersBadge({
   // Something to bring is not in stock (yet): fine to plan, but it has to be ordered — the chip
   // says so, and what is missing is its tooltip.
   const missing = t('reminders.badgeShort', {
-    drugs: short
-      .map((drug) => `${drug.name} ${quantity(drug.quantity)} ${drug.unit ?? ''}`.trim())
-      .join(', '),
+    drugs: short.map((drug) => `${drug.name} ${amount(drug.quantity, drug.unit)}`).join(', '),
   })
   return (
     <span

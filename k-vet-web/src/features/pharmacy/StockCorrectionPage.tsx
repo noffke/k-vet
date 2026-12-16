@@ -39,7 +39,7 @@ export function StockCorrectionPage() {
   const lotId = Number(id)
   const client = useQueryClient()
 
-  const { quantity } = useLocaleFormat()
+  const { amount, unitName } = useLocaleFormat()
   const lot = useGetLot(lotId)
   const reasons = useListCorrectionReasons()
   // The page opens on the derived stock, so the vet corrects a number rather than typing one.
@@ -120,7 +120,7 @@ export function StockCorrectionPage() {
           <p className="mt-3 text-sm text-ink-soft">{t('pharmacy.correctionHint')}</p>
           <p className="mt-1 text-sm text-ink">
             {t('pharmacy.currentStock', {
-              stock: `${quantity(record.remaining)} ${record.unit ?? ''}`.trim(),
+              stock: amount(record.remaining, record.unit),
             })}
           </p>
 
@@ -128,7 +128,7 @@ export function StockCorrectionPage() {
             <NumberInput
               label={t('pharmacy.remaining')}
               value={counted}
-              unit={record.unit ?? undefined}
+              unit={unitName(record.unit, counted)}
               // A count of what is on the shelf cannot be below zero (issues.md 8).
               min={0}
               // Every failure used to read "must not be 0", whatever it actually was — including
@@ -139,7 +139,7 @@ export function StockCorrectionPage() {
             <NumberInput
               label={t('pharmacy.change')}
               value={change}
-              unit={record.unit ?? undefined}
+              unit={unitName(record.unit, change)}
               step={packSize}
               hint={t('pharmacy.changeHint')}
               error={changeError ? t(changeError) : generic ? t('error.generic') : undefined}

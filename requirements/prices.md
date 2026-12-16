@@ -62,7 +62,7 @@ tierärztliche Hausapotheken, so a vet stays bound by the maxima.
 ## A drug line is what was dispensed: whole packs plus a Teilmenge
 
 The vet picks a drug (only its original packaging is offered) and enters what was dispensed, in
-the original's base unit — 12 Tbl., 150 ml, 2,7 ml. k-vet bills ⌊q / Q⌋ whole packs at the pack
+the original's base unit — 12 Tabletten, 150 ml, 2,7 ml. k-vet bills ⌊q / Q⌋ whole packs at the pack
 price and the rest as a Teilmenge, and prints the two as **two invoice rows**, each with its own
 unit price, total and VAT (decided 2026-11-15; `money::dispense_rows`, `review.md` AMP-06).
 
@@ -70,7 +70,7 @@ unit price, total and VAT (decided 2026-11-15; `money::dispense_rows`, `review.m
   by § 4 analogy or set by hand. Every Teilmenge price is linear in its size, so a share of it is
   exact. The rest's unit price is printed per base unit to four decimals; the row total is in cents.
 * **Which quantities go through:** the rest has to be a multiple of the smallest Teilmenge ("nur in
-  Schritten von 5 Tbl."); a drug without any Teilmenge goes in whole packs only.
+  Schritten von 5 Tabletten"); a drug without any Teilmenge goes in whole packs only.
 * **"Beliebig teilbar"** (`drug.freely_divisible`) is for injection liquids: any rest, to two
   decimals, priced as its share of the whole pack priced as a Teilmenge
   (`money::whole_pack_as_subset`) — the same 100 % and, if switched on, the same floor. Such a drug

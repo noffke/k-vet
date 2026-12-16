@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import i18next from 'i18next'
 import { describe, expect, it } from 'vitest'
+import { DrugUnit } from '@/api/generated/model'
 import de from '@/i18n/de.json'
 import en from '@/i18n/en.json'
 import '@/lib/i18n'
@@ -35,6 +36,8 @@ const DYNAMIC_KEY_PREFIXES = [
   'salutation.',
   'sex.',
   'treatments.kmProblem.',
+  'unit.',
+  'unitName.',
 ]
 
 function leaves(tree: Tree, prefix = ''): Map<string, string> {
@@ -138,6 +141,19 @@ describe('counted texts', () => {
     const inEnglish = i18next.getFixedT('en-US')
     expect(inEnglish('pharmacy.packageCountOnly', { count: 1 })).toBe('1 package')
     expect(inEnglish('pharmacy.packageCountOnly', { count: 3 })).toBe('3 packages')
+  })
+
+  // A drug's unit is one of a fixed list (migration 0051): each needs its singular and plural,
+  // both as an amount and alone, in both languages — a key built from the value is not
+  // checked statically.
+  it('cover every drug unit, singular and plural', () => {
+    for (const unit of Object.values(DrugUnit)) {
+      for (const key of [`unit.${unit}`, `unit.${unit}_one`, `unitName.${unit}`]) {
+        expect(german.has(key), key).toBe(true)
+        expect(english.has(key), key).toBe(true)
+      }
+      expect(german.has(`unitName.${unit}_one`), unit).toBe(true)
+    }
   })
 
   it('give every singular a base text to fall back on', () => {

@@ -185,6 +185,41 @@ async fn the_sales_price_of_an_original_packaging_is_computed_per_ampreisv() {
     assert_eq!(drug["original_price_gross"], "17.61");
 }
 
+/// A unit is one of the fixed list (migration 0051): a word outside it is refused and changes
+/// nothing, rather than coming back as a unit nobody can pluralise.
+#[tokio::test]
+async fn a_packaging_takes_only_a_unit_of_the_list() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let (supplier, manufacturer) = address_book(&app).await;
+    let (_, original) = drug_with_original(&app, supplier, manufacturer).await;
+
+    let refused = app
+        .patch(
+            &format!("/api/packagings/{original}"),
+            json!({ "unit": "Furlong" }),
+        )
+        .await;
+    assert!(refused.status.is_client_error(), "{}", refused.status);
+    let unit: Option<String> =
+        sqlx::query_scalar("SELECT unit::text FROM drug_packaging WHERE id = $1")
+            .bind(original)
+            .fetch_one(&pool)
+            .await
+            .expect("the packaging");
+    assert_eq!(unit.as_deref(), Some("ml"), "unchanged");
+
+    let taken = app
+        .patch(
+            &format!("/api/packagings/{original}"),
+            json!({ "unit": "tablet" }),
+        )
+        .await;
+    assert_eq!(taken.status, StatusCode::OK);
+    assert_eq!(taken.json()["unit"], "tablet");
+}
+
 #[tokio::test]
 async fn a_subset_derives_its_list_price_and_carries_the_teilmengenzuschlag() {
     let db = common::database().await;

@@ -145,7 +145,7 @@ function ReminderRow({
   onChanged: () => Promise<void>
 }) {
   const { t } = useTranslation()
-  const { quantity } = useLocaleFormat()
+  const { quantity, amount, unitName } = useLocaleFormat()
   const client = useQueryClient()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [choosing, setChoosing] = useState(false)
@@ -193,7 +193,7 @@ function ReminderRow({
   const takeBlocked = !treatment || animals.length === 0
   const takeTo = (patientTreatmentId?: number) =>
     take.mutate({ id: reminder.id, data: { patient_treatment_id: patientTreatmentId } })
-  const size = reminder.size ? `${quantity(reminder.size)} ${reminder.unit ?? ''}`.trim() : ''
+  const size = reminder.size ? amount(reminder.size, reminder.unit) : ''
 
   return (
     <li
@@ -218,8 +218,8 @@ function ReminderRow({
               {/* Short only together with the visits before it (2026-12-14): say how. */}
               {Number(reminder.needed) > Number(reminder.quantity)
                 ? t('reminders.stockShortCounted', {
-                    stock: `${quantity(reminder.in_stock)} ${reminder.unit ?? ''}`.trim(),
-                    needed: `${quantity(reminder.needed)} ${reminder.unit ?? ''}`.trim(),
+                    stock: amount(reminder.in_stock, reminder.unit),
+                    needed: amount(reminder.needed, reminder.unit),
                   })
                 : t('reminders.stockShort')}
             </p>
@@ -246,7 +246,7 @@ function ReminderRow({
             <NumberInput
               label={t('field.quantity')}
               value={reminder.quantity}
-              unit={reminder.unit ?? undefined}
+              unit={unitName(reminder.unit, reminder.quantity)}
               hint={
                 reminder.rule
                   ? dispenseRuleText(reminder.rule, reminder.unit, t, quantity)

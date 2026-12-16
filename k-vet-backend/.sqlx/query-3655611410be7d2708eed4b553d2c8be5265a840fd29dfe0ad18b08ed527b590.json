@@ -27,7 +27,25 @@
         "Text",
         "Numeric",
         "Numeric",
-        "Text",
+        {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
         "Numeric",
         "Numeric",
         "Numeric",

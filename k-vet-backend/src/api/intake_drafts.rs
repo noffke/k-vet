@@ -18,6 +18,7 @@ use crate::AppState;
 use crate::api::common::double_option;
 use crate::api::lots::{self, CreateIntake, Lot};
 use crate::api::suppliers::blank_to_null;
+use crate::domain::enums::DrugUnit;
 use crate::error::{AppError, AppResult};
 
 /// A Wareneingang not booked yet: what was entered so far, and what booking still needs.
@@ -28,7 +29,7 @@ pub struct StockIntakeDraft {
     pub packaging_id: i64,
     pub drug_id: i64,
     pub drug_name: Option<String>,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// What one package holds.
     pub packaging_quantity: Option<Decimal>,
     /// The packaging's list price now — what booking confirms unless another one was typed.
@@ -104,7 +105,7 @@ struct Row {
     packaging_id: i64,
     drug_id: i64,
     drug_name: Option<String>,
-    unit: Option<String>,
+    unit: Option<DrugUnit>,
     packaging_quantity: Option<Decimal>,
     current_list_price_net: Option<Decimal>,
     arrival_date: Option<NaiveDate>,
@@ -146,7 +147,7 @@ async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<StockIntakeDraft> {
     let row = sqlx::query_as!(
         Row,
         r#"SELECT draft.id, draft.packaging_id, packaging.drug_id, drug.name AS drug_name,
-                  packaging.unit, packaging.quantity AS packaging_quantity,
+                  packaging.unit AS "unit: DrugUnit", packaging.quantity AS packaging_quantity,
                   packaging.list_price_net AS current_list_price_net,
                   draft.arrival_date, draft.packages_received, draft.batch_number,
                   draft.expiration_date, draft.list_price_net,
@@ -223,7 +224,7 @@ pub async fn list(
     let rows = sqlx::query_as!(
         Row,
         r#"SELECT draft.id, draft.packaging_id, packaging.drug_id, drug.name AS drug_name,
-                  packaging.unit, packaging.quantity AS packaging_quantity,
+                  packaging.unit AS "unit: DrugUnit", packaging.quantity AS packaging_quantity,
                   packaging.list_price_net AS current_list_price_net,
                   draft.arrival_date, draft.packages_received, draft.batch_number,
                   draft.expiration_date, draft.list_price_net,

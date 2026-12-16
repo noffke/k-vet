@@ -61,7 +61,9 @@ Generally, all entities should have a created and updated timestamp.
   * Relation: 1 Drug (deleted with it)
 * Drug Packaging (Verpackungseinheit, Teilmenge)
   * Kind (enum: original | subset) (see Modeling Conventions)
-  * Unit
+  * Unit (enum, migration 0051): ml | g | Tablette | Kapsel | Dosis | Ampulle | Applikator |
+    Flasche | Stück | Originalpackung — each with its singular and plural in both languages; a new unit is a
+    code change (decided 2026-12-16)
   * Quantity
   * List Price Net (Listenpreis Netto) (entered for original packaging; for subsets there is a formula, see AMPreisV)
   * Human Preparation (Humanpräparat, bool) — a medicine approved for humans, dispensed for use in
@@ -202,8 +204,8 @@ Fields:
   * Relation: n Invoice (at most one not Cancelled; cancelled invoices are retained for bookkeeping)
 * Treatment Item (Behandlungsposition) - either a Drug Packaging or a Service (XOR: see Modeling Conventions). This is the basis for invoice generation so all values must be copied so that later on changing a price, name, etc doesn't change existing invoices. Values are copied when the line is added to the treatment (pinned to the time of treatment), not at invoice generation
   * in case of Drug Packaging — always the drug's original packaging (migration 0039):
-    * Quantity — what was dispensed, in the pack's base unit (Tbl., ml)
-    * Unit
+    * Quantity — what was dispensed, in the pack's base unit (Tabletten, ml)
+    * Unit (the packaging's, copied)
     * Pack Size, Teilmenge Size, Teilmenge Price Net, Freely Divisible (copied, like the price):
       how the quantity is billed — whole packs at the pack price, the rest at the Teilmenge's
       price pro rata — and in which steps it may be typed. No Teilmenge: whole packs only.

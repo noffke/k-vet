@@ -27,7 +27,7 @@ interface StockPanelProps {
  */
 export function StockPanel({ drug, original }: StockPanelProps) {
   const { t } = useTranslation()
-  const { quantity: formatQuantity, date } = useLocaleFormat()
+  const { amount, date } = useLocaleFormat()
   const navigate = useNavigate()
 
   const [showEmpty, setShowEmpty] = useState(false)
@@ -47,7 +47,7 @@ export function StockPanel({ drug, original }: StockPanelProps) {
             </span>
           ) : (
             <span className="numeric ml-2 text-sm font-normal text-ink-soft">
-              {formatQuantity(drug.in_stock)} {original?.unit ?? ''}
+              {amount(drug.in_stock, original?.unit)}
             </span>
           )}
         </h2>
@@ -91,7 +91,7 @@ export function StockPanel({ drug, original }: StockPanelProps) {
                   {lot.packaging_quantity
                     ? t('pharmacy.packageCount', {
                         count: lot.packages_received,
-                        size: `${formatQuantity(lot.packaging_quantity)} ${lot.unit ?? ''}`.trim(),
+                        size: amount(lot.packaging_quantity, lot.unit),
                       })
                     : t('pharmacy.packageCountOnly', { count: lot.packages_received })}
                 </span>
@@ -111,7 +111,7 @@ export function StockPanel({ drug, original }: StockPanelProps) {
                   {t('pharmacy.arrivalShort')} {date(lot.arrival_date)}
                 </span>
                 <span className="numeric">
-                  {t('pharmacy.remaining')}: {formatQuantity(lot.remaining)} {lot.unit ?? ''}
+                  {t('pharmacy.remaining')}: {amount(lot.remaining, lot.unit)}
                 </span>
               </span>
             </button>
@@ -134,7 +134,7 @@ export function StockPanel({ drug, original }: StockPanelProps) {
  */
 function UnbookedIntakes({ drug }: { drug: Drug }) {
   const { t } = useTranslation()
-  const { quantity: formatQuantity, date, money } = useLocaleFormat()
+  const { amount, date, money } = useLocaleFormat()
   const navigate = useNavigate()
   const client = useQueryClient()
   const drafts = useListIntakeDrafts(drug.id)
@@ -164,7 +164,7 @@ function UnbookedIntakes({ drug }: { drug: Drug }) {
               ? draft.packaging_quantity
                 ? t('pharmacy.packageCount', {
                     count: draft.packages_received,
-                    size: `${formatQuantity(draft.packaging_quantity)} ${draft.unit ?? ''}`.trim(),
+                    size: amount(draft.packaging_quantity, draft.unit),
                   })
                 : t('pharmacy.packageCountOnly', { count: draft.packages_received })
               : null,

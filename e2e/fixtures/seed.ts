@@ -130,10 +130,23 @@ export interface SeededDrug {
   subsetPackagingId: number
 }
 
+/** What a drug is counted in: the fixed list of migration 0051, as the API spells it. */
+type DrugUnit =
+  | 'ml'
+  | 'gram'
+  | 'tablet'
+  | 'capsule'
+  | 'dose'
+  | 'ampoule'
+  | 'applicator'
+  | 'bottle'
+  | 'piece'
+  | 'original_pack'
+
 /** A complete drug with an original and a subset packaging, priced per AMPreisV. */
 export async function seedDrug(
   request: APIRequestContext,
-  options: { packages?: number; unit?: string } = {},
+  options: { packages?: number; unit?: DrugUnit } = {},
 ): Promise<SeededDrug> {
   const unit = options.unit ?? 'ml'
   await login(request)

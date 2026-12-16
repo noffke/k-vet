@@ -28,7 +28,7 @@ use crate::api::dispense::{self, Dispense, DispenseRule};
 use crate::api::travel_distance::{self, KmSuggestion};
 use crate::api::treatment_items::{self, Attribution, PinnedDispense, TreatmentItem};
 use crate::config::Config;
-use crate::domain::enums::TreatmentItemKind;
+use crate::domain::enums::{DrugUnit, TreatmentItemKind};
 use crate::domain::money::{self, DispensePricing};
 use crate::error::{AppError, AppResult};
 
@@ -73,7 +73,7 @@ struct PricedLine {
     km: Option<Decimal>,
     km_multiplier: Option<Decimal>,
     price_net: Decimal,
-    unit: Option<String>,
+    unit: Option<DrugUnit>,
     /// A drug: how its quantity is priced.
     dispense: Option<DispensePricing>,
 }
@@ -269,7 +269,7 @@ pub struct QuoteLine {
     /// A drug: base units dispensed (Tbl., ml).
     pub quantity: Decimal,
     /// A drug: the original pack's base unit.
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     pub km: Option<Decimal>,
     pub km_multiplier: Option<Decimal>,
     /// Net per unit before the factor, as quoted — the catalogue price, or the Wegegeld for `km`.
@@ -371,8 +371,8 @@ async fn load_quote(connection: &mut PgConnection, config: &Config, id: i64) -> 
 
     let stored = sqlx::query!(
         r#"SELECT kind AS "kind: TreatmentItemKind", drug_packaging_id, service_id, quantity,
-                  factor, km, km_multiplier, name, price_net, vat_percent, unit, pack_size,
-                  subset_size, subset_price_net, freely_divisible
+                  factor, km, km_multiplier, name, price_net, vat_percent, unit AS "unit: DrugUnit",
+                  pack_size, subset_size, subset_price_net, freely_divisible
            FROM price_quote_line WHERE quote_id = $1 ORDER BY position"#,
         id,
     )
@@ -699,7 +699,7 @@ pub async fn patch_quote(
                 line.name,
                 line.price_net,
                 line.vat_percent,
-                line.unit,
+                line.unit as Option<DrugUnit>,
                 line.dispense.map(|pricing| pricing.pack_size),
                 subset.map(|subset| subset.size),
                 subset.map(|subset| subset.price_net),

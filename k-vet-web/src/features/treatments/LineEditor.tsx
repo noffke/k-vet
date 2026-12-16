@@ -100,7 +100,14 @@ export function PositionGroup({
   onReturnToSearch,
 }: PositionGroupProps) {
   const { t } = useTranslation()
-  const { money, unitPrice, quantity: formatQuantity, percent } = useLocaleFormat()
+  const {
+    money,
+    unitPrice,
+    quantity: formatQuantity,
+    percent,
+    amount,
+    unitName,
+  } = useLocaleFormat()
   const { maps_enabled: mapsEnabled } = useOperatorConfig()
   const client = useQueryClient()
 
@@ -359,11 +366,13 @@ export function PositionGroup({
             ) : (
               <ValueCell
                 label={t('field.quantity')}
-                display={`${formatQuantity(item.quantity)} ${
-                  item.dispense ? (item.unit ?? '') : '×'
-                }`.trim()}
+                display={
+                  item.dispense
+                    ? amount(item.quantity, item.unit)
+                    : `${formatQuantity(item.quantity)} ×`
+                }
                 value={item.quantity}
-                unit={item.dispense ? (item.unit ?? undefined) : undefined}
+                unit={item.dispense ? unitName(item.unit, item.quantity) : undefined}
                 open={isOpen('quantity')}
                 onOpen={open('quantity')}
                 onClose={close('quantity')}
@@ -525,7 +534,7 @@ function LineDetails({
   onMove,
 }: LineDetailsProps) {
   const { t } = useTranslation()
-  const { money, quantity: formatQuantity, currencySymbol } = useLocaleFormat()
+  const { money, currencySymbol, amount, unitName } = useLocaleFormat()
 
   return (
     <div className="flex flex-col gap-3">
@@ -578,7 +587,7 @@ function LineDetails({
         {/* The rest's price per unit, when there is a rest: stored for the Teilmenge. */}
         {item.dispense?.remainder ? (
           <NumberInput
-            label={t('dispense.subsetPrice', { unit: item.unit ?? '' })}
+            label={t('dispense.subsetPrice', { unit: unitName(item.unit, 1) })}
             value={item.dispense.remainder.price_gross}
             unit={currencySymbol}
             decimals={4}
@@ -638,10 +647,7 @@ function LineDetails({
               {t('treatments.lots')}:{' '}
               {item.lots
                 .map(
-                  (lot) =>
-                    `${lot.batch_number ?? lot.lot_id} (${formatQuantity(lot.quantity)} ${
-                      item.unit ?? ''
-                    })`,
+                  (lot) => `${lot.batch_number ?? lot.lot_id} (${amount(lot.quantity, item.unit)})`,
                 )
                 .join(', ')}
             </p>

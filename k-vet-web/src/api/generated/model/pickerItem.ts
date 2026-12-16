@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DispenseRule } from './dispenseRule';
+import type { DrugUnit } from './drugUnit';
 
 /**
  * A pickable catalog entry — a tagged union so the UI can show distinct icons.
@@ -16,8 +17,7 @@ export type PickerItem = {
   drug_id: number;
   /** Drug name; the UI composes the display label with locale formatting. */
   name: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * Base units in one pack.
      * @nullable

@@ -21,16 +21,18 @@ test.describe('pharmacy', () => {
     await page.getByRole('button', { name: 'Neues Medikament' }).click()
 
     await page.getByLabel('Name').fill('Testarznei')
-    await page.getByLabel('Hersteller').selectOption({ index: 1 })
+    // By name, not by place: `selectOption` waits for a named option to arrive, and until the
+    // list has loaded the place after "—" is "Neuer Hersteller …", which opens its dialog.
+    await page.getByLabel('Hersteller').selectOption({ label: 'Pharma AG' })
     await page.getByLabel('USt.').selectOption('19.000')
     await expect(page.getByRole('status')).toHaveText('Gespeichert')
 
     // The original packaging: 100 ml bought for 10.00 EUR net.
     await page.getByRole('button', { name: 'Originalpackung' }).click()
-    await page.getByLabel('Einheit').fill('ml')
+    await page.getByLabel('Einheit').selectOption('ml')
     await page.getByLabel('Menge').fill('100')
     await page.getByLabel('Listenpreis (netto)').fill('10,00')
-    await page.getByLabel('Lieferant').selectOption({ index: 1 })
+    await page.getByLabel('Lieferant').selectOption({ label: 'Großhandel GmbH' })
 
     // § 3(3) band 8.68–12.14 → 48 %: 10.00 + 4.80 = 14.80 net (17,61 € gross).
     await expect(page.getByLabel('Verkaufspreis (netto)').first()).toHaveValue('14,80')
@@ -42,8 +44,9 @@ test.describe('pharmacy', () => {
     // itself onto the right element, so it would quietly rewrite the original's 100 ml to 10
     // and leave the subset with no quantity, hence no computed price for the assertion below.
     await expect(page.getByLabel('Menge')).toHaveCount(2)
+    // The Teilmenge starts on the original's unit; chosen again, it stays.
     const subsetUnit = page.getByLabel('Einheit').last()
-    await subsetUnit.fill('ml')
+    await subsetUnit.selectOption('ml')
     await page.getByLabel('Menge').last().fill('10')
     await expect(page.getByLabel('Verkaufspreis (netto)').last()).toHaveValue('2,00')
     await expect(page.getByLabel('Listenpreis (netto)').last()).toHaveValue('1,00')
@@ -95,14 +98,14 @@ test.describe('pharmacy', () => {
     await page.getByRole('button', { name: 'Neues Medikament' }).click()
 
     await page.getByLabel('Name').fill('Humanpräparat-Test')
-    await page.getByLabel('Hersteller').selectOption({ index: 1 })
+    await page.getByLabel('Hersteller').selectOption({ label: 'Pharma AG' })
     await page.getByLabel('USt.').selectOption('19.000')
 
     await page.getByRole('button', { name: 'Originalpackung' }).click()
-    await page.getByLabel('Einheit').fill('ml')
+    await page.getByLabel('Einheit').selectOption('ml')
     await page.getByLabel('Menge').fill('100')
     await page.getByLabel('Listenpreis (netto)').fill('10,00')
-    await page.getByLabel('Lieferant').selectOption({ index: 1 })
+    await page.getByLabel('Lieferant').selectOption({ label: 'Großhandel GmbH' })
 
     // The veterinary bands of § 3 Abs. 3: 48 % of 10,00 € → 14,80 € net.
     await expect(page.getByLabel('Verkaufspreis (netto)').first()).toHaveValue('14,80')
@@ -134,11 +137,10 @@ test.describe('pharmacy', () => {
     // Out of a 100 ml bottle: the same unit, so it is not retyped every time.
     await expect(units.last()).toHaveValue('ml')
 
-    // The field also offers what the practice already writes elsewhere.
-    const suggestions = await page
-      .locator('#packaging-units option')
-      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('value')))
-    expect(suggestions).toContain('ml')
+    // The units are a fixed list (migration 0051), named as one of them reads.
+    const offered = await units.last().locator('option').allTextContents()
+    expect(offered).toEqual(expect.arrayContaining(['ml', 'Tablette', 'Dosis', 'Stück']))
+    expect(offered).not.toContain('– bitte wählen –')
   })
 
   test('a delivery becomes a lot whose stock is derived', async ({ page, request }) => {

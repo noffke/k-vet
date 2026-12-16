@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 import type { ToOrderVisit } from './toOrderVisit';
 
 /**
@@ -14,8 +15,7 @@ import type { ToOrderVisit } from './toOrderVisit';
 export interface ToOrder {
   drug_id: number;
   name: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /** In base units, all lots together. */
   in_stock: string;
   /** What all the coming visits want of it together, in base units. */

@@ -17,7 +17,7 @@ use utoipa::{IntoParams, ToSchema};
 use crate::AppState;
 use crate::api::drugs;
 use crate::config::PharmacyConfig;
-use crate::domain::enums::{InvoiceStatus, MovementKind};
+use crate::domain::enums::{DrugUnit, InvoiceStatus, MovementKind};
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -29,7 +29,7 @@ pub struct Lot {
     /// The drug is "Ohne Bestand" now (migration 0043): a lot left from before the flag stays
     /// readable as history, and takes no correction.
     pub drug_without_stock: bool,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     pub arrival_date: NaiveDate,
     pub packages_received: i32,
     /// The packaging's size at the time of reading — what one package holds. The lot row
@@ -459,7 +459,8 @@ pub(crate) async fn load_lot(pool: &sqlx::PgPool, id: i64) -> AppResult<Lot> {
     let row = sqlx::query!(
         r#"SELECT lot.id, lot.packaging_id, lot.arrival_date, lot.packages_received,
                   lot.initial_quantity, lot.batch_number, lot.expiration_date, lot.created_at,
-                  packaging.drug_id, packaging.unit, packaging.quantity AS "packaging_quantity?",
+                  packaging.drug_id, packaging.unit AS "unit: DrugUnit",
+                  packaging.quantity AS "packaging_quantity?",
                   drug.name AS "drug_name?", drug.without_stock,
                   remaining.remaining AS "remaining?"
            FROM drug_stock_lot lot

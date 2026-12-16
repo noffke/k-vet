@@ -31,6 +31,15 @@ db_enum! {
 }
 
 db_enum! {
+    /// What a drug is counted in (migration 0051): a fixed list, so that each has its singular
+    /// and plural. A new unit is a code change — here, in the migration's type, and its texts in
+    /// the frontend (`unit.*`, `unitName.*`).
+    DrugUnit => "drug_unit" {
+        Ml, Gram, Tablet, Capsule, Dose, Ampoule, Applicator, Bottle, Piece, OriginalPack
+    }
+}
+
+db_enum! {
     /// A stock movement is either a dispense tied to a treatment line or a correction.
     MovementKind => "movement_kind" { Dispense, Correction }
 }
@@ -74,5 +83,74 @@ impl std::fmt::Display for Salutation {
             Self::Familie => "Familie",
         };
         formatter.write_str(text)
+    }
+}
+
+impl DrugUnit {
+    /// The German word for `quantity` of this unit, as the invoice PDF and the phone's calendar
+    /// print it: the singular for exactly one, the plural for anything else — "1 Tablette",
+    /// "2 Tabletten", "1,5 Tabletten", "0,5 Tabletten" (2026-12-16).
+    pub fn de(self, quantity: rust_decimal::Decimal) -> &'static str {
+        let one = quantity == rust_decimal::Decimal::ONE;
+        match (self, one) {
+            (Self::Ml, _) => "ml",
+            (Self::Gram, _) => "g",
+            (Self::Tablet, true) => "Tablette",
+            (Self::Tablet, false) => "Tabletten",
+            (Self::Capsule, true) => "Kapsel",
+            (Self::Capsule, false) => "Kapseln",
+            (Self::Dose, true) => "Dosis",
+            (Self::Dose, false) => "Dosen",
+            (Self::Ampoule, true) => "Ampulle",
+            (Self::Ampoule, false) => "Ampullen",
+            (Self::Applicator, true) => "Applikator",
+            (Self::Applicator, false) => "Applikatoren",
+            (Self::Bottle, true) => "Flasche",
+            (Self::Bottle, false) => "Flaschen",
+            (Self::Piece, _) => "Stück",
+            (Self::OriginalPack, true) => "Originalpackung",
+            (Self::OriginalPack, false) => "Originalpackungen",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DrugUnit;
+    use rust_decimal::Decimal;
+
+    fn dec(value: &str) -> Decimal {
+        Decimal::from_str_exact(value).expect("test literal is a decimal")
+    }
+
+    #[test]
+    fn one_is_singular_and_everything_else_plural() {
+        let cases = [
+            (DrugUnit::Ml, "ml", "ml"),
+            (DrugUnit::Gram, "g", "g"),
+            (DrugUnit::Tablet, "Tablette", "Tabletten"),
+            (DrugUnit::Capsule, "Kapsel", "Kapseln"),
+            (DrugUnit::Dose, "Dosis", "Dosen"),
+            (DrugUnit::Ampoule, "Ampulle", "Ampullen"),
+            (DrugUnit::Applicator, "Applikator", "Applikatoren"),
+            (DrugUnit::Bottle, "Flasche", "Flaschen"),
+            (DrugUnit::Piece, "Stück", "Stück"),
+            (
+                DrugUnit::OriginalPack,
+                "Originalpackung",
+                "Originalpackungen",
+            ),
+        ];
+        for (unit, one, other) in cases {
+            assert_eq!(unit.de(dec("1")), one, "{unit:?}");
+            assert_eq!(
+                unit.de(dec("1.00")),
+                one,
+                "{unit:?}, as the database stores it"
+            );
+            for many in ["2", "1.5", "0.5", "0", "100"] {
+                assert_eq!(unit.de(dec(many)), other, "{unit:?} × {many}");
+            }
+        }
     }
 }

@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { DrugUnit } from './drugUnit';
 
 /**
  * One packaging's total for the day, and whether the shelf covers the drug.
@@ -13,8 +14,7 @@ export interface PackingTotal {
   drug_packaging_id: number;
   drug_id: number;
   name: string;
-  /** @nullable */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /**
      * The original pack's size in its unit.
      * @nullable

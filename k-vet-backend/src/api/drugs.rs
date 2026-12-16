@@ -18,7 +18,7 @@ use crate::api::common::{ListQuery, double_option, ensure_deletable, in_use};
 use crate::api::drug_codes::{DrugCode, codes_of};
 use crate::config::PharmacyConfig;
 use crate::domain::draft::{missing_fields, recompute_draft};
-use crate::domain::enums::PackagingKind;
+use crate::domain::enums::{DrugUnit, PackagingKind};
 use crate::domain::money;
 use crate::error::{AppError, AppResult};
 
@@ -79,7 +79,7 @@ pub struct Drug {
     /// Derived stock over the lots of the original packaging, in base units.
     pub in_stock: Decimal,
     /// The original packaging's unit — what `in_stock` is counted in.
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// Gross sales price of the original packaging — the figure the vet reads out to a customer
     /// asking what something costs. `None` until that packaging has a price.
     pub original_price_gross: Option<Decimal>,
@@ -94,7 +94,7 @@ pub struct Packaging {
     pub id: i64,
     pub drug_id: i64,
     pub kind: PackagingKind,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     pub quantity: Option<Decimal>,
     /// Purchase price without VAT; derived pro rata for subsets.
     pub list_price_net: Option<Decimal>,
@@ -150,7 +150,7 @@ pub struct CreatePackaging {
 #[derive(Debug, Default, Deserialize, ToSchema)]
 pub struct PatchPackaging {
     #[serde(default, deserialize_with = "double_option")]
-    pub unit: Option<Option<String>>,
+    pub unit: Option<Option<DrugUnit>>,
     #[serde(default, deserialize_with = "double_option")]
     pub quantity: Option<Option<Decimal>>,
     /// Only meaningful for originals; subsets derive it pro rata.
@@ -410,7 +410,8 @@ pub async fn create_packaging(
     // of a 100 ml bottle — so it starts with the original's, and the vet may still change it.
     let inherited_unit = match body.kind {
         PackagingKind::Subset => sqlx::query_scalar!(
-            "SELECT unit FROM drug_packaging WHERE drug_id = $1 AND kind = 'original'",
+            r#"SELECT unit AS "unit: DrugUnit" FROM drug_packaging
+                WHERE drug_id = $1 AND kind = 'original'"#,
             drug_id,
         )
         .fetch_optional(&state.pool)
@@ -423,7 +424,7 @@ pub async fn create_packaging(
         "INSERT INTO drug_packaging (drug_id, kind, unit) VALUES ($1, $2, $3) RETURNING id",
         drug_id,
         body.kind as PackagingKind,
-        inherited_unit,
+        inherited_unit as Option<DrugUnit>,
     )
     .fetch_one(&state.pool)
     .await?;
@@ -450,7 +451,7 @@ pub async fn patch_packaging(
 ) -> AppResult<Json<Packaging>> {
     let mut transaction = state.pool.begin().await?;
     let current = sqlx::query!(
-        r#"SELECT drug_id, kind AS "kind: PackagingKind", unit, quantity, list_price_net,
+        r#"SELECT drug_id, kind AS "kind: PackagingKind", unit AS "unit: DrugUnit", quantity, list_price_net,
                   supplier_id, price_overridden, draft
            FROM drug_packaging WHERE id = $1 FOR UPDATE"#,
         id,
@@ -473,7 +474,7 @@ pub async fn patch_packaging(
     };
 
     let unit_present = match &body.unit {
-        Some(value) => value.as_ref().is_some_and(|text| !text.trim().is_empty()),
+        Some(value) => value.is_some(),
         None => current.unit.is_some(),
     };
     let quantity_present = match &body.quantity {
@@ -502,7 +503,7 @@ pub async fn patch_packaging(
            WHERE id = $1"#,
         id,
         body.unit.is_some(),
-        crate::api::suppliers::blank_to_null(&body.unit),
+        body.unit.flatten() as Option<DrugUnit>,
         body.quantity.is_some(),
         body.quantity.flatten(),
         body.list_price_net.is_some() && current.kind == PackagingKind::Original,
@@ -521,8 +522,8 @@ pub async fn patch_packaging(
 
     // The completeness flag is decided after the recompute filled the prices in.
     let after = sqlx::query!(
-        "SELECT unit, quantity, list_price_net, sales_price_net FROM drug_packaging
-         WHERE id = $1",
+        r#"SELECT unit AS "unit: DrugUnit", quantity, list_price_net, sales_price_net
+           FROM drug_packaging WHERE id = $1"#,
         id
     )
     .fetch_one(&mut *transaction)
@@ -708,7 +709,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Drug> {
                     WHERE lot_remaining.drug_id = drug.id) AS "in_stock?",
                   (SELECT unit FROM drug_packaging
                     WHERE drug_packaging.drug_id = drug.id
-                      AND drug_packaging.kind = 'original') AS "unit?",
+                      AND drug_packaging.kind = 'original') AS "unit?: DrugUnit",
                   (SELECT sales_price_net FROM drug_packaging
                     WHERE drug_packaging.drug_id = drug.id
                       AND drug_packaging.kind = 'original') AS "original_price_net?"
@@ -787,7 +788,7 @@ pub async fn load_packagings(
 ) -> AppResult<Vec<Packaging>> {
     let rows = sqlx::query!(
         r#"SELECT packaging.id, packaging.drug_id, packaging.kind AS "kind: PackagingKind",
-                  packaging.unit, packaging.quantity, packaging.list_price_net,
+                  packaging.unit AS "unit: DrugUnit", packaging.quantity, packaging.list_price_net,
                   packaging.sales_price_net, packaging.price_overridden,
                   packaging.supplier_id, packaging.archived, packaging.draft,
                   supplier.name AS "supplier_name?", drug.vat_percent, drug.human_drug,
@@ -867,7 +868,7 @@ pub async fn load_packagings(
                 id: row.id,
                 drug_id: row.drug_id,
                 kind: row.kind,
-                unit: row.unit.clone(),
+                unit: row.unit,
                 quantity: row.quantity,
                 list_price_net: row.list_price_net,
                 sales_price_net: row.sales_price_net,
@@ -883,26 +884,6 @@ pub async fn load_packagings(
             }
         })
         .collect())
-}
-
-#[utoipa::path(
-    get,
-    path = "/api/pharmacy/units",
-    operation_id = "listUnits",
-    tag = "pharmacy",
-    responses((status = 200, description = "Units already in use, alphabetical", body = Vec<String>))
-)]
-pub async fn units(State(state): State<AppState>) -> AppResult<Json<Vec<String>>> {
-    // An editable select: what the practice already writes, plus free text. ml and Stück cover
-    // most of it, but nobody should have to remember whether they wrote "Tbl." or "Tabl.".
-    let units = sqlx::query_scalar!(
-        "SELECT DISTINCT unit FROM drug_packaging
-          WHERE unit IS NOT NULL AND unit <> '' AND NOT archived
-          ORDER BY unit",
-    )
-    .fetch_all(&state.pool)
-    .await?;
-    Ok(Json(units.into_iter().flatten().collect()))
 }
 
 /// Deletes an incomplete drug, with its packagings. Refused while one of them is in use.
@@ -1000,7 +981,6 @@ pub async fn delete_packaging(
 
 pub fn routes() -> Router<AppState> {
     Router::new()
-        .route("/pharmacy/units", get(units))
         .route("/drugs", get(list).post(create))
         .route("/drugs/{id}", get(detail).patch(patch).delete(delete))
         .route("/drugs/{id}/archive", post(archive))

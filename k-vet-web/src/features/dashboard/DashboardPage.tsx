@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils'
  */
 export function DashboardPage() {
   const { t } = useTranslation()
-  const { date, quantity } = useLocaleFormat()
+  const { date, amount: withUnit } = useLocaleFormat()
   const dashboard = useGetDashboard()
 
   const data = dashboard.data
@@ -139,8 +139,8 @@ export function DashboardPage() {
                         <span className="block truncate text-sm text-ink">{drug.name}</span>
                         <span className="numeric block text-xs text-ink-faint">
                           {t('dashboard.lowStockRow', {
-                            stock: `${quantity(drug.in_stock)} ${drug.unit ?? ''}`.trim(),
-                            min: `${quantity(drug.min_stock)} ${drug.unit ?? ''}`.trim(),
+                            stock: withUnit(drug.in_stock, drug.unit),
+                            min: withUnit(drug.min_stock, drug.unit),
                           })}
                         </span>
                       </Link>
@@ -162,8 +162,7 @@ export function DashboardPage() {
                 </h2>
                 <ul className="mt-1 flex flex-col divide-y divide-line">
                   {toOrder.map((drug) => {
-                    const unit = drug.unit ?? ''
-                    const amount = (value: string) => `${quantity(value)} ${unit}`.trim()
+                    const amount = (value: string) => withUnit(value, drug.unit)
                     return (
                       <li key={drug.drug_id} className="py-2">
                         <Link
@@ -250,7 +249,7 @@ export function DashboardPage() {
                           {/* What is left comes first — that is what decides whether the expiry
                             matters — and the batch number says what it is. */}
                           <span className="numeric block text-xs text-ink-faint">
-                            {quantity(lot.remaining)} {lot.unit ?? ''}
+                            {withUnit(lot.remaining, lot.unit)}
                             {lot.batch_number
                               ? ` · ${t('pharmacy.batchShort')} ${lot.batch_number}`
                               : ''}

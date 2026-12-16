@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH need AS MATERIALIZED (SELECT * FROM open_reminder_need($1)),\n           visits AS (\n               SELECT need.drug_id, appointment.id AS appointment_id, appointment.starts_at,\n                      NULLIF(concat_ws(' ', customer.first_name, customer.last_name), '')\n                          AS customer_name,\n                      ARRAY(SELECT patient.name FROM treatment\n                            JOIN patient_treatment\n                                 ON patient_treatment.treatment_id = treatment.id\n                            JOIN patient ON patient.id = patient_treatment.patient_id\n                            WHERE treatment.appointment_id = appointment.id\n                              AND patient.name IS NOT NULL\n                            ORDER BY patient.name) AS patient_names,\n                      SUM(reminder.quantity) AS quantity,\n                      bool_or(need.short) AS short\n               FROM need\n               JOIN appointment_reminder reminder ON reminder.id = need.reminder_id\n               JOIN appointment ON appointment.id = reminder.appointment_id\n               LEFT JOIN customer ON customer.id = appointment.customer_id\n               GROUP BY need.drug_id, appointment.id, customer.id\n           )\n           SELECT drug.id, COALESCE(drug.name, '') AS \"name!\", MAX(original.unit) AS \"unit: DrugUnit\",\n                  MAX(need.in_stock) AS \"in_stock!\", MAX(need.needed) AS \"needed!\",\n                  MIN(appointment.starts_at) FILTER (WHERE need.short) AS first_needed_at,\n                  COALESCE((SELECT jsonb_agg(jsonb_build_object(\n                                       'appointment_id', visits.appointment_id,\n                                       'starts_at', visits.starts_at,\n                                       'customer_name', visits.customer_name,\n                                       'patient_names', to_jsonb(visits.patient_names),\n                                       'quantity', visits.quantity::text,\n                                       'short', visits.short)\n                                     ORDER BY visits.starts_at NULLS LAST, visits.appointment_id)\n                            FROM visits WHERE visits.drug_id = drug.id), '[]'::jsonb)\n                      AS \"visits!: sqlx::types::Json<Vec<ToOrderVisit>>\"\n           FROM need\n           JOIN drug ON drug.id = need.drug_id\n           LEFT JOIN drug_packaging original\n                  ON original.drug_id = drug.id AND original.kind = 'original'\n           JOIN appointment_reminder reminder ON reminder.id = need.reminder_id\n           JOIN appointment ON appointment.id = reminder.appointment_id\n           GROUP BY drug.id, drug.name\n           HAVING bool_or(need.short)\n           ORDER BY MIN(appointment.starts_at) FILTER (WHERE need.short) NULLS LAST,\n                    drug.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "drug",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "unit: DrugUnit",
+        "type_info": {
+          "Custom": {
+            "name": "drug_unit",
+            "kind": {
+              "Enum": [
+                "ml",
+                "gram",
+                "tablet",
+                "capsule",
+                "dose",
+                "ampoule",
+                "applicator",
+                "bottle",
+                "piece",
+                "original_pack"
+              ]
+            }
+          }
+        },
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "in_stock!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "needed!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "first_needed_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "visits!: sqlx::types::Json<Vec<ToOrderVisit>>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "70513f2f55b86b71ac2caa6b73c52742a4063a09366e9445dc7526fbd6ea0360"
+}

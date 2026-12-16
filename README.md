@@ -34,7 +34,7 @@ layouts are first-class — not one design squeezed onto a phone.
   Data Matrix brings batch and expiry, and every Wareneingang confirms the list price. A
   Wareneingang is kept from the first field typed: one never booked waits on its drug's page.
 - **Billing** — GOT 2022 positions with factors and Wegegeld (§ 10), drug prices from AMPreisV
-  § 3, § 4 and § 10 — the vet enters what was dispensed (12 Tbl., 2,7 ml) and k-vet bills whole
+  § 3, § 4 and § 10 — the vet enters what was dispensed (12 Tabletten, 2,7 ml) and k-vet bills whole
   packs plus the rest as a Teilmenge, on two invoice rows — VAT summarised per rate, invoice
   numbers from an operator-defined pattern with a counter that never goes backwards. A Wegegeld
   line fills in its kilometres — the customer's last visit, else Google Maps' shortest route —

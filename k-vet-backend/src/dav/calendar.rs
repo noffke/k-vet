@@ -23,6 +23,7 @@ use sqlx::PgConnection;
 
 use crate::AppState;
 use crate::dav::object::{Conditions, Object, WriteError, Written, etag_of};
+use crate::domain::enums::DrugUnit;
 use crate::error::AppResult;
 use crate::pdf::number_de;
 
@@ -130,10 +131,16 @@ pub fn event_ics(source: &EventSource, duration_minutes: u32, link: &str) -> Str
     calendar.done().to_string()
 }
 
-/// "20 ml Metacam – für Bello": what was asked for, in the unit a line counts it in.
-fn reminder_line(quantity: Decimal, name: &str, unit: Option<&str>, note: Option<&str>) -> String {
-    let mut line = match unit.map(str::trim).filter(|unit| !unit.is_empty()) {
-        Some(unit) => format!("{} {unit} {name}", number_de(quantity)),
+/// "20 ml Metacam – für Bello", "1 Tablette Carprofen": what was asked for, in the unit a line
+/// counts it in, singular or plural as the quantity wants (2026-12-16).
+fn reminder_line(
+    quantity: Decimal,
+    name: &str,
+    unit: Option<DrugUnit>,
+    note: Option<&str>,
+) -> String {
+    let mut line = match unit {
+        Some(unit) => format!("{} {} {name}", number_de(quantity), unit.de(quantity)),
         None => format!("{}× {name}", number_de(quantity)),
     };
     if let Some(note) = note.filter(|note| !note.trim().is_empty()) {
@@ -189,7 +196,7 @@ pub async fn sources(
     let mut reminders: HashMap<i64, Vec<String>> = HashMap::new();
     for row in sqlx::query!(
         r#"SELECT reminder.appointment_id, reminder.quantity, reminder.note,
-                  COALESCE(drug.name, '') AS "name!", packaging.unit
+                  COALESCE(drug.name, '') AS "name!", packaging.unit AS "unit: DrugUnit"
            FROM appointment_reminder reminder
            JOIN drug_packaging packaging ON packaging.id = reminder.drug_packaging_id
            JOIN drug ON drug.id = packaging.drug_id
@@ -206,7 +213,7 @@ pub async fn sources(
             .push(reminder_line(
                 row.quantity,
                 &row.name,
-                row.unit.as_deref(),
+                row.unit,
                 row.note.as_deref(),
             ));
     }
@@ -562,10 +569,29 @@ mod tests {
             reminders: vec![reminder_line(
                 Decimal::from(20),
                 "Metacam",
-                Some("ml"),
+                Some(DrugUnit::Ml),
                 Some("für Bello"),
             )],
         }
+    }
+
+    #[test]
+    fn what_to_bring_takes_the_unit_singular_or_plural() {
+        let line = |quantity: i64| {
+            reminder_line(
+                Decimal::from(quantity),
+                "Carprofen",
+                Some(DrugUnit::Tablet),
+                None,
+            )
+        };
+        assert_eq!(line(1), "1 Tablette Carprofen");
+        assert_eq!(line(2), "2 Tabletten Carprofen");
+        assert_eq!(
+            reminder_line(Decimal::from(3), "Spritze", None, None),
+            "3× Spritze",
+            "no unit, a count"
+        );
     }
 
     fn read_back(ics: &str) -> Event {

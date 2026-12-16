@@ -6,7 +6,7 @@ has to be a full text search on drug name or service. Search results should be w
 or service was used in a treatment. It's sufficient to update weights once at night.
 
 A drug is offered once, as its original packaging — never its Teilmengen. The vet enters what was dispensed, in the
-pack's unit (Tbl., ml): 12 tablets from a pack of 10, 150 ml from a 100 ml bottle. k-vet bills the whole packs at the
+pack's unit (Tabletten, ml): 12 tablets from a pack of 10, 150 ml from a 100 ml bottle. k-vet bills the whole packs at the
 pack price and the rest as a Teilmenge with Anbruchaufschlag, and the invoice prints the two as two rows
 (requirements/prices.md). The quantity starts at 0,1 for a drug marked "Beliebig teilbar" (decided 2026-11-21: starting at 1 ml, the last 0,4 ml of a bottle could not be dispensed), else at 1 where one unit can be dispensed, else at the smallest Teilmenge,
 else at one pack. A rest that is not a multiple of the drug's smallest Teilmenge is refused ("nur in Schritten von
@@ -18,6 +18,12 @@ wherever a drug quantity is typed: treatment lines, Behandlungsgruppen, Preisaus
 its steps beside it, and a treatment line shows how it is billed ("1 × 100 ml à 17,61 € + 50 ml Teilmenge à
 0,238 €/ml"), with the pack price and the Teilmenge price per unit editable. Lines billed before this (migration 0039)
 keep counting packagings.
+
+A drug's unit is one of a fixed list (decided 2026-12-16, migration 0051): ml, g, Tablette, Kapsel, Dosis, Ampulle,
+Applikator, Flasche, Stück, Originalpackung — as free text it had drifted ("Dosis", "Dosen" and "ID" for one unit) and
+could not agree with its number. Every amount takes the singular for exactly one and the plural otherwise, decimals
+included ("1 Tablette", "2 Tabletten", "1,5 Tabletten"; a price is per one: "0,30 €/Tablette"), in both languages, on
+the invoice PDF and in the phone's calendar too. A new unit is a code change.
 
 ## Pharmacy (Apotheke)
 For drugs and packagings, we need normal CRUD functionality. After selecting VAT and entering the list price, price calculation logic should be used to calculate the sales gross price.

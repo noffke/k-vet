@@ -73,7 +73,7 @@ test('no screen scrolls sideways, with long names everywhere', async ({ page, re
   const patientId = await seedPatient(request, customerId, `${LONG.animal} ${stamp()}`)
   const { treatmentId, appointmentId } = await seedTreatment(request, patientId)
 
-  const drug = await seedDrug(request, { unit: 'Tablette' })
+  const drug = await seedDrug(request, { unit: 'tablet' })
   const drugName = `${LONG.drug} ${stamp()}`
   await patch(request, `/api/drugs/${drug.drugId}`, { name: drugName })
   const lot = await post<{ id: number }>(

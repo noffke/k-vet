@@ -7,6 +7,7 @@
  */
 import type { Dispense } from './dispense';
 import type { DispenseRule } from './dispenseRule';
+import type { DrugUnit } from './drugUnit';
 import type { TreatmentItemKind } from './treatmentItemKind';
 
 export interface QuoteLine {
@@ -23,11 +24,7 @@ export interface QuoteLine {
   travel_expenses: boolean;
   /** A drug: base units dispensed (Tbl., ml). */
   quantity: string;
-  /**
-     * A drug: the original pack's base unit.
-     * @nullable
-     */
-  unit?: string | null;
+  unit?: DrugUnit | null;
   /** @nullable */
   km?: string | null;
   /** @nullable */

@@ -21,7 +21,7 @@ use crate::api::common::double_option;
 use crate::api::dispense::{self, DispenseRule};
 use crate::api::treatment_items;
 use crate::config::PharmacyConfig;
-use crate::domain::enums::TreatmentItemKind;
+use crate::domain::enums::{DrugUnit, TreatmentItemKind};
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Clone, Serialize, ToSchema)]
@@ -32,7 +32,7 @@ pub struct Reminder {
     pub drug_id: i64,
     /// The drug's name.
     pub name: String,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// The original pack's size in its unit — `100` (ml).
     pub size: Option<Decimal>,
     /// Base units of the original pack (Tbl., ml), as a line counts them.
@@ -86,7 +86,7 @@ pub struct PackingTotal {
     pub drug_packaging_id: i64,
     pub drug_id: i64,
     pub name: String,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// The original pack's size in its unit.
     pub size: Option<Decimal>,
     /// Base units, summed over the day's appointments.
@@ -145,7 +145,7 @@ async fn load(
            )
            SELECT reminder.id, reminder.appointment_id, reminder.drug_packaging_id,
                   drug.id AS drug_id, COALESCE(drug.name, '') AS "name!",
-                  packaging.unit, packaging.quantity AS size,
+                  packaging.unit AS "unit: DrugUnit", packaging.quantity AS size,
                   reminder.quantity, reminder.note, reminder.packed, reminder.position,
                   reminder.taken_item_id,
                   COALESCE(need.short,
@@ -544,7 +544,7 @@ pub async fn packing_list(
                SELECT drug_id, SUM(remaining) AS remaining FROM lot_remaining GROUP BY drug_id
            )
            SELECT day.drug_packaging_id, day.drug_id, COALESCE(drug.name, '') AS "name!",
-                  packaging.unit, packaging.quantity AS size,
+                  packaging.unit AS "unit: DrugUnit", packaging.quantity AS size,
                   SUM(day.quantity) AS "quantity!",
                   COALESCE(MAX(stock.remaining), 0) AS "in_stock!",
                   (bool_or(original.id IS NOT NULL) AND NOT bool_or(drug.without_stock)

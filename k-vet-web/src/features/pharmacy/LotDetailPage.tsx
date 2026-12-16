@@ -18,7 +18,7 @@ export function LotDetailPage() {
   const { id } = useParams({ from: '/app/lots/$id' })
   const lotId = Number(id)
   const navigate = useNavigate()
-  const { quantity: formatQuantity, date, dateTime } = useLocaleFormat()
+  const { amount, date, dateTime } = useLocaleFormat()
 
   const lot = useGetLot(lotId)
 
@@ -61,13 +61,11 @@ export function LotDetailPage() {
       <dl className="mt-5 grid grid-cols-2 gap-4 rounded-card border border-line bg-surface p-4 sm:grid-cols-4">
         <Fact label={t('pharmacy.remaining')}>
           <span className="numeric text-lg font-semibold text-ink">
-            {formatQuantity(record.remaining)} {record.unit ?? ''}
+            {amount(record.remaining, record.unit)}
           </span>
         </Fact>
         <Fact label={t('pharmacy.initialStock')}>
-          <span className="numeric">
-            {formatQuantity(record.initial_quantity)} {record.unit ?? ''}
-          </span>
+          <span className="numeric">{amount(record.initial_quantity, record.unit)}</span>
         </Fact>
         <Fact label={t('field.arrivalDate')}>{date(record.arrival_date)}</Fact>
         <Fact label={t('field.expirationDate')}>
@@ -99,7 +97,7 @@ export function LotDetailPage() {
                     </span>
                   </span>
                   <span className="numeric shrink-0 text-sm font-semibold">
-                    {formatQuantity(movement.quantity)} {record.unit ?? ''}
+                    {amount(movement.quantity, record.unit)}
                   </span>
                 </div>
 

@@ -18,7 +18,7 @@ use crate::api::dispense::{self, DispenseRule};
 use crate::api::suppliers::blank_to_null;
 use crate::config::PharmacyConfig;
 use crate::domain::draft::{missing_fields, recompute_draft};
-use crate::domain::enums::TemplateItemKind;
+use crate::domain::enums::{DrugUnit, TemplateItemKind};
 use crate::error::{AppError, AppResult};
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -45,7 +45,7 @@ pub struct TemplateItem {
     pub name: String,
     /// A drug: base units of its original pack (Tbl., ml), as a treatment line counts them.
     pub quantity: Decimal,
-    pub unit: Option<String>,
+    pub unit: Option<DrugUnit>,
     /// A drug: how it can be dispensed today — what the quantity field goes by.
     pub rule: Option<DispenseRule>,
 }
@@ -321,7 +321,7 @@ pub async fn create_item(
         packaging_id,
         service_id,
         quantity,
-        unit,
+        unit as Option<DrugUnit>,
     )
     .execute(&mut *transaction)
     .await?;
@@ -588,7 +588,7 @@ async fn load_items(
     let rows = sqlx::query!(
         r#"SELECT item.id, item.template_id, item.position,
                   item.kind AS "kind: TemplateItemKind", item.drug_packaging_id,
-                  item.service_id, item.quantity, item.unit,
+                  item.service_id, item.quantity, item.unit AS "unit: DrugUnit",
                   drug.name AS "drug_name?", service.name AS "service_name?",
                   rule.pack_size, rule.pack_price_net, rule.list_price_net, rule.subset_size,
                   rule.subset_price_net, rule.freely_divisible AS "freely_divisible?",
