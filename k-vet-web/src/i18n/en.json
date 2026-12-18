@@ -384,7 +384,14 @@
     "templateFileMissing": "File “{{file}}” is missing from the templates folder.",
     "title": "Invoices",
     "update": "Update invoice",
-    "travelWithoutKm": "{{names}}: please enter the kilometres first — no invoice can be created without them."
+    "travelWithoutKm": "{{names}}: please enter the kilometres first — no invoice can be created without them.",
+    "deliveryMethod": "Delivery",
+    "byEmail": "By e-mail",
+    "byPost": "By post",
+    "byPostAcceptHint": "The invoice is accepted and recorded as sent by post. The PDF to print is on the appointment.",
+    "byPostSendHint": "The invoice is recorded as sent by post; a mail still waiting is dropped.",
+    "sendOut": "Send",
+    "sendOutTitle": "Send the invoice"
   },
   "pharmacy": {
     "addCode": "Add code",

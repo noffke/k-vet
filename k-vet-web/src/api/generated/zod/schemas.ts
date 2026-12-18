@@ -1638,7 +1638,8 @@ export const AcceptInvoiceParams = zod.object({
 export const AcceptInvoiceBody = zod.object({
   "recipient_emails": zod.array(zod.string()).optional().describe('Customer email addresses the PDF is sent to.'),
   "send_at": zod.iso.datetime({"offset":true}).describe('When the mail may go out: the queue takes it with its first run at or after this. "Send\nnow" is now; a time already past means the next run, so a browser clock that lags the\nserver\'s never fails a send. Ignored when no address is given.'),
-  "template": zod.string().describe('The email template, by its configured name (`GET /api/email-templates`). It must be\nconfigured and its file in place when an address is given; ignored otherwise.')
+  "template": zod.string().describe('The email template, by its configured name (`GET /api/email-templates`). It must be\nconfigured and its file in place when an address is given; ignored otherwise.'),
+  "by_post": zod.boolean().optional().describe('"Per Post" (2026-12-18): released and recorded as handed over on paper in one step, as\n`mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing\nis queued.')
 })
 
 export const AcceptInvoiceResponse = zod.object({

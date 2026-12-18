@@ -62,7 +62,23 @@ export function InvoiceAcceptPage() {
       nothingToDo={t('invoices.nothingToAccept')}
       // The customer's addresses, all ticked: a first release goes where the customer said.
       offered={(record) => ({ addresses: record.customer_emails, ticked: record.customer_emails })}
-      requiresRecipient={false}
+      // Or on paper, released and posted in one step — what a customer without an address gets.
+      post={{
+        allowed: () => true,
+        preferred: (record) => record.customer_emails.length === 0,
+        submitLabel: t('invoices.accept'),
+        hint: t('invoices.byPostAcceptHint'),
+        submit: (invoiceId) =>
+          acceptInvoice.mutate({
+            id: invoiceId,
+            data: {
+              recipient_emails: [],
+              send_at: new Date().toISOString(),
+              template: '',
+              by_post: true,
+            },
+          }),
+      }}
       notice={<EuthanasiaNotice treatmentId={treatmentId} />}
       blocked={
         withoutKm.length > 0

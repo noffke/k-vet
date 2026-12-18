@@ -753,6 +753,69 @@ async fn a_postal_hand_over_is_recorded_by_hand() {
     assert_eq!(again.status, StatusCode::CONFLICT);
 }
 
+/// Releasing says how the invoice goes out (2026-12-18): "Per Post" releases it and records the
+/// postal hand-over in one step — released, frozen, and at the customer, with no mail queued even
+/// when an address came along.
+#[tokio::test]
+async fn releasing_by_post_marks_it_posted_at_once() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    let invoice = create_invoice(&app, billed.treatment_id).await;
+    let invoice_id = invoice["id"].as_i64().unwrap_or_default();
+
+    let released = app
+        .post(
+            &format!("/api/invoices/{invoice_id}/accept"),
+            json!({
+                "recipient_emails": ["kundin@example.com"],
+                "send_at": Utc::now(),
+                "template": "Standard",
+                "by_post": true,
+            }),
+        )
+        .await;
+    assert_eq!(
+        released.status,
+        StatusCode::OK,
+        "{}",
+        String::from_utf8_lossy(&released.body)
+    );
+    let released = released.json();
+    assert_eq!(released["status"], "sent");
+    assert!(!released["ts_accepted"].is_null(), "it was released");
+    assert!(!released["ts_sent_post"].is_null(), "and posted");
+    assert!(released["ts_sent_email"].is_null());
+    assert_eq!(
+        released["email_recipients"],
+        json!([]),
+        "the address is ignored"
+    );
+    assert!(released["email_queue"].is_null());
+    let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM mail_queue")
+        .fetch_one(&pool)
+        .await
+        .expect("count");
+    assert_eq!(queued, 0, "nothing is mailed");
+
+    // Released all the same: the dispense is frozen.
+    let frozen: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM drug_stock_movement WHERE lot_id = $1 AND frozen_at IS NOT NULL",
+    )
+    .bind(billed.lot_id)
+    .fetch_one(&pool)
+    .await
+    .expect("count");
+    assert_eq!(frozen, 1);
+
+    // Already at the customer: there is nothing left to mark as posted.
+    let again = app
+        .post_empty(&format!("/api/invoices/{invoice_id}/mark-posted"))
+        .await;
+    assert_eq!(again.status, StatusCode::CONFLICT);
+}
+
 /// The regression guard for the bug migration `0009` fixed.
 ///
 /// GOT fees are published **net**, and `0008` imported them as such — but everything downstream

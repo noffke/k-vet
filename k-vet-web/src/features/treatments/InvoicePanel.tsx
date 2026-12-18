@@ -4,13 +4,10 @@ import { Ban, FileText, Mail, ReceiptText, Send } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  getGetInvoiceQueryKey,
-  getGetTreatmentQueryKey,
   getInvoicePdfUrl,
   useCancelInvoice,
   useGetInvoice,
   useListEmailTemplates,
-  useMarkInvoicePosted,
 } from '@/api/generated/endpoints'
 import type { QueuedEmail, Treatment } from '@/api/generated/model'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -41,14 +38,6 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
   const invoiceId = treatment.invoice?.id
   const invoice = useGetInvoice(invoiceId ?? 0, { query: { enabled: Boolean(invoiceId) } })
 
-  const refresh = async () => {
-    await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(treatment.id) })
-    if (invoiceId) {
-      await client.invalidateQueries({ queryKey: getGetInvoiceQueryKey(invoiceId) })
-    }
-  }
-
-  const markPosted = useMarkInvoicePosted({ mutation: { onSuccess: refresh } })
   const cancelInvoice = useCancelInvoice({
     mutation: {
       onSuccess: async () => {
@@ -154,8 +143,12 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
             </Button>
           ) : null}
 
+          {/* Not gone out yet (its mail waiting or failed): "Versenden" leads to the choice of
+              mail or post — the post button that stood here moved there (2026-12-18). Gone out:
+              send it by mail again. */}
           {isReleased ? (
             <Button
+              variant={isUnsent ? 'primary' : 'secondary'}
               onClick={() =>
                 void navigate({
                   to: '/treatments/$id/invoice/send',
@@ -163,21 +156,8 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
                 })
               }
             >
-              <Mail className="size-4" />
-              {t('invoices.send')}
-            </Button>
-          ) : null}
-
-          {/* Nothing else can see a letter go into a postbox, so the vet says so. */}
-          {isUnsent ? (
-            <Button
-              variant="primary"
-              title={t('invoices.markPostedHint')}
-              disabled={markPosted.isPending}
-              onClick={() => treatment.invoice && markPosted.mutate({ id: treatment.invoice.id })}
-            >
-              <Send className="size-4" />
-              {t('invoices.markPosted')}
+              {isUnsent ? <Send className="size-4" /> : <Mail className="size-4" />}
+              {isUnsent ? t('invoices.sendOut') : t('invoices.send')}
             </Button>
           ) : null}
 

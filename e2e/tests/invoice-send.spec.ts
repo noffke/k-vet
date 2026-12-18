@@ -2,7 +2,11 @@ import {
   clearPendingInvoices,
   markEmailed,
   seedAcceptedInvoice,
+  seedCustomer,
   seedFailedMail,
+  seedPatient,
+  seedService,
+  seedTreatment,
 } from '../fixtures/seed'
 import { expect, test } from '../fixtures/test'
 import { signIn } from './helpers'
@@ -83,6 +87,44 @@ test.describe('sending an invoice', () => {
     await again.click()
     await expect(page.getByLabel(corrected)).toBeChecked()
     await expect(page.getByLabel('erika@example.com')).not.toBeChecked()
+  })
+
+  // Every release says how the invoice goes out (2026-12-18). "Per Post" releases it and puts
+  // it with the customer in one step: no mail, nothing left to mark.
+  test('releasing "Per Post" puts the invoice with the customer at once', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    const patientId = await seedPatient(request, customerId)
+    const { treatmentId } = await seedTreatment(request, patientId)
+    const { serviceId } = await seedService(request)
+    await request.post(`/api/treatments/${treatmentId}/items`, {
+      data: { kind: 'service', service_id: serviceId, quantity: '1' },
+    })
+    const invoice = (await (
+      await request.post(`/api/treatments/${treatmentId}/invoice`, { data: {} })
+    ).json()) as { id: number }
+
+    await signIn(page, `/treatments/${treatmentId}/invoice/accept`)
+    // The customer has an address, so the page opens on the mail.
+    await expect(page.getByLabel('Per E-Mail', { exact: true })).toBeChecked()
+    await expect(page.getByText('erika@example.com').first()).toBeVisible()
+    await page.getByLabel('Per Post', { exact: true }).check()
+    // On paper: no addresses, no time to send.
+    await expect(page.getByText('erika@example.com')).toHaveCount(0)
+    await expect(page.getByLabel('Gleich versenden')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Rechnung freigeben' }).last().click()
+
+    // Back on the appointment: out to the customer, nothing waiting, nothing to post.
+    await expect(page).toHaveURL(/\/appointments\/\d+/)
+    await expect(page.getByText('Versendet', { exact: true }).first()).toBeVisible()
+    await expect(page.getByText('Nicht versendet', { exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Versenden', exact: true })).toHaveCount(0)
+    const released = await (await request.get(`/api/invoices/${invoice.id}`)).json()
+    expect(released.status).toBe('sent')
+    expect(released.ts_sent_post).not.toBeNull()
+    expect(released.email_queue).toBeNull()
   })
 
   test('a failed mail waits on the dashboard to be retried or removed', async ({

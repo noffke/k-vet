@@ -384,7 +384,14 @@
     "templateFileMissing": "Datei „{{file}}“ fehlt im Vorlagenordner.",
     "title": "Rechnungen",
     "update": "Rechnung aktualisieren",
-    "travelWithoutKm": "{{names}}: bitte erst die Kilometer eintragen — ohne sie kann keine Rechnung erstellt werden."
+    "travelWithoutKm": "{{names}}: bitte erst die Kilometer eintragen — ohne sie kann keine Rechnung erstellt werden.",
+    "deliveryMethod": "Versandweg",
+    "byEmail": "Per E-Mail",
+    "byPost": "Per Post",
+    "byPostAcceptHint": "Die Rechnung wird freigegeben und als per Post versendet vermerkt. Das PDF zum Drucken gibt es am Termin.",
+    "byPostSendHint": "Die Rechnung wird als per Post versendet vermerkt; eine noch wartende E-Mail entfällt.",
+    "sendOut": "Versenden",
+    "sendOutTitle": "Rechnung versenden"
   },
   "pharmacy": {
     "addCode": "Code hinzufügen",

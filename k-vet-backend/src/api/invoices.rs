@@ -104,6 +104,11 @@ pub struct AcceptInvoice {
     /// The email template, by its configured name (`GET /api/email-templates`). It must be
     /// configured and its file in place when an address is given; ignored otherwise.
     pub template: String,
+    /// "Per Post" (2026-12-18): released and recorded as handed over on paper in one step, as
+    /// `mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing
+    /// is queued.
+    #[serde(default)]
+    pub by_post: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -399,7 +404,12 @@ pub async fn accept(
     // Acceptance is the freeze point: from here the treatment's dispenses are append-only — a
     // later change reverses them and books new drafts (FR-020).
     stock::freeze_treatment(&mut transaction, current.treatment_id).await?;
-    let recipients = clean_recipients(body.recipient_emails);
+    // By post, no address: it is on paper the customer gets it.
+    let recipients = if body.by_post {
+        Vec::new()
+    } else {
+        clean_recipients(body.recipient_emails)
+    };
     sqlx::query!(
         "UPDATE invoice
          SET status = 'accepted', ts_accepted = now(), email_recipients = $2
@@ -409,6 +419,11 @@ pub async fn accept(
     )
     .execute(&mut *transaction)
     .await?;
+    if body.by_post {
+        // Released first, then posted — the same two steps as releasing and pressing "Per Post
+        // versendet", in one transaction.
+        mark_posted_in(&mut transaction, id).await?;
+    }
     // Released and queued together, or neither. The mail goes out with the queue's next run;
     // a failure there stays on the queue row and shows on the dashboard (FR-031).
     if !recipients.is_empty() {
@@ -556,6 +571,24 @@ pub async fn mark_posted(
 ) -> AppResult<Json<Invoice>> {
     // Nothing else can observe a letter going into a postbox, so the vet says so here.
     let mut transaction = state.pool.begin().await?;
+    let posted = mark_posted_in(&mut transaction, id).await?;
+    transaction.commit().await?;
+
+    if !posted {
+        // Distinguish "no such invoice" from "wrong stage" — the UI shows different things.
+        load(&state.pool, id).await?;
+        return Err(AppError::Conflict(
+            "only a released invoice that has not been sent can be marked as posted".to_owned(),
+        ));
+    }
+
+    load(&state.pool, id).await.map(Json)
+}
+
+/// Records a released, unsent invoice as handed over on paper, and drops a mail still waiting
+/// for it — on paper it has arrived, and the mail would only bring it a second time. False when
+/// the invoice is not at that stage.
+async fn mark_posted_in(transaction: &mut PgConnection, id: i64) -> AppResult<bool> {
     let updated = sqlx::query_scalar!(
         "UPDATE invoice SET status = 'sent', ts_sent_post = now()
          WHERE id = $1 AND status = 'accepted'
@@ -565,20 +598,9 @@ pub async fn mark_posted(
     .fetch_optional(&mut *transaction)
     .await?;
     if updated.is_some() {
-        // On paper it has arrived; a mail still waiting would only bring it a second time.
-        mail_queue::drop_for_invoice(&mut transaction, id).await?;
+        mail_queue::drop_for_invoice(transaction, id).await?;
     }
-    transaction.commit().await?;
-
-    if updated.is_none() {
-        // Distinguish "no such invoice" from "wrong stage" — the UI shows different things.
-        load(&state.pool, id).await?;
-        return Err(AppError::Conflict(
-            "only a released invoice that has not been sent can be marked as posted".to_owned(),
-        ));
-    }
-
-    load(&state.pool, id).await.map(Json)
+    Ok(updated.is_some())
 }
 
 #[utoipa::path(

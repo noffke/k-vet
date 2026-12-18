@@ -185,8 +185,12 @@ test('a visit is recorded and its invoice accepted', async ({ page, request }) =
   const tooEarly = await request.post(`/api/invoices/${invoice.id}/submit`)
   expect(tooEarly.status()).toBe(409)
 
-  // Posting it is what the vet does with an invoice the customer got on paper.
-  await page.getByRole('button', { name: 'Per Post versendet' }).first().click()
+  // Posting it is what the vet does with an invoice the customer got on paper: "Versenden"
+  // offers the mail again or the post (2026-12-18).
+  await page.getByRole('button', { name: 'Versenden', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Rechnung versenden' })).toBeVisible()
+  await page.getByLabel('Per Post', { exact: true }).check()
+  await page.getByRole('button', { name: 'Per Post versendet' }).click()
   await expect(page.getByText('Versendet', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('Nicht versendet', { exact: true })).toHaveCount(0)
 

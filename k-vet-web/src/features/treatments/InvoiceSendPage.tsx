@@ -4,13 +4,17 @@ import { useTranslation } from 'react-i18next'
 import {
   getGetInvoiceQueryKey,
   getGetTreatmentQueryKey,
+  useGetTreatment,
+  useMarkInvoicePosted,
   useSendInvoice,
 } from '@/api/generated/endpoints'
 import { InvoiceMailForm, useQueuedToast } from '@/features/treatments/InvoiceMailForm'
 import { useGoBack } from '@/lib/trail'
 
 /**
- * Sending a released invoice by e-mail, again or for the first time.
+ * Sending a released invoice by e-mail, again or for the first time — or, while it has not gone
+ * out yet, recording that it went by post instead (2026-12-18; the appointment's own "Per Post
+ * versendet" button made way for the choice on the release page and here).
  *
  * The addresses are chosen here rather than reused silently, because the two reasons to be on
  * this page are that the last send failed and that it went to the wrong place.
@@ -21,6 +25,8 @@ export function InvoiceSendPage() {
   const treatmentId = Number(id)
   const client = useQueryClient()
   const announce = useQueuedToast()
+  // Not gone out yet: it can still go on paper, and the page says "versenden", not "per E-Mail".
+  const unsent = useGetTreatment(treatmentId).data?.invoice?.status === 'accepted'
 
   // Back where the vet came from — the appointment with its animal's tab — rather than piling
   // another entry onto the history.
@@ -37,11 +43,20 @@ export function InvoiceSendPage() {
       },
     },
   })
+  const markPosted = useMarkInvoicePosted({
+    mutation: {
+      onSuccess: async (posted) => {
+        await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(treatmentId) })
+        await client.invalidateQueries({ queryKey: getGetInvoiceQueryKey(posted.id) })
+        await back()
+      },
+    },
+  })
 
   return (
     <InvoiceMailForm
       treatmentId={treatmentId}
-      title={t('invoices.sendTitle')}
+      title={unsent ? t('invoices.sendOutTitle') : t('invoices.sendTitle')}
       submitLabel={t('invoices.send')}
       applies={(status) => status === 'accepted' || status === 'sent' || status === 'submitted'}
       nothingToDo={t('invoices.nothingToSend')}
@@ -57,10 +72,16 @@ export function InvoiceSendPage() {
           ticked: current.length > 0 ? current : stored,
         }
       }}
-      requiresRecipient
+      post={{
+        allowed: (status) => status === 'accepted',
+        preferred: () => false,
+        submitLabel: t('invoices.markPosted'),
+        hint: t('invoices.byPostSendHint'),
+        submit: (invoiceId) => markPosted.mutate({ id: invoiceId }),
+      }}
       failedText={t('invoices.sendFailed')}
-      pending={sendInvoice.isPending}
-      failed={sendInvoice.isError}
+      pending={sendInvoice.isPending || markPosted.isPending}
+      failed={sendInvoice.isError || markPosted.isError}
       submit={(invoiceId, choice) =>
         sendInvoice.mutate({
           id: invoiceId,

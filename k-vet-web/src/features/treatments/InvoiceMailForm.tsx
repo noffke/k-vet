@@ -1,4 +1,4 @@
-import { Mail, TriangleAlert } from 'lucide-react'
+import { Mail, Send, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -113,8 +113,11 @@ interface InvoiceMailFormProps {
     record: Treatment,
     invoice: Invoice | undefined,
   ) => { addresses: string[]; ticked: string[] }
-  /** The button needs an address — not when releasing, which may go without a mail. */
-  requiresRecipient: boolean
+  /**
+   * "Per Post" beside the mail, where the invoice can still go out on paper (2026-12-18): when
+   * releasing it, and when sending one that has not gone out yet. Without it, only the mail.
+   */
+  post?: PostOption
   /** Shown above the buttons: what the action does beyond the mail. */
   notice?: ReactNode
   /** Why the button cannot be used yet; it stays disabled while this is set. */
@@ -125,8 +128,19 @@ interface InvoiceMailFormProps {
   submit: (invoiceId: number, choice: MailChoice) => void
 }
 
+/** How "Per Post" works on a page that offers it. */
+interface PostOption {
+  allowed: (status: InvoiceStatus) => boolean
+  /** Whether the form opens on "Per Post" for this record rather than on the mail. */
+  preferred: (record: Treatment) => boolean
+  submitLabel: string
+  /** What "Per Post" does, said in place of the addresses. */
+  hint: string
+  submit: (invoiceId: number) => void
+}
+
 /**
- * The page that decides where an invoice mail goes — releasing the invoice, or sending it
+ * The page that decides how an invoice goes out — by mail, where, or on paper — releasing the invoice, or sending it
  * again. The two used to be two copies that drifted apart (the typed address trimmed on one,
  * offered to the customer's master data on one, an error shown on the other); what differs
  * between them now comes in as props.
@@ -138,7 +152,7 @@ export function InvoiceMailForm({
   applies,
   nothingToDo,
   offered,
-  requiresRecipient,
+  post,
   notice,
   blocked,
   failedText,
@@ -159,6 +173,7 @@ export function InvoiceMailForm({
   const [confirmSaveEmail, setConfirmSaveEmail] = useState(false)
   const [chosenWhen, setWhen] = useState<When | null>(null)
   const [chosenTemplate, setTemplate] = useState<string | null>(null)
+  const [chosenWay, setWay] = useState<'email' | 'post' | null>(null)
   // Fetched fresh whenever the form opens: whether a template's file is there is the state of
   // the folder now, and a file just put in place should be choosable.
   const emailTemplates = useListEmailTemplates({ query: { staleTime: 0 } })
@@ -193,6 +208,13 @@ export function InvoiceMailForm({
       </div>
     )
   }
+
+  // Every release says how the invoice goes out (2026-12-18): by mail to at least one address,
+  // or on paper. It opens on what the page prefers for this customer — paper when there is no
+  // address to mail to.
+  const postOffered = post?.allowed(current.status) ?? false
+  const byPost =
+    postOffered && (chosenWay ?? (post?.preferred(record) ? 'post' : 'email')) === 'post'
 
   const { addresses, ticked } = offered(record, invoice.data)
   const recipients = chosen ?? ticked
@@ -246,133 +268,175 @@ export function InvoiceMailForm({
     <div className="mx-auto max-w-2xl">
       {header}
 
-      <p className="mt-3 text-sm text-ink-soft">{t('invoices.recipients')}</p>
-
-      <section className="mt-4 flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-        {addresses.length > 0 ? (
-          <fieldset className="flex flex-col gap-1 border-0 p-0">
-            <legend className="text-xs font-semibold text-ink-soft">{t('customers.emails')}</legend>
-            {addresses.map((email) => (
-              <CheckboxField
-                key={email}
-                label={recipientLabel(email)}
-                checked={recipients.includes(email)}
-                onChange={() => toggle(email)}
-              />
-            ))}
-          </fieldset>
-        ) : null}
-        <TextField
-          label={t('invoices.additionalEmail')}
-          type="email"
-          inputMode="email"
-          value={extra}
-          onChange={(event) => setExtra(event.target.value)}
-        />
-      </section>
-
-      {/* When the mail goes out — only when there is one: released today, sent at the time
-          chosen. */}
-      {askTemplate ? (
+      {postOffered ? (
         <fieldset className="mt-4 flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
-          <legend className="text-xs font-semibold text-ink-soft">{t('invoices.template')}</legend>
-          {templates.map((entry) => (
-            <label
-              key={entry.name}
-              className={cn(
-                'flex min-h-11 items-center gap-2 text-sm sm:min-h-9',
-                entry.available ? 'text-ink' : 'text-ink-faint',
-              )}
-            >
-              <input
-                type="radio"
-                name="mail-template"
-                className="size-4 accent-ink"
-                checked={entry.name === template}
-                disabled={!entry.available}
-                onChange={() => setTemplate(entry.name)}
-              />
-              {entry.name}
-              {/* The file is listed in config.toml but not in the templates folder: the
-                  template cannot be used until it is put back. */}
-              {entry.available ? null : (
-                <span className="inline-flex items-center gap-1 text-xs text-danger">
-                  <TriangleAlert
-                    className="size-3.5 shrink-0"
-                    role="img"
-                    aria-label={t('invoices.templateFileMissing', { file: entry.file })}
+          <legend className="text-xs font-semibold text-ink-soft">
+            {t('invoices.deliveryMethod')}
+          </legend>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
+            <input
+              type="radio"
+              name="delivery"
+              className="size-4 accent-ink"
+              checked={!byPost}
+              onChange={() => setWay('email')}
+            />
+            {t('invoices.byEmail')}
+          </label>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
+            <input
+              type="radio"
+              name="delivery"
+              className="size-4 accent-ink"
+              checked={byPost}
+              onChange={() => setWay('post')}
+            />
+            {t('invoices.byPost')}
+          </label>
+        </fieldset>
+      ) : null}
+
+      {byPost ? (
+        <p className="mt-3 text-sm text-ink-soft">{post?.hint}</p>
+      ) : (
+        <>
+          <p className="mt-3 text-sm text-ink-soft">{t('invoices.recipients')}</p>
+
+          <section className="mt-4 flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
+            {addresses.length > 0 ? (
+              <fieldset className="flex flex-col gap-1 border-0 p-0">
+                <legend className="text-xs font-semibold text-ink-soft">
+                  {t('customers.emails')}
+                </legend>
+                {addresses.map((email) => (
+                  <CheckboxField
+                    key={email}
+                    label={recipientLabel(email)}
+                    checked={recipients.includes(email)}
+                    onChange={() => toggle(email)}
                   />
-                  <span aria-hidden>{t('invoices.templateFileMissing', { file: entry.file })}</span>
-                </span>
-              )}
-            </label>
-          ))}
-          {noTemplate ? (
-            <p className="mt-1 text-sm text-danger" role="alert">
-              {t('invoices.noTemplateAvailable')}
-            </p>
-          ) : null}
-        </fieldset>
-      ) : null}
+                ))}
+              </fieldset>
+            ) : null}
+            <TextField
+              label={t('invoices.additionalEmail')}
+              type="email"
+              inputMode="email"
+              value={extra}
+              onChange={(event) => setExtra(event.target.value)}
+            />
+          </section>
 
-      {withMail ? (
-        <fieldset className="mt-4 flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
-          <legend className="text-xs font-semibold text-ink-soft">{t('invoices.sendWhen')}</legend>
-          <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
-            <input
-              type="radio"
-              name="send-when"
-              className="size-4 accent-ink"
-              checked={!when.later}
-              onChange={() => setWhen({ ...when, later: false })}
-            />
-            {t('invoices.sendNow')}
-          </label>
-          <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
-            <input
-              type="radio"
-              name="send-when"
-              className="size-4 accent-ink"
-              checked={when.later}
-              onChange={() => setWhen({ ...when, later: true })}
-            />
-            {t('invoices.sendLater')}
-          </label>
-          {when.later ? (
-            <div className="mt-1 flex flex-wrap items-start gap-3 pl-6">
-              <DateInput
-                label={t('field.date')}
-                value={when.schedule.date}
-                onChange={(date) =>
-                  date && setWhen({ ...when, schedule: { ...when.schedule, date } })
-                }
-                error={pastSchedule ? t('invoices.sendAtPast') : undefined}
-              />
-              <label className="flex flex-col gap-1">
-                <span className="text-xs font-semibold text-ink-soft">
-                  {t('invoices.sendHour')}
-                </span>
-                <select
-                  value={when.schedule.hour}
-                  onChange={(event) =>
-                    setWhen({
-                      ...when,
-                      schedule: { ...when.schedule, hour: Number(event.target.value) },
-                    })
-                  }
-                  className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 sm:min-h-9"
+          {/* When the mail goes out — only when there is one: released today, sent at the time
+          chosen. */}
+          {askTemplate ? (
+            <fieldset className="mt-4 flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+              <legend className="text-xs font-semibold text-ink-soft">
+                {t('invoices.template')}
+              </legend>
+              {templates.map((entry) => (
+                <label
+                  key={entry.name}
+                  className={cn(
+                    'flex min-h-11 items-center gap-2 text-sm sm:min-h-9',
+                    entry.available ? 'text-ink' : 'text-ink-faint',
+                  )}
                 >
-                  {HOURS.map((hour) => (
-                    <option key={hour} value={hour}>
-                      {formatTimeOfDay(`${String(hour).padStart(2, '0')}:00`, locale)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+                  <input
+                    type="radio"
+                    name="mail-template"
+                    className="size-4 accent-ink"
+                    checked={entry.name === template}
+                    disabled={!entry.available}
+                    onChange={() => setTemplate(entry.name)}
+                  />
+                  {entry.name}
+                  {/* The file is listed in config.toml but not in the templates folder: the
+                  template cannot be used until it is put back. */}
+                  {entry.available ? null : (
+                    <span className="inline-flex items-center gap-1 text-xs text-danger">
+                      <TriangleAlert
+                        className="size-3.5 shrink-0"
+                        role="img"
+                        aria-label={t('invoices.templateFileMissing', { file: entry.file })}
+                      />
+                      <span aria-hidden>
+                        {t('invoices.templateFileMissing', { file: entry.file })}
+                      </span>
+                    </span>
+                  )}
+                </label>
+              ))}
+              {noTemplate ? (
+                <p className="mt-1 text-sm text-danger" role="alert">
+                  {t('invoices.noTemplateAvailable')}
+                </p>
+              ) : null}
+            </fieldset>
           ) : null}
-        </fieldset>
-      ) : null}
+
+          {withMail ? (
+            <fieldset className="mt-4 flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+              <legend className="text-xs font-semibold text-ink-soft">
+                {t('invoices.sendWhen')}
+              </legend>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
+                <input
+                  type="radio"
+                  name="send-when"
+                  className="size-4 accent-ink"
+                  checked={!when.later}
+                  onChange={() => setWhen({ ...when, later: false })}
+                />
+                {t('invoices.sendNow')}
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
+                <input
+                  type="radio"
+                  name="send-when"
+                  className="size-4 accent-ink"
+                  checked={when.later}
+                  onChange={() => setWhen({ ...when, later: true })}
+                />
+                {t('invoices.sendLater')}
+              </label>
+              {when.later ? (
+                <div className="mt-1 flex flex-wrap items-start gap-3 pl-6">
+                  <DateInput
+                    label={t('field.date')}
+                    value={when.schedule.date}
+                    onChange={(date) =>
+                      date && setWhen({ ...when, schedule: { ...when.schedule, date } })
+                    }
+                    error={pastSchedule ? t('invoices.sendAtPast') : undefined}
+                  />
+                  <label className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold text-ink-soft">
+                      {t('invoices.sendHour')}
+                    </span>
+                    <select
+                      value={when.schedule.hour}
+                      onChange={(event) =>
+                        setWhen({
+                          ...when,
+                          schedule: { ...when.schedule, hour: Number(event.target.value) },
+                        })
+                      }
+                      className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 sm:min-h-9"
+                    >
+                      {HOURS.map((hour) => (
+                        <option key={hour} value={hour}>
+                          {formatTimeOfDay(`${String(hour).padStart(2, '0')}:00`, locale)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              ) : null}
+            </fieldset>
+          ) : null}
+        </>
+      )}
 
       {notice}
 
@@ -401,15 +465,16 @@ export function InvoiceMailForm({
         <Button
           variant="primary"
           disabled={
-            pending ||
-            Boolean(blocked) ||
-            (requiresRecipient && !withMail) ||
-            (withMail && (pastSchedule || noTemplate))
+            pending || Boolean(blocked) || (!byPost && (!withMail || pastSchedule || noTemplate))
           }
-          onClick={() => (isNewAddress ? setConfirmSaveEmail(true) : go())}
+          onClick={() => {
+            if (byPost) post?.submit(current.id)
+            else if (isNewAddress) setConfirmSaveEmail(true)
+            else go()
+          }}
         >
-          <Mail className="size-4" />
-          {submitLabel}
+          {byPost ? <Send className="size-4" /> : <Mail className="size-4" />}
+          {byPost ? post?.submitLabel : submitLabel}
         </Button>
       </div>
 

@@ -160,12 +160,15 @@ invoice must have reached the customer before it can be handed to bookkeeping �
 precondition of Submitted, which is why one status column suffices.
 
 An invoice reaches the customer by one of two routes, and both are recorded with their own
-timestamp:
+timestamp. Releasing it says which (2026-12-18): "Per E-Mail" to at least one address, or "Per
+Post" — the default when the customer has no address. There is no release that goes nowhere.
 
 * by email — the timestamp is written only after the mail server accepted the message. No
   request talks to the mail server: accepting the invoice with addresses ticked, or sending it
   again from the treatment page (to addresses chosen at that moment — the last send may have gone
-  to the wrong one, or to none at all), puts the mail in a queue. Every five minutes the queue is
+  to the wrong one, or to none at all; the customer's addresses as they are now start ticked, so
+  an address corrected after a bounce is the one used, while the last one stays listed,
+  unticked — 2026-12-18), puts the mail in a queue. Every five minutes the queue is
   worked through; a failure is kept with the mail server's own words and tried again on every
   run until six hours after the first failure, then given up — at once when the mail server
   refused for good (a 5xx answer, an address it does not take). One waiting mail per invoice:
@@ -183,8 +186,11 @@ timestamp:
   chosen for a mail already waiting — its schedule, or "Gleich" when it is due with the next
   run. Every request carries the time — "Gleich" is now — and a time already past simply means
   the next run.
-* by post — nothing else can observe a letter going into a postbox, so the vet marks it by hand.
-  Only an Accepted invoice can be marked as posted.
+* by post — nothing else can observe a letter going into a postbox, so the vet says so. "Per
+  Post" on release releases the invoice and marks it posted in one step. An invoice released by
+  email that has not gone out (its mail waiting or failed) can still be marked posted: the
+  treatment page's "Versenden" offers mail or post, and the invoices list keeps its own
+  button. Only an Accepted invoice can be marked as posted.
 
 ## Preisauskunft (price quote)
 A caller asks what a treatment would cost. The Preisauskunft page puts the positions together — drugs, services, Behandlungsgruppen (expanded into their positions) — with quantity, factor and, for Wegegeld, kilometres, and shows the gross total to tell the caller, with net and VAT per rate underneath.

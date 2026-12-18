@@ -5555,6 +5555,10 @@
           "template": {
             "type": "string",
             "description": "The email template, by its configured name (`GET /api/email-templates`). It must be\nconfigured and its file in place when an address is given; ignored otherwise."
+          },
+          "by_post": {
+            "type": "boolean",
+            "description": "\"Per Post\" (2026-12-18): released and recorded as handed over on paper in one step, as\n`mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing\nis queued."
           }
         }
       },

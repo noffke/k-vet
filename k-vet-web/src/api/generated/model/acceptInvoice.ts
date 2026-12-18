@@ -20,4 +20,10 @@ export interface AcceptInvoice {
      * configured and its file in place when an address is given; ignored otherwise.
      */
   template: string;
+  /**
+     * "Per Post" (2026-12-18): released and recorded as handed over on paper in one step, as
+     * `mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing
+     * is queued.
+     */
+  by_post?: boolean;
 }
