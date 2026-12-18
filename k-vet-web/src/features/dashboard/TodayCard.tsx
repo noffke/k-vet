@@ -19,6 +19,9 @@ import { cn } from '@/lib/utils'
  * Today's appointments, in time order, the ones already over included: each opens its
  * appointment, and carries the address with the drive there in Google Maps — the Maps app on
  * the phone. The chips are the ones Termine shows, so today's work not yet billed says so here.
+ *
+ * Only on a day with appointments (2026-12-18): a box saying there are none took the top of the
+ * page from what does need doing. Nor while the list loads, or a free day would flash it up.
  */
 export function TodayCard({ className }: { className?: string }) {
   const { t } = useTranslation()
@@ -27,21 +30,17 @@ export function TodayCard({ className }: { className?: string }) {
   // Fifty is far more than a practice day holds — the list's own default would be a hundred.
   const appointments = useListAppointments({ when: 'today', limit: 50 })
   const rows = appointments.data ?? []
+  if (rows.length === 0) return null
 
   return (
     <section className={cn('rounded-card border border-line bg-surface p-4', className)}>
       <h2 className="eyebrow flex items-center gap-1.5">
         <CalendarDays className="size-3.5" />
         {t('dashboard.today')}
-        {rows.length > 0 ? (
-          <span className="numeric ml-auto rounded-full bg-cream-soft px-2 py-0.5 text-xs font-bold text-ink-soft">
-            {rows.length}
-          </span>
-        ) : null}
+        <span className="numeric ml-auto rounded-full bg-cream-soft px-2 py-0.5 text-xs font-bold text-ink-soft">
+          {rows.length}
+        </span>
       </h2>
-      {appointments.isSuccess && rows.length === 0 ? (
-        <p className="mt-2 text-sm text-ink-faint">{t('dashboard.noAppointmentsToday')}</p>
-      ) : null}
       <ul className="mt-1 flex flex-col divide-y divide-line">
         {rows.map((row) => {
           const destination = visitDestination(row.address, defaultCountry)

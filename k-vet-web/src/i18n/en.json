@@ -518,7 +518,6 @@
     "toOrderBy": "by {{date}}",
     "lowStock": "Below minimum stock",
     "lowStockRow": "Stock {{stock}} · at least {{min}}",
-    "noAppointmentsToday": "No appointments today",
     "noMailQueued": "No mail scheduled",
     "pendingInvoices": "Invoices for bookkeeping",
     "pendingInvoicesHint": "accepted, not yet submitted",

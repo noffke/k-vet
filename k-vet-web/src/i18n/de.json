@@ -518,7 +518,6 @@
     "toOrderBy": "zum {{date}}",
     "lowStock": "Unter Mindestbestand",
     "lowStockRow": "Bestand {{stock}} · mindestens {{min}}",
-    "noAppointmentsToday": "Heute keine Termine",
     "noMailQueued": "Keine E-Mail geplant",
     "pendingInvoices": "Rechnungen für die Buchhaltung",
     "pendingInvoicesHint": "freigegeben, noch nicht übergeben",

@@ -237,25 +237,23 @@ describe('DashboardPage', () => {
   it('says once that nothing is waiting', () => {
     show(dashboard())
     expect(screen.getByText('Alles erledigt — nichts wartet.')).toBeInTheDocument()
-    // Only the day's appointments, which are always there.
-    expect(
-      screen.queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(['Heute'])
+    // Not even "Heute": a day without appointments leaves its box out (2026-12-18).
+    expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
   })
 
   it('shows neither sections nor "all done" while it loads', () => {
     show(undefined)
     expect(screen.queryByText('Alles erledigt — nichts wartet.')).not.toBeInTheDocument()
-    expect(
-      screen.queryAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
-    ).toEqual(['Heute'])
+    expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
   })
 
-  // Today's appointments, each a link to it, with the chips Termine shows.
-  it("lists today's appointments, or says there are none", () => {
+  // Today's appointments, each a link to it, with the chips Termine shows; a day without any
+  // has no box at all (2026-12-18).
+  it("lists today's appointments, and leaves the box out on a day without any", () => {
     today.data = []
-    show(dashboard())
-    expect(screen.getByText('Heute keine Termine')).toBeInTheDocument()
+    const { unmount } = show(dashboard())
+    expect(screen.queryByRole('heading', { name: /Heute/ })).not.toBeInTheDocument()
+    unmount()
     today.data = [
       {
         id: 3,
@@ -279,6 +277,7 @@ describe('DashboardPage', () => {
       } as Appointment,
     ]
     show(dashboard())
+    expect(screen.getByRole('heading', { name: /Heute/ })).toBeInTheDocument()
     expect(screen.getByText('Erika Mustermann')).toBeInTheDocument()
     expect(screen.getByText('Musterweg 5, 12345 Musterstadt')).toBeInTheDocument()
     expect(screen.getByText('Nicht abgerechnet')).toBeInTheDocument()
