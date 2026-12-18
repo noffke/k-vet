@@ -45,12 +45,16 @@ export function InvoiceSendPage() {
       submitLabel={t('invoices.send')}
       applies={(status) => status === 'accepted' || status === 'sent' || status === 'submitted'}
       nothingToDo={t('invoices.nothingToSend')}
-      // Where it went last time, or the customer's addresses when it has never gone anywhere.
+      // The customer's addresses as they are now, ticked: the usual reason to send again is a
+      // mail that bounced and an address corrected since (2026-12-18). Where it went last time
+      // stays listed, unticked, if no longer on the record — and is ticked only when the
+      // customer has no address at all, so a typed one never kept can still be used again.
       offered={(record, invoice) => {
         const stored = invoice?.email_recipients ?? []
+        const current = record.customer_emails
         return {
-          addresses: [...new Set([...record.customer_emails, ...stored])],
-          ticked: stored.length > 0 ? stored : record.customer_emails,
+          addresses: [...new Set([...current, ...stored])],
+          ticked: current.length > 0 ? current : stored,
         }
       }}
       requiresRecipient

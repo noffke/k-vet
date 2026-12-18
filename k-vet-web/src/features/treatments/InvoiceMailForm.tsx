@@ -148,7 +148,9 @@ export function InvoiceMailForm({
 }: InvoiceMailFormProps) {
   const { t } = useTranslation()
   const { locale } = useLocaleFormat()
-  const treatment = useGetTreatment(treatmentId)
+  // Fetched fresh whenever the form opens: the customer's addresses are the master data as it
+  // is now, and the appointment's copy may be from before the vet corrected one (2026-12-18).
+  const treatment = useGetTreatment(treatmentId, { query: { staleTime: 0 } })
   const invoiceId = treatment.data?.invoice?.id
   const invoice = useGetInvoice(invoiceId ?? 0, { query: { enabled: Boolean(invoiceId) } })
   const recipientLabel = useRecipientLabel(treatment.data?.customer_id)

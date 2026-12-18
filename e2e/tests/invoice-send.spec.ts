@@ -1,4 +1,9 @@
-import { clearPendingInvoices, seedAcceptedInvoice, seedFailedMail } from '../fixtures/seed'
+import {
+  clearPendingInvoices,
+  markEmailed,
+  seedAcceptedInvoice,
+  seedFailedMail,
+} from '../fixtures/seed'
 import { expect, test } from '../fixtures/test'
 import { signIn } from './helpers'
 
@@ -43,6 +48,41 @@ test.describe('sending an invoice', () => {
     await dialog.getByRole('button', { name: 'Nur diesmal verwenden' }).click()
 
     await expect(page.getByText(`E-Mail an erika@example.com, ${address} wartet`)).toBeVisible()
+  })
+
+  // The mail bounced; the vet asks for the right address, corrects it on the customer's record
+  // and sends again — to the corrected one, not to where it bounced from (2026-12-18).
+  test('sending again ticks the corrected address, not the one it went to', async ({
+    page,
+    request,
+  }) => {
+    const invoice = await seedAcceptedInvoice(request)
+    const sent = await request.post(`/api/invoices/${invoice.invoiceId}/send`, {
+      data: {
+        recipient_emails: ['erika@example.com'],
+        send_at: new Date().toISOString(),
+        template: 'Standard',
+      },
+    })
+    expect(sent.ok()).toBe(true)
+    await markEmailed(invoice.invoiceId, 'erika@example.com', 'Standard')
+
+    // The appointment is open, with its copy of the customer's addresses, while the address is
+    // corrected on the customer's record.
+    await signIn(page, `/treatments/${invoice.treatmentId}`)
+    const again = page.getByRole('button', { name: 'E-Mail senden', exact: true })
+    await expect(again).toBeVisible()
+    const treatment = await (await request.get(`/api/treatments/${invoice.treatmentId}`)).json()
+    const customer = await (await request.get(`/api/customers/${treatment.customer_id}`)).json()
+    const corrected = `korrigiert-${invoice.invoiceId}@example.com`
+    const patched = await request.patch(`/api/customer-emails/${customer.emails[0].id}`, {
+      data: { email: corrected },
+    })
+    expect(patched.ok()).toBe(true)
+
+    await again.click()
+    await expect(page.getByLabel(corrected)).toBeChecked()
+    await expect(page.getByLabel('erika@example.com')).not.toBeChecked()
   })
 
   test('a failed mail waits on the dashboard to be retried or removed', async ({
