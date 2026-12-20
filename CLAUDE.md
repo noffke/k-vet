@@ -180,7 +180,9 @@ is pure and unit-tested, including path-traversal refusal).
   the app rather than stopping the start.
 - `src/jobs/mod.rs` — in-process scheduler: nightly at 03:00 rebuild picker weights and delete
   abandoned drafts (an undated appointment only when nothing at all was entered: stubs are the
-  vet's to-do list), monthly sweep of unreferenced attachments; every five minutes the invoice
+  vet's to-do list), archive customers whose animals have all died (`[customers]
+  archive_after_death_days`, off unless set; `customer.archived_for_death` makes each death
+  count once), monthly sweep of unreferenced attachments; every five minutes the invoice
   mail queue (`send_queued_mail`). Each job is a plain async function so tests call it directly
   (`TestApp::state`; `common::MailServer` is a fake SMTP server that can refuse).
 - `src/api/price_quotes.rs` — Preisauskünfte (migration `0032`): a quote is a draft until it has

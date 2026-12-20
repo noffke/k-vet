@@ -81,6 +81,27 @@ pub struct Config {
     /// Optional: the appointments as a calendar on a phone (CalDAV at `/dav`); off without it.
     #[serde(default)]
     pub dav: DavConfig,
+    /// Optional: archiving customers whose animals have all died; off without it.
+    #[serde(default)]
+    pub customers: CustomersConfig,
+}
+
+/// What happens to customers by themselves (2026-12-20).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CustomersConfig {
+    /// Days after the last of a customer's animals died until the customer is archived. Unset,
+    /// or 0, archives nobody: there is deliberately no default, so an existing installation
+    /// keeps its customers as they are until the operator decides.
+    #[serde(default)]
+    pub archive_after_death_days: Option<u32>,
+}
+
+impl CustomersConfig {
+    /// The delay when automatic archiving is on.
+    pub fn archive_delay(&self) -> Option<u32> {
+        self.archive_after_death_days.filter(|days| *days > 0)
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -713,6 +734,21 @@ mod tests {
 
         let raw = format!("{MINIMAL}\n[maps]\napi_key = \"  \"\n");
         assert!(!parse(&raw).expect("a blank key parses").maps.enabled());
+    }
+
+    #[test]
+    fn customers_are_archived_only_when_the_delay_is_set() {
+        let config = parse(MINIMAL).expect("a configuration without [customers] still loads");
+        assert_eq!(config.customers.archive_after_death_days, None);
+        assert_eq!(config.customers.archive_delay(), None, "no default: off");
+
+        let raw = format!("{MINIMAL}\n[customers]\narchive_after_death_days = 7\n");
+        let config = parse(&raw).expect("[customers] parses");
+        assert_eq!(config.customers.archive_delay(), Some(7));
+
+        let raw = format!("{MINIMAL}\n[customers]\narchive_after_death_days = 0\n");
+        let config = parse(&raw).expect("0 parses");
+        assert_eq!(config.customers.archive_delay(), None, "0 is off as well");
     }
 
     #[test]

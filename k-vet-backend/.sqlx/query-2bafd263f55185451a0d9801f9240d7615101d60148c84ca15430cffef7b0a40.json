@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH last_death AS (\n             SELECT customer_id, max(date_of_death) AS died\n               FROM patient\n              WHERE customer_id IS NOT NULL AND NOT draft\n              GROUP BY customer_id\n             HAVING bool_and(date_of_death IS NOT NULL)\n         )\n         UPDATE customer\n            SET archived = true, archived_for_death = last_death.died\n           FROM last_death\n          WHERE customer.id = last_death.customer_id\n            AND NOT customer.draft\n            AND NOT customer.archived\n            AND last_death.died <= $1\n            AND customer.archived_for_death IS DISTINCT FROM last_death.died",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2bafd263f55185451a0d9801f9240d7615101d60148c84ca15430cffef7b0a40"
+}

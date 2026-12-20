@@ -326,3 +326,21 @@ past_days = 90
 # de-DE: Zeitzone der Praxis — was eine Uhrzeit ohne Zeitzone vom Handy meint.
 # en-US: The practice's time zone — what a time from the phone without one means.
 time_zone = "Europe/Berlin"
+
+# ── Kunden / Customers ────────────────────────────────────────────────────────
+[customers]
+
+# de-DE: Kunden, deren Tiere alle verstorben sind, werden so viele Tage nach
+#        dem letzten Todestag nachts archiviert: Sie verschwinden aus der
+#        Kundenauswahl und vom Adressbuch des Handys, "Archivierte anzeigen"
+#        findet sie weiterhin. Wer einen solchen Kunden wieder aus dem Archiv
+#        holt, behält ihn draußen, bis ein weiteres Tier stirbt. Weglassen
+#        oder 0 = niemand wird automatisch archiviert; beim ersten Lauf
+#        werden auch alle älteren Fälle archiviert.
+# en-US: Customers whose animals have all died are archived at night this
+#        many days after the last death: they drop out of the customer picker
+#        and off the phone's address book, "Show archived" still finds them.
+#        Taking such a customer out of the archive again keeps them out until
+#        another animal dies. Left out or 0 = nobody is archived by itself;
+#        the first run also archives all older cases.
+archive_after_death_days = 7

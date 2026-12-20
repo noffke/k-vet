@@ -4,6 +4,8 @@
 //!   * the picker's usage weights, rebuilt nightly from what was actually billed
 //!   * drafts that were opened by accident and never filled in, dropped after a day
 //!   * uploaded files nothing points at any more, swept once a month
+//!   * customers whose animals have all died, archived some days after the last death — only
+//!     when `[customers] archive_after_death_days` says how many
 //!
 //! And every five minutes, the invoice mail that is waiting to go out (`api::mail_queue`).
 //!
@@ -12,7 +14,7 @@
 
 use std::time::Duration;
 
-use chrono::{Datelike, Local, NaiveTime, TimeDelta};
+use chrono::{Datelike, Days, Local, NaiveTime, TimeDelta};
 use sqlx::PgPool;
 use tokio::task::JoinHandle;
 
@@ -410,6 +412,43 @@ pub fn spawn_mail_queue(state: AppState) -> JoinHandle<()> {
     })
 }
 
+/// Archives every customer whose animals have all died, `days` after the last death
+/// (2026-12-20); returns how many. Only complete customers with at least one animal, every animal
+/// that is not a draft with a date of death; an animal archived alive keeps its customer. Each
+/// death is acted on once (`customer.archived_for_death`): a customer the vet took out of the
+/// archive again stays out until another animal dies. 0 days archives nobody.
+pub async fn archive_bereaved_customers(pool: &PgPool, days: u32) -> AppResult<u64> {
+    if days == 0 {
+        return Ok(0);
+    }
+    let today = Local::now().date_naive();
+    let Some(cutoff) = today.checked_sub_days(Days::new(u64::from(days))) else {
+        return Ok(0);
+    };
+    let archived = sqlx::query!(
+        "WITH last_death AS (
+             SELECT customer_id, max(date_of_death) AS died
+               FROM patient
+              WHERE customer_id IS NOT NULL AND NOT draft
+              GROUP BY customer_id
+             HAVING bool_and(date_of_death IS NOT NULL)
+         )
+         UPDATE customer
+            SET archived = true, archived_for_death = last_death.died
+           FROM last_death
+          WHERE customer.id = last_death.customer_id
+            AND NOT customer.draft
+            AND NOT customer.archived
+            AND last_death.died <= $1
+            AND customer.archived_for_death IS DISTINCT FROM last_death.died",
+        cutoff,
+    )
+    .execute(pool)
+    .await?
+    .rows_affected();
+    Ok(archived)
+}
+
 /// Runs the nightly chores at 03:00 local time, and the orphan sweep on the first of the
 /// month. A failing job logs and leaves the schedule intact.
 pub fn spawn(state: AppState) -> JoinHandle<()> {
@@ -429,6 +468,14 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
                 }
                 Ok(_) => tracing::debug!("no abandoned drafts"),
                 Err(error) => tracing::error!(%error, "cleaning up drafts failed"),
+            }
+
+            if let Some(days) = state.config.customers.archive_delay() {
+                match archive_bereaved_customers(&state.pool, days).await {
+                    Ok(0) => tracing::debug!("no customer to archive"),
+                    Ok(count) => tracing::info!(count, "customers whose animals all died archived"),
+                    Err(error) => tracing::error!(%error, "archiving customers failed"),
+                }
             }
 
             if Local::now().day() == 1 {

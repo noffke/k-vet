@@ -471,8 +471,17 @@ pub async fn unarchive(
 }
 
 async fn set_archived(state: &AppState, id: i64, archived: bool) -> AppResult<Json<Customer>> {
+    // Taken out of the archive by the vet: the deaths so far are dealt with, so the nightly
+    // job (`jobs::archive_bereaved_customers`) does not put the customer back — only a later
+    // death does.
     let updated = sqlx::query!(
-        "UPDATE customer SET archived = $2 WHERE id = $1",
+        "UPDATE customer
+            SET archived = $2,
+                archived_for_death = CASE WHEN $2 THEN archived_for_death
+                                          ELSE (SELECT max(date_of_death) FROM patient
+                                                 WHERE customer_id = $1 AND NOT draft)
+                                     END
+          WHERE id = $1",
         id,
         archived
     )

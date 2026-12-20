@@ -327,3 +327,154 @@ fn png_with(r: u8, g: u8, b: u8) -> Vec<u8> {
         .expect("encodes png");
     bytes
 }
+
+/// The day `days_ago` days back, in the practice's time zone as the job counts.
+fn days_ago(days: u64) -> chrono::NaiveDate {
+    chrono::Local::now().date_naive() - chrono::Days::new(days)
+}
+
+/// Records the animal's death `days` days back, archiving it as the app does.
+async fn died(pool: &PgPool, patient_id: i64, days: u64) {
+    sqlx::query("UPDATE patient SET date_of_death = $2, archived = true WHERE id = $1")
+        .bind(patient_id)
+        .bind(days_ago(days))
+        .execute(pool)
+        .await
+        .expect("death");
+}
+
+async fn customer_archived(pool: &PgPool, customer_id: i64) -> bool {
+    sqlx::query_scalar("SELECT archived FROM customer WHERE id = $1")
+        .bind(customer_id)
+        .fetch_one(pool)
+        .await
+        .expect("customer")
+}
+
+/// A customer whose animals have all died is archived the set number of days after the last
+/// death (2026-12-20) — not before, not while one animal lives, and not without animals.
+#[tokio::test]
+async fn customers_whose_animals_all_died_are_archived_after_the_delay() {
+    let db = common::database().await;
+    let pool = db.pool();
+
+    // Both dead, the last one eight days ago: archived.
+    let bereaved = common::seed_customer(&pool).await;
+    died(&pool, common::seed_patient(&pool, bereaved).await, 20).await;
+    died(&pool, common::seed_patient(&pool, bereaved).await, 8).await;
+    // An animal never finished (a draft) does not keep its customer.
+    let with_draft = common::seed_customer(&pool).await;
+    died(&pool, common::seed_patient(&pool, with_draft).await, 30).await;
+    sqlx::query("INSERT INTO patient (customer_id) VALUES ($1)")
+        .bind(with_draft)
+        .execute(&pool)
+        .await
+        .expect("draft animal");
+    // The last death only six days ago: not yet.
+    let recent = common::seed_customer(&pool).await;
+    died(&pool, common::seed_patient(&pool, recent).await, 6).await;
+    // One animal still alive — archived alive too, given away say: the customer stays.
+    let one_alive = common::seed_customer(&pool).await;
+    died(&pool, common::seed_patient(&pool, one_alive).await, 30).await;
+    let given_away = common::seed_patient(&pool, one_alive).await;
+    sqlx::query("UPDATE patient SET archived = true WHERE id = $1")
+        .bind(given_away)
+        .execute(&pool)
+        .await
+        .expect("archived alive");
+    // No animals at all: nothing died.
+    let without = common::seed_customer(&pool).await;
+
+    assert_eq!(
+        jobs::archive_bereaved_customers(&pool, 0)
+            .await
+            .expect("job"),
+        0,
+        "0 days archives nobody"
+    );
+    assert!(!customer_archived(&pool, bereaved).await);
+
+    let archived = jobs::archive_bereaved_customers(&pool, 7)
+        .await
+        .expect("job");
+    assert_eq!(archived, 2);
+    assert!(customer_archived(&pool, bereaved).await);
+    assert!(customer_archived(&pool, with_draft).await);
+    assert!(!customer_archived(&pool, recent).await);
+    assert!(!customer_archived(&pool, one_alive).await);
+    assert!(!customer_archived(&pool, without).await);
+    let marked: Option<chrono::NaiveDate> =
+        sqlx::query_scalar("SELECT archived_for_death FROM customer WHERE id = $1")
+            .bind(bereaved)
+            .fetch_one(&pool)
+            .await
+            .expect("marker");
+    assert_eq!(marked, Some(days_ago(8)), "the last death it acted on");
+
+    assert_eq!(
+        jobs::archive_bereaved_customers(&pool, 7)
+            .await
+            .expect("job"),
+        0,
+        "a second night changes nothing"
+    );
+}
+
+/// The vet may take such a customer out of the archive again — a new animal is coming, say.
+/// The job leaves them out, until another of their animals dies.
+#[tokio::test]
+async fn a_customer_taken_out_of_the_archive_stays_out_until_another_animal_dies() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+
+    let customer = common::seed_customer(&pool).await;
+    died(&pool, common::seed_patient(&pool, customer).await, 10).await;
+    jobs::archive_bereaved_customers(&pool, 7)
+        .await
+        .expect("job");
+    assert!(customer_archived(&pool, customer).await);
+
+    let out = app
+        .post_empty(&format!("/api/customers/{customer}/unarchive"))
+        .await;
+    assert_eq!(out.status, axum::http::StatusCode::OK);
+    jobs::archive_bereaved_customers(&pool, 7)
+        .await
+        .expect("job");
+    assert!(
+        !customer_archived(&pool, customer).await,
+        "the vet's decision stands"
+    );
+
+    // The new animal dies too.
+    died(&pool, common::seed_patient(&pool, customer).await, 8).await;
+    jobs::archive_bereaved_customers(&pool, 7)
+        .await
+        .expect("job");
+    assert!(
+        customer_archived(&pool, customer).await,
+        "a later death archives again"
+    );
+}
+
+/// A customer the vet took out of the archive by hand, before the job ever ran — the backlog
+/// of old data — is left alone too.
+#[tokio::test]
+async fn a_customer_taken_out_of_the_archive_by_hand_is_left_alone() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+
+    let customer = common::seed_customer(&pool).await;
+    died(&pool, common::seed_patient(&pool, customer).await, 400).await;
+    app.post_empty(&format!("/api/customers/{customer}/archive"))
+        .await;
+    app.post_empty(&format!("/api/customers/{customer}/unarchive"))
+        .await;
+
+    jobs::archive_bereaved_customers(&pool, 7)
+        .await
+        .expect("job");
+    assert!(!customer_archived(&pool, customer).await);
+}
