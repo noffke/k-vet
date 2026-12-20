@@ -4,14 +4,18 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   getDownloadAttachmentUrl,
+  getGetInvoiceQueryKey,
   getGetPatientTreatmentQueryKey,
   getGetTreatmentQueryKey,
   getListPatientTreatmentFilesQueryKey,
+  useGetInvoice,
   useGetPatientTreatment,
+  useGetTreatment,
   useListPatientTreatmentFiles,
   usePatchPatientTreatment,
 } from '@/api/generated/endpoints'
 import type { PatientTreatment, TextBlock } from '@/api/generated/model'
+import { FileDeleteButton } from '@/components/FileDeleteButton'
 import { TextBlockPicker } from '@/components/TextBlockPicker'
 import { Button } from '@/components/ui/button'
 import { RichTextField, type RichTextHandle } from '@/components/ui/richtext'
@@ -56,6 +60,12 @@ export function AnimalRecord({
   const record = useGetPatientTreatment(recordId)
   const files = useListPatientTreatmentFiles(recordId)
   const treatmentId = record.data?.treatment_id
+  // The invoice mail still waiting, and which of these files it is to carry: deleting one of
+  // them is said in the question.
+  const treatment = useGetTreatment(treatmentId ?? 0, { query: { enabled: Boolean(treatmentId) } })
+  const invoiceId = treatment.data?.invoice?.id
+  const invoice = useGetInvoice(invoiceId ?? 0, { query: { enabled: Boolean(invoiceId) } })
+  const waitingWith = invoice.data?.email_queue?.attachment_ids ?? []
   const patchRecord = usePatchPatientTreatment()
 
   const autoSave = useAutoSave<PatientTreatment>({
@@ -178,7 +188,7 @@ export function AnimalRecord({
           {(files.data ?? []).map((file) => (
             <li
               key={file.id}
-              className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface px-3 py-2 text-sm"
+              className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface py-1 pr-1 pl-3 text-sm"
             >
               {/* A new tab, so opening a scan does not navigate away from the record the vet
                   is in the middle of writing. */}
@@ -186,11 +196,28 @@ export function AnimalRecord({
                 href={getDownloadAttachmentUrl(file.id)}
                 target="_blank"
                 rel="noreferrer"
-                className="text-rust hover:underline"
+                className="min-w-0 text-rust [overflow-wrap:anywhere] hover:underline"
               >
                 {file.orig_name}
               </a>
-              <span className="numeric text-xs text-ink-faint">{date(file.created_at)}</span>
+              <span className="flex shrink-0 items-center gap-1">
+                <span className="numeric text-xs text-ink-faint">{date(file.created_at)}</span>
+                <FileDeleteButton
+                  attachmentId={file.id}
+                  name={file.orig_name}
+                  waitingWithMail={waitingWith.includes(file.id)}
+                  onDeleted={async () => {
+                    await client.invalidateQueries({
+                      queryKey: getListPatientTreatmentFilesQueryKey(recordId),
+                    })
+                    if (invoiceId) {
+                      await client.invalidateQueries({
+                        queryKey: getGetInvoiceQueryKey(invoiceId),
+                      })
+                    }
+                  }}
+                />
+              </span>
             </li>
           ))}
           {(files.data ?? []).length === 0 ? (

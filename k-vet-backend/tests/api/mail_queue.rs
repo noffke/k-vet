@@ -779,6 +779,40 @@ async fn the_appointments_documents_go_with_the_invoice() {
     );
 }
 
+/// A document deleted while the mail waits with it no longer goes: the mail goes without it.
+#[tokio::test]
+async fn a_deleted_document_leaves_the_waiting_mail() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let invoice_id = written_invoice(&app, &pool).await;
+    let lab = visit_document(
+        &app,
+        &pool,
+        invoice_id,
+        "Laborbefund.pdf",
+        b"%PDF-1.7 Befund",
+    )
+    .await;
+    let released = app
+        .post(
+            &format!("/api/invoices/{invoice_id}/accept"),
+            json!({
+                "recipient_emails": ["kundin@example.com"],
+                "send_at": Utc::now() + chrono::TimeDelta::hours(2),
+                "template": "Standard",
+                "attachment_ids": [lab],
+            }),
+        )
+        .await;
+    assert_eq!(released.status, StatusCode::OK);
+
+    let deleted = app.delete(&format!("/api/attachments/{lab}")).await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    let waiting = invoice(&app, invoice_id).await;
+    assert_eq!(waiting["email_queue"]["attachment_ids"], json!([]));
+}
+
 /// Only a file of this appointment can go with its invoice — not another visit's, not the
 /// animal's general files. The release is refused whole: nothing is released or queued.
 #[tokio::test]

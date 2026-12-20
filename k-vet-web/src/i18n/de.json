@@ -232,7 +232,11 @@
     "newEntryTitle": "Neues Tier",
     "photo": "Foto",
     "title": "Patienten",
-    "treatments": "Behandlungen"
+    "treatments": "Behandlungen",
+    "deleteFile": "„{{name}}“ löschen",
+    "deleteFileTitle": "Datei löschen",
+    "deleteFileConfirm": "„{{name}}“ löschen? Die Datei wird endgültig entfernt.",
+    "deleteFileLeavesMail": "Die wartende Rechnungs-E-Mail geht dann ohne sie."
   },
   "appointment": {
     "customerLocked": "Für diesen Termin ist schon etwas erfasst — der Kunde lässt sich nicht mehr ändern."

@@ -251,3 +251,98 @@ async fn an_upload_over_the_limit_is_too_large() {
 
     assert_eq!(response.status, StatusCode::PAYLOAD_TOO_LARGE);
 }
+
+/// A file the vet attached to an animal can be deleted (2026-12-20): the row goes, and with it
+/// the stored content — unless the same bytes hang elsewhere too, which keep theirs.
+#[tokio::test]
+async fn a_file_of_an_animal_can_be_deleted() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let customer_id = common::seed_customer(&pool).await;
+    let patient_id = common::seed_patient(&pool, customer_id).await;
+    let patient = patient_id.to_string();
+    let file = |name: &'static str, content: Vec<u8>| {
+        let app = &app;
+        let patient = patient.clone();
+        async move {
+            app.post_multipart(
+                "/api/attachments",
+                name,
+                "image/png",
+                &content,
+                &[("kind", "patient_file"), ("patient_id", &patient)],
+            )
+            .await
+        }
+    };
+
+    let alone = file("einmal.png", png(101, 60)).await;
+    let alone_sha = alone.json()["sha256"].as_str().expect("hash").to_owned();
+    assert!(app.state.files.content_path(&alone_sha).exists());
+    assert!(app.state.files.thumbnail_path(&alone_sha).exists());
+
+    let deleted = app
+        .delete(&format!("/api/attachments/{}", alone.id()))
+        .await;
+    assert_eq!(deleted.status, StatusCode::NO_CONTENT);
+    assert_eq!(
+        app.get(&format!("/api/attachments/{}", alone.id()))
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+    let listed = app
+        .get(&format!("/api/patients/{patient_id}/files"))
+        .await
+        .json();
+    assert_eq!(listed, serde_json::json!([]));
+    assert!(
+        !app.state.files.content_path(&alone_sha).exists(),
+        "the content goes with its last row"
+    );
+    assert!(!app.state.files.thumbnail_path(&alone_sha).exists());
+
+    // The same scan uploaded twice: deleting one keeps the other whole.
+    let twice = png(102, 60);
+    let first = file("doppelt.png", twice.clone()).await;
+    let second = file("doppelt-2.png", twice).await;
+    app.delete(&format!("/api/attachments/{}", first.id()))
+        .await;
+    let kept = app.get(&format!("/api/attachments/{}", second.id())).await;
+    assert_eq!(kept.status, StatusCode::OK);
+    assert!(!kept.body.is_empty());
+}
+
+/// What the app keeps for itself — an invoice PDF, the logo, a photo — is not a file to delete;
+/// an unknown id is not found.
+#[tokio::test]
+async fn only_files_of_an_animal_or_a_visit_can_be_deleted() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let referenced = app
+        .post_multipart(
+            "/api/attachments",
+            "logo.png",
+            "image/png",
+            &png(80, 80),
+            &[],
+        )
+        .await;
+    let refused = app
+        .delete(&format!("/api/attachments/{}", referenced.id()))
+        .await;
+    assert_eq!(refused.status, StatusCode::CONFLICT);
+    assert_eq!(
+        app.get(&format!("/api/attachments/{}", referenced.id()))
+            .await
+            .status,
+        StatusCode::OK,
+        "still there"
+    );
+    assert_eq!(
+        app.delete("/api/attachments/999999").await.status,
+        StatusCode::NOT_FOUND
+    );
+}

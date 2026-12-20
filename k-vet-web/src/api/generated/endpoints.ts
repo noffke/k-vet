@@ -1145,6 +1145,88 @@ export function useDownloadAttachment<TData = Awaited<ReturnType<typeof download
 
 
 
+export const getDeleteAttachmentUrl = (id: number,) => {
+
+
+
+
+  return `/api/attachments/${id}`
+}
+
+/**
+ * @summary Deletes a file the vet attached to an animal or a visit (2026-12-20) — a scan uploaded twice,
+a lab result on the wrong animal. Only those: what the app keeps for itself (an invoice PDF,
+the logo, an animal's photo) is not a file of anyone's to delete. A mail still waiting with
+it goes without it; one that went out keeps its name in the record. The stored content goes
+too, unless the same bytes are attached elsewhere.
+ */
+export const deleteAttachment = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteAttachmentUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteAttachmentMutationKey = () => ['deleteAttachment'] as const;
+
+export const getDeleteAttachmentMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAttachment>>, TError,DeleteAttachmentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteAttachment>>, TError,DeleteAttachmentMutationVariables, TContext> => {
+
+const mutationKey = getDeleteAttachmentMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteAttachment>>, DeleteAttachmentMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteAttachment(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteAttachmentMutationResult = NonNullable<Awaited<ReturnType<typeof deleteAttachment>>>
+
+    export type DeleteAttachmentMutationError = void
+    export type DeleteAttachmentMutationVariables = {id: number}
+
+    /**
+ * @summary Deletes a file the vet attached to an animal or a visit (2026-12-20) — a scan uploaded twice,
+a lab result on the wrong animal. Only those: what the app keeps for itself (an invoice PDF,
+the logo, an animal's photo) is not a file of anyone's to delete. A mail still waiting with
+it goes without it; one that went out keeps its name in the record. The stored content goes
+too, unless the same bytes are attached elsewhere.
+ */
+export const useDeleteAttachment = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteAttachment>>, TError,DeleteAttachmentMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteAttachment>>,
+        TError,
+        DeleteAttachmentMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteAttachmentMutationOptions(options), queryClient);
+    }
+
 export const getAttachmentThumbnailUrl = (id: number,) => {
 
 

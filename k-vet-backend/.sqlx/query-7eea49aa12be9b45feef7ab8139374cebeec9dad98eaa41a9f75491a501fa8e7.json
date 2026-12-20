@@ -1,0 +1,51 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sha256, kind AS \"kind: AttachmentKind\" FROM attachment WHERE id = $1\n           FOR UPDATE",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sha256",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "attachment",
+            "name": "sha256"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "kind: AttachmentKind",
+        "type_info": {
+          "Custom": {
+            "name": "attachment_kind",
+            "kind": {
+              "Enum": [
+                "patient_file",
+                "treatment_file",
+                "referenced"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "attachment",
+            "name": "kind"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "7eea49aa12be9b45feef7ab8139374cebeec9dad98eaa41a9f75491a501fa8e7"
+}

@@ -333,6 +333,50 @@ fn insert_header(headers: &mut HeaderMap, name: header::HeaderName, value: &str)
     }
 }
 
+#[utoipa::path(
+    delete,
+    operation_id = "deleteAttachment",
+    path = "/api/attachments/{id}",
+    tag = "attachments",
+    params(("id" = i64, Path, description = "Attachment id")),
+    responses(
+        (status = 204, description = "The file is gone"),
+        (status = 404, description = "Unknown attachment"),
+        (status = 409, description = "Not a file of an animal or a visit")
+    )
+)]
+/// Deletes a file the vet attached to an animal or a visit (2026-12-20) — a scan uploaded twice,
+/// a lab result on the wrong animal. Only those: what the app keeps for itself (an invoice PDF,
+/// the logo, an animal's photo) is not a file of anyone's to delete. A mail still waiting with
+/// it goes without it; one that went out keeps its name in the record. The stored content goes
+/// too, unless the same bytes are attached elsewhere.
+pub async fn delete(State(state): State<AppState>, Path(id): Path<i64>) -> AppResult<StatusCode> {
+    let mut transaction = state.pool.begin().await?;
+    let row = sqlx::query!(
+        r#"SELECT sha256, kind AS "kind: AttachmentKind" FROM attachment WHERE id = $1
+           FOR UPDATE"#,
+        id
+    )
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if !matches!(
+        row.kind,
+        AttachmentKind::PatientFile | AttachmentKind::TreatmentFile
+    ) {
+        return Err(AppError::Conflict(
+            "only a file of an animal or a visit can be deleted".to_owned(),
+        ));
+    }
+    sqlx::query!("DELETE FROM attachment WHERE id = $1", id)
+        .execute(&mut *transaction)
+        .await?;
+    transaction.commit().await?;
+
+    remove_unused_files(&state.pool, &state.files, &[row.sha256]).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Deletes the stored files behind `hashes` whose rows are gone. A file is only deleted once no
 /// row shares its hash — uploads are deduplicated, so the same bytes may hang elsewhere too.
 pub async fn remove_unused_files(
@@ -357,6 +401,6 @@ pub async fn remove_unused_files(
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/attachments", post(upload))
-        .route("/attachments/{id}", get(download))
+        .route("/attachments/{id}", get(download).delete(delete))
         .route("/attachments/{id}/thumbnail", get(thumbnail))
 }

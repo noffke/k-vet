@@ -91,6 +91,7 @@ const SESSION_LIFETIME_DAYS: i64 = 14;
         auth::session_info,
         api::attachments::upload,
         api::attachments::download,
+        api::attachments::delete,
         api::attachments::thumbnail,
         api::appointments::list,
         api::appointments::create,

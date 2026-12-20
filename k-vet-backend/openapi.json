@@ -481,6 +481,36 @@
             "description": "Unknown attachment"
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "attachments"
+        ],
+        "summary": "Deletes a file the vet attached to an animal or a visit (2026-12-20) — a scan uploaded twice,\na lab result on the wrong animal. Only those: what the app keeps for itself (an invoice PDF,\nthe logo, an animal's photo) is not a file of anyone's to delete. A mail still waiting with\nit goes without it; one that went out keeps its name in the record. The stored content goes\ntoo, unless the same bytes are attached elsewhere.",
+        "operationId": "deleteAttachment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Attachment id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The file is gone"
+          },
+          "404": {
+            "description": "Unknown attachment"
+          },
+          "409": {
+            "description": "Not a file of an animal or a visit"
+          }
+        }
       }
     },
     "/api/attachments/{id}/thumbnail": {

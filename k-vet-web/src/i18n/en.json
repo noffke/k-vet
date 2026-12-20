@@ -232,7 +232,11 @@
     "newEntryTitle": "New animal",
     "photo": "Photo",
     "title": "Patients",
-    "treatments": "Treatments"
+    "treatments": "Treatments",
+    "deleteFile": "Delete “{{name}}”",
+    "deleteFileTitle": "Delete file",
+    "deleteFileConfirm": "Delete “{{name}}”? The file is removed for good.",
+    "deleteFileLeavesMail": "The waiting invoice mail then goes without it."
   },
   "appointment": {
     "customerLocked": "Something has already been entered for this appointment — the customer can no longer change."

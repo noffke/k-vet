@@ -351,6 +351,20 @@ export const DownloadAttachmentParams = zod.object({
 export const DownloadAttachmentResponse = zod.unknown()
 
 
+/**
+ * @summary Deletes a file the vet attached to an animal or a visit (2026-12-20) — a scan uploaded twice,
+a lab result on the wrong animal. Only those: what the app keeps for itself (an invoice PDF,
+the logo, an animal's photo) is not a file of anyone's to delete. A mail still waiting with
+it goes without it; one that went out keeps its name in the record. The stored content goes
+too, unless the same bytes are attached elsewhere.
+ */
+export const DeleteAttachmentParams = zod.object({
+  "id": zod.int().describe('Attachment id')
+})
+
+export const DeleteAttachmentResponse = zod.void()
+
+
 export const AttachmentThumbnailParams = zod.object({
   "id": zod.int().describe('Attachment id')
 })
