@@ -158,10 +158,13 @@
 ]
 
 Vielen Dank für Ihr Vertrauen!
-#if invoice.due_date != "" [
-  Bitte überweisen Sie den Rechnungsbetrag bis zum #invoice.due_date.
-] else [
-  Bitte überweisen Sie den Rechnungsbetrag ohne Abzug.
+// "Bereits bezahlt": nothing to ask for.
+#if not invoice.paid [
+  #if invoice.due_date != "" [
+    Bitte überweisen Sie den Rechnungsbetrag bis zum #invoice.due_date.
+  ] else [
+    Bitte überweisen Sie den Rechnungsbetrag ohne Abzug.
+  ]
 ]
 
 #v(6mm)
@@ -295,7 +298,14 @@ Vielen Dank für Ihr Vertrauen!
 // that. A GiroCode, where there is one (euro invoices), stands to the left. `breakable: false`
 // keeps the block together and moves it to the next page only when it does not fit on this one
 // — no explicit page break, which would strand it on a sheet of its own every time.
-#if practice.iban != "" [
+// An invoice paid on the spot ("Bereits bezahlt") says so in the block's place instead; the
+// footer keeps the bank details as on every invoice.
+#if invoice.paid [
+  #v(8mm)
+  #block(breakable: false)[
+    #text(11pt, weight: "bold")[Diese Rechnung wurde bereits beglichen.]
+  ]
+] else if practice.iban != "" [
   #v(8mm)
   #let bank = joined((
     if practice.bic != "" { "BIC " + practice.bic },

@@ -11,4 +11,9 @@ export interface CreateInvoice {
   includes_finding?: boolean;
   /** @nullable */
   note?: string | null;
+  /**
+     * "Bereits bezahlt": paid on the spot, in cash. The invoice has no due date, and its PDF
+     * says it was settled instead of asking for a transfer.
+     */
+  paid?: boolean;
 }

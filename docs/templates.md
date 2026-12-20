@@ -104,6 +104,7 @@ faces stay available, so a template that prefers them only has to say so.
 | `total` | string | Gross total, e.g. `38,62 €`. |
 | `note` | string | The internal note from the create dialog; may be empty. **The default template does not print it** — it is written for the practice, not for the customer, and the field is labelled *Notiz (intern)* on screen. Still passed so a template can use it for a copy kept in-house; do not put it on the customer's invoice. |
 | `qr_present` | bool | `true` when `inputs.qr` holds a GiroCode. Guard the QR block with this. |
+| `paid` | bool | *Bereits bezahlt*: the customer paid on the spot. `due_date` is then empty and there is no GiroCode (`qr_present` is `false`); the default template leaves out the transfer sentence and the bank block and prints *Diese Rechnung wurde bereits beglichen.* in the block's place. The footer keeps the bank details. |
 
 A report (`invoice.reports[]`) — the Behandlungsbericht, per animal. An animal with neither a
 reason nor a finding is **not** in the list, so `reports.len() > 0` is the guard for the whole
@@ -167,6 +168,12 @@ written for each stand apart.
 > underline and lists, take the report section and the helpers above from the current default
 > template — in a container, a copy seeded into `/etc/k-vet/templates` on an earlier start is not
 > updated by the entrypoint.
+
+> **Changed with "Bereits bezahlt".** A template from before keeps working and, since a paid
+> invoice has no due date and no GiroCode, already drops those two. It still prints its transfer
+> sentence and its bank block: take the payment section from the current default template, which
+> asks `invoice.paid` first. In a container, a copy seeded into `/etc/k-vet/templates` on an
+> earlier start is not updated by the entrypoint — and neither is one `typst_template` points at.
 
 > **Changed with the Patientenbehandlung.** The reason and the finding used to be single
 > invoice-level fields, `invoice.treatment_reason` and `invoice.finding`, because a treatment
@@ -337,6 +344,7 @@ every client, and the invoice itself is the attached PDF (named `Rechnung-<numbe
 | `invoice_date` | `04.05.2026`. |
 | `invoice_total` | `38,62 €`. |
 | `practice_name` | From *Einstellungen*. |
+| `paid` | `true` for an invoice paid on the spot (*Bereits bezahlt*) — for a template that asks for payment in the mail, `{% if not paid %}…{% endif %}`. The default template does not. |
 | `patients` | List of the visit's animal names, alphabetical — write them as a sentence with the `join_and` filter (below), and guard with `{% if patients %}` (see the default template). |
 
 Undefined variables render as empty rather than failing, so a typo shows up as a gap in the

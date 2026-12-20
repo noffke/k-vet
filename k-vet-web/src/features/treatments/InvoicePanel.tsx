@@ -75,6 +75,7 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
           {invoice.data ? (
             <p className="mt-0.5 text-xs text-ink-faint">
               {date(invoice.data.invoice_date)} · {money(invoice.data.total_gross)}
+              {invoice.data.paid ? ` · ${t('invoices.paidShort')}` : null}
               {/* Which route it took, and when — the `sent` status alone does not say. */}
               {invoice.data.ts_sent_email
                 ? ` · ${t('invoices.sentByEmail')} ${dateTime(invoice.data.ts_sent_email)}`

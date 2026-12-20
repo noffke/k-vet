@@ -166,5 +166,45 @@ test.describe('the invoice document', () => {
 
     // issues.md 17: the payment details come last — after the report the customer reads first.
     expect(text.indexOf('GiroCode')).toBeGreaterThan(text.indexOf('Vorbericht und Untersuchung:'))
+    expect(text).not.toContain('bereits beglichen')
+  })
+
+  test('an invoice paid on the spot asks for nothing and says it was settled', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    // Bank details, so that their absence from the body means something.
+    const iban = `DE${Date.now().toString().slice(-18)}`
+    const settings = await request.patch('/api/settings', { data: { iban, bic: 'BYLADEM1001' } })
+    expect(settings.status()).toBe(200)
+    const patientId = await seedPatient(request, customerId, `Bar-${Date.now() % 1e6}`)
+    const { treatmentId } = await seedTreatment(request, patientId)
+    const { serviceId } = await seedService(request)
+    const line = await request.post(`/api/treatments/${treatmentId}/items`, {
+      data: { kind: 'service', service_id: serviceId, quantity: '1' },
+    })
+    expect(line.ok(), await line.text()).toBe(true)
+
+    await signIn(page, `/treatments/${treatmentId}/invoice`)
+    const paid = page.getByLabel('Bereits bezahlt')
+    await expect(paid).not.toBeChecked()
+    await paid.check()
+    const openedTab = page.context().waitForEvent('page')
+    await page.getByRole('button', { name: 'Rechnung erstellen' }).click()
+    await (await openedTab).close()
+    await expect(page).toHaveURL(/\/appointments\/\d+$/)
+    await expect(page.getByText(/· bezahlt/).filter({ visible: true })).toBeVisible()
+
+    const created = await (await request.get(`/api/treatments/${treatmentId}`)).json()
+    const pdf = await page.request.get(`/api/invoices/${created.invoice.id}/pdf`)
+    const text = (await pdfText(Buffer.from(await pdf.body()))).replace(/\s+/g, ' ')
+    expect(text).toContain('Diese Rechnung wurde bereits beglichen.')
+    expect(text).not.toContain('Bitte überweisen')
+    expect(text).not.toContain('Fälligkeitsdatum')
+    expect(text).not.toContain('Bankverbindung')
+    expect(text).not.toContain('GiroCode')
+    // The footer keeps the bank details, as on every invoice.
+    expect(text).toContain('IBAN: DE')
   })
 })

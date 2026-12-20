@@ -120,7 +120,7 @@ Each treatment item line is attributed to exactly one patient of the treatment �
 
 On an individual treatment, we need the option to create or update the invoice. When
 creating the invoice, we need the option to select a checkbox for Includes Finding. An optional note
-can also already be entered. The invoice is then in Created state. The generated PDF should then
+can also already be entered. A second checkbox, "Bereits bezahlt" (2026-12-20), is for a customer who paid on the spot, in cash: they still get an invoice, but one with no due date and no payment request — no transfer sentence, no bank block, no GiroCode — saying instead "Diese Rechnung wurde bereits beglichen." where the bank block stands; the footer stays as on every invoice. The invoice is then in Created state. The generated PDF should then
 be presented to the user for inspection. If ok, we need the option to Accept the invoice. This should
 also give the option to select one or more email addresses from master data and then email the invoice PDF to the
 customer. Dispense movements remain drafts while the treatment is edited and are frozen (booked) when the invoice is Accepted. There should also

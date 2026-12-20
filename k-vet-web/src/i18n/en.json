@@ -328,6 +328,8 @@
     "date": "Invoice date",
     "euthanasiaNotice": "Releasing enters {{date}} as the date of death for {{names}}.",
     "includesFinding": "Print treatment and next steps",
+    "paid": "Already paid",
+    "paidShort": "paid",
     "mailScheduled": "Mail scheduled: {{time}}",
     "markPosted": "Sent by post",
     "markPostedHint": "Records that the customer has the invoice on paper. Only then does it go to bookkeeping.",

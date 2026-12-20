@@ -135,6 +135,88 @@ async fn updating_a_created_invoice_keeps_its_number() {
     assert_eq!(invoices, 1, "no number was burned");
 }
 
+async fn due_date(pool: &PgPool, invoice_id: i64) -> Option<chrono::NaiveDate> {
+    sqlx::query_scalar("SELECT due_date FROM invoice WHERE id = $1")
+        .bind(invoice_id)
+        .fetch_one(pool)
+        .await
+        .expect("due date")
+}
+
+/// "Bereits bezahlt" (2026-12-20): a customer who paid in cash still gets an invoice, one with
+/// nothing due. Unticked again, the configured payment term is back.
+#[tokio::test]
+async fn an_invoice_paid_on_the_spot_has_no_due_date() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+
+    let paid = app
+        .post(
+            &format!("/api/treatments/{}/invoice", billed.treatment_id),
+            json!({ "includes_finding": false, "paid": true }),
+        )
+        .await;
+    assert_eq!(paid.status, StatusCode::OK);
+    let paid = paid.json();
+    let id = paid["id"].as_i64().expect("id");
+    assert_eq!(paid["paid"], true);
+    assert_eq!(due_date(&pool, id).await, None);
+
+    let unpaid = app
+        .post(
+            &format!("/api/treatments/{}/invoice", billed.treatment_id),
+            json!({ "includes_finding": false }),
+        )
+        .await
+        .json();
+    assert_eq!(unpaid["id"], paid["id"], "the same invoice, updated");
+    assert_eq!(unpaid["paid"], false, "absent is not paid");
+    let date: chrono::NaiveDate =
+        sqlx::query_scalar("SELECT invoice_date FROM invoice WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .expect("date");
+    assert_eq!(
+        due_date(&pool, id).await,
+        Some(date + chrono::Days::new(14)),
+        "the configured payment term"
+    );
+
+    // The correction of a released invoice is written as asked, paid or not.
+    let released = app
+        .post(
+            &format!("/api/invoices/{id}/accept"),
+            json!({ "by_post": true, "send_at": Utc::now(), "template": "Standard" }),
+        )
+        .await;
+    assert_eq!(released.status, StatusCode::OK);
+    let corrected = app
+        .post(
+            &format!("/api/treatments/{}/invoice", billed.treatment_id),
+            json!({ "includes_finding": false, "paid": true }),
+        )
+        .await
+        .json();
+    assert_ne!(corrected["id"], paid["id"]);
+    assert_eq!(corrected["paid"], true);
+    assert_eq!(
+        due_date(&pool, corrected["id"].as_i64().expect("id")).await,
+        None
+    );
+
+    // The database holds it too: nothing is due on a paid invoice.
+    let refused = sqlx::query("UPDATE invoice SET due_date = invoice_date WHERE paid")
+        .execute(&pool)
+        .await;
+    assert!(
+        refused.is_err(),
+        "a paid invoice with a due date is refused"
+    );
+}
+
 #[tokio::test]
 async fn accepting_freezes_the_treatment() {
     let db = common::database().await;

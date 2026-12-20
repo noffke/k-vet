@@ -6275,6 +6275,10 @@
               "string",
               "null"
             ]
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "\"Bereits bezahlt\": paid on the spot, in cash. The invoice has no due date, and its PDF\nsays it was settled instead of asking for a transfer."
           }
         }
       },
@@ -7301,6 +7305,7 @@
           "invoice_date",
           "status",
           "includes_finding",
+          "paid",
           "email_recipients",
           "sent_email_to",
           "sent_email_cc",
@@ -7331,6 +7336,10 @@
           },
           "includes_finding": {
             "type": "boolean"
+          },
+          "paid": {
+            "type": "boolean",
+            "description": "\"Bereits bezahlt\": settled on the spot; no due date, no payment request on the PDF."
           },
           "note": {
             "type": [

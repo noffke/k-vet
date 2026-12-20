@@ -54,6 +54,8 @@ pub struct Invoice {
     pub invoice_date: NaiveDate,
     pub status: InvoiceStatus,
     pub includes_finding: bool,
+    /// "Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.
+    pub paid: bool,
     pub note: Option<String>,
     pub pdf_attachment_id: Option<i64>,
     /// The addresses last asked for — what a retry uses. Not proof of delivery: see
@@ -90,6 +92,10 @@ pub struct CreateInvoice {
     #[serde(default)]
     pub includes_finding: bool,
     pub note: Option<String>,
+    /// "Bereits bezahlt": paid on the spot, in cash. The invoice has no due date, and its PDF
+    /// says it was settled instead of asking for a transfer.
+    #[serde(default)]
+    pub paid: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -159,10 +165,17 @@ pub async fn create_or_update(
         // A `created` invoice keeps its number and date (FR-032).
         Some(current) if current.status == InvoiceStatus::Created => {
             sqlx::query!(
-                "UPDATE invoice SET includes_finding = $2, note = $3 WHERE id = $1",
+                "UPDATE invoice SET includes_finding = $2, note = $3, paid = $4, due_date = $5
+                 WHERE id = $1",
                 current.id,
                 body.includes_finding,
                 body.note,
+                body.paid,
+                due_date(
+                    current.invoice_date,
+                    state.config.invoice.payment_terms_days,
+                    body.paid
+                ),
             )
             .execute(&mut *transaction)
             .await?;
@@ -236,6 +249,20 @@ async fn ensure_travel_has_km(
     Ok(())
 }
 
+/// When the invoice is due: the configured term after its date, or never for one already paid.
+/// Pinned rather than derived on read: changing the configured term later must not move the
+/// due date of an invoice that has already gone out.
+fn due_date(invoice_date: NaiveDate, payment_terms_days: i64, paid: bool) -> Option<NaiveDate> {
+    if paid {
+        return None;
+    }
+    Some(
+        invoice_date
+            .checked_add_signed(chrono::Duration::days(payment_terms_days))
+            .unwrap_or(invoice_date),
+    )
+}
+
 /// Allocates a number and inserts the invoice, retrying on a number collision.
 async fn insert_invoice(
     transaction: &mut Transaction<'_, Postgres>,
@@ -268,18 +295,14 @@ async fn insert_invoice(
 
     // The invoice date is set now, and anew on every replacement invoice (FR-030).
     let invoice_date = Local::now().date_naive();
-    // Pinned rather than derived on read: changing the configured term later must not move the
-    // due date of an invoice that has already gone out.
-    let due_date = invoice_date
-        .checked_add_signed(chrono::Duration::days(payment_terms_days))
-        .unwrap_or(invoice_date);
+    let due_date = due_date(invoice_date, payment_terms_days, body.paid);
 
     for attempt in 1..=NUMBER_ALLOCATION_ATTEMPTS {
         let number = allocate_number(&mut **transaction, pattern, invoice_date).await?;
         let inserted = sqlx::query_scalar!(
             "INSERT INTO invoice (treatment_id, invoice_number, invoice_date, due_date,
-                                  includes_finding, note)
-             VALUES ($1, $2, $3, $4, $5, $6)
+                                  includes_finding, note, paid)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (invoice_number) DO NOTHING
              RETURNING id",
             treatment_id,
@@ -288,6 +311,7 @@ async fn insert_invoice(
             due_date,
             body.includes_finding,
             body.note,
+            body.paid,
         )
         .fetch_optional(&mut **transaction)
         .await?;
@@ -704,7 +728,7 @@ pub async fn deliver(
     template: Option<&str>,
 ) -> AppResult<Result<(), MailFailure>> {
     let row = sqlx::query!(
-        r#"SELECT invoice.invoice_number, invoice.invoice_date,
+        r#"SELECT invoice.invoice_number, invoice.invoice_date, invoice.paid,
                   attachment.sha256 AS "sha256?",
                   customer.salutation AS "salutation?: Salutation",
                   customer.first_name, customer.last_name,
@@ -787,6 +811,7 @@ pub async fn deliver(
         invoice_total: money_de(total, &state.config.invoice.currency),
         practice_name: row.practice_name,
         patients: patients.into_iter().flatten().collect(),
+        paid: row.paid,
     };
 
     // The template chosen when the mail was queued, read now: gone or broken since, the mail
@@ -941,7 +966,7 @@ async fn build_document(
 
     let invoice = sqlx::query!(
         r#"SELECT invoice.invoice_number, invoice.invoice_date, invoice.due_date,
-                  invoice.includes_finding,
+                  invoice.includes_finding, invoice.paid,
                   invoice.note, invoice.treatment_id,
                   appointment.starts_at
            FROM invoice
@@ -1088,15 +1113,20 @@ async fn build_document(
     let total = money::total_gross(&groups);
     // No GiroCode is not an error: an empty IBAN or a non-euro currency is ordinary
     // configuration, and it should cost the invoice its QR code, not its render.
+    // Paid on the spot: nothing to transfer, so no GiroCode to scan.
     let holder = account_holder(&settings.account_holder, &settings.practice_name);
-    let qr_payload = giro::epc_payload(
-        &holder,
-        &settings.iban,
-        &settings.bic,
-        total,
-        &format!("Rechnung {}", invoice.invoice_number),
-        &currency,
-    );
+    let qr_payload = if invoice.paid {
+        None
+    } else {
+        giro::epc_payload(
+            &holder,
+            &settings.iban,
+            &settings.bic,
+            total,
+            &format!("Rechnung {}", invoice.invoice_number),
+            &currency,
+        )
+    };
 
     Ok(InvoiceDocument {
         practice: PracticeBlock {
@@ -1166,6 +1196,7 @@ async fn build_document(
             vat_groups: pdf::vat_groups_de(&groups, &currency),
             total: money_de(total, &currency),
             note: invoice.note.unwrap_or_default(),
+            paid: invoice.paid,
             qr_present: qr_payload.is_some(),
             qr_payload,
         },
@@ -1561,6 +1592,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Invoice> {
     let row = sqlx::query!(
         r#"SELECT invoice.id, invoice.treatment_id, invoice.invoice_number, invoice.invoice_date,
                   invoice.status AS "status: InvoiceStatus", invoice.includes_finding,
+                  invoice.paid,
                   invoice.note, invoice.pdf_attachment_id, invoice.email_recipients,
                   invoice.ts_accepted, invoice.ts_sent_email, invoice.ts_sent_post,
                   invoice.sent_email_to, invoice.sent_email_cc, invoice.sent_email_bcc,
@@ -1584,6 +1616,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Invoice> {
         invoice_date: row.invoice_date,
         status: row.status,
         includes_finding: row.includes_finding,
+        paid: row.paid,
         note: row.note,
         pdf_attachment_id: row.pdf_attachment_id,
         email_recipients: row.email_recipients.unwrap_or_default(),

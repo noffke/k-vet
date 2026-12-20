@@ -15,6 +15,8 @@ export interface Invoice {
   invoice_date: string;
   status: InvoiceStatus;
   includes_finding: boolean;
+  /** "Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF. */
+  paid: boolean;
   /** @nullable */
   note?: string | null;
   /** @nullable */

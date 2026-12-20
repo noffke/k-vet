@@ -1542,6 +1542,7 @@ export const ListInvoicesResponseItem = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -1597,6 +1598,7 @@ export const GetInvoiceResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -1649,6 +1651,7 @@ export const AcceptInvoiceResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -1694,6 +1697,7 @@ export const CancelInvoiceResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -1739,6 +1743,7 @@ export const MarkInvoicePostedResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -1797,6 +1802,7 @@ export const SendInvoiceResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -1842,6 +1848,7 @@ export const SubmitInvoiceResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
@@ -4885,7 +4892,8 @@ export const CreateInvoiceParams = zod.object({
 
 export const CreateInvoiceBody = zod.object({
   "includes_finding": zod.boolean().optional().describe('Prints the treatment\'s finding on the invoice.'),
-  "note": zod.string().nullish()
+  "note": zod.string().nullish(),
+  "paid": zod.boolean().optional().describe('"Bereits bezahlt": paid on the spot, in cash. The invoice has no due date, and its PDF\nsays it was settled instead of asking for a transfer.')
 })
 
 export const CreateInvoiceResponse = zod.object({
@@ -4895,6 +4903,7 @@ export const CreateInvoiceResponse = zod.object({
   "invoice_date": zod.iso.date(),
   "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
   "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
   "note": zod.string().nullish(),
   "pdf_attachment_id": zod.int().nullish(),
   "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),

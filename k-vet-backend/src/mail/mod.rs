@@ -39,6 +39,9 @@ pub struct InvoiceMail {
     pub invoice_total: String,
     pub practice_name: String,
     pub patients: Vec<String>,
+    /// "Bereits bezahlt": the invoice was settled on the spot; a template may then leave out
+    /// any word about paying.
+    pub paid: bool,
 }
 
 /// Builds the German salutation line, including the two-name household case (R17).
@@ -447,6 +450,7 @@ mod tests {
             invoice_total: "38,62 €".to_owned(),
             practice_name: "Tierärztin Dr. Musterfrau".to_owned(),
             patients: vec!["Bello".to_owned(), "Minka".to_owned()],
+            paid: false,
         }
     }
 

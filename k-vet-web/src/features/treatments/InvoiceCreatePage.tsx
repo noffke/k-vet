@@ -48,6 +48,7 @@ export function InvoiceCreatePage() {
   })
 
   const [includesFinding, setIncludesFinding] = useState<boolean | null>(null)
+  const [paid, setPaid] = useState<boolean | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [confirmIncomplete, setConfirmIncomplete] = useState(false)
   // Opened empty on the click and pointed at the PDF when it exists: a tab opened from an
@@ -91,6 +92,7 @@ export function InvoiceCreatePage() {
 
   // A new invoice lists the finding; an existing one keeps what it was created with.
   const finding = includesFinding ?? invoice.data?.includes_finding ?? true
+  const paidNow = paid ?? invoice.data?.paid ?? false
   const noteText = note ?? invoice.data?.note ?? ''
 
   const missingCustomerFields = customer.data?.invoice_missing_fields ?? []
@@ -103,7 +105,7 @@ export function InvoiceCreatePage() {
     pdfTab.current = window.open('', '_blank')
     createInvoice.mutate({
       id: treatmentId,
-      data: { includes_finding: finding, note: noteText || null },
+      data: { includes_finding: finding, paid: paidNow, note: noteText || null },
     })
   }
 
@@ -133,6 +135,12 @@ export function InvoiceCreatePage() {
           label={t('invoices.includesFinding')}
           checked={finding}
           onChange={(event) => setIncludesFinding(event.target.checked)}
+        />
+        {/* Paid in cash on the spot: the invoice then asks for nothing. */}
+        <CheckboxField
+          label={t('invoices.paid')}
+          checked={paidNow}
+          onChange={(event) => setPaid(event.target.checked)}
         />
         {/* Never printed on the invoice — say so, or it reads as a message to the customer. */}
         <NoteField

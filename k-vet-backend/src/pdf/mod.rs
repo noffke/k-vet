@@ -81,6 +81,10 @@ pub struct InvoiceBlock {
     pub vat_groups: Vec<InvoiceVatGroup>,
     pub total: String,
     pub note: String,
+    /// "Bereits bezahlt": the invoice says it was settled, in place of the payment request. The
+    /// due date is then empty and there is no GiroCode, so a template that does not know this
+    /// field still asks for nothing.
+    pub paid: bool,
     pub qr_present: bool,
     /// The GiroCode payload, kept out of the template data: the template places the picture,
     /// it has no use for the bytes behind it.
@@ -719,6 +723,7 @@ mod tests {
                 ],
                 total: "43,11 €".to_owned(),
                 note: "Vielen Dank für Ihr Vertrauen.".to_owned(),
+                paid: false,
                 qr_present: true,
                 qr_payload: None,
             },
@@ -915,6 +920,7 @@ mod tests {
                 }],
                 total: "13,40 €".to_owned(),
                 note: String::new(),
+                paid: false,
                 qr_present: false,
                 qr_payload: None,
             },
@@ -1202,6 +1208,46 @@ mod tests {
         document.practice.iban = String::new();
         let paged = layout_invoice(&config, &document, None, None).expect("it lays out");
         assert!(!page_texts(&paged).concat().contains("Bankverbindung"));
+    }
+
+    /// "Bereits bezahlt" (2026-12-20): no request to pay — no transfer sentence, no due date, no
+    /// bank block, no GiroCode — but a line saying it was settled, where the bank block stands.
+    /// The footer keeps the bank details, as on every invoice.
+    #[test]
+    fn a_paid_invoice_says_so_in_place_of_the_payment_request() {
+        let config = empty_config();
+        let mut document = minimal_document();
+        document.practice.iban = iban_de("de02120300000000202051");
+        document.invoice.due_date = "18.05.2026".to_owned();
+        document.invoice.qr_present = true;
+
+        let qr = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8"/></svg>"#;
+        let paged = layout_invoice(&config, &document, None, Some(qr.to_owned()))
+            .expect("the unpaid invoice lays out");
+        let text = page_texts(&paged).concat();
+        assert!(text.contains("Bitte überweisen"), "{text}");
+        assert!(text.contains("Fälligkeitsdatum"), "{text}");
+        assert!(text.contains("Bankverbindung"), "{text}");
+        assert!(!text.contains("bereits beglichen"), "{text}");
+
+        // What `build_document` hands over for a paid invoice.
+        document.invoice.paid = true;
+        document.invoice.due_date = String::new();
+        document.invoice.qr_present = false;
+        let paged = layout_invoice(&config, &document, None, None).expect("it lays out");
+        let text = page_texts(&paged).concat();
+        assert!(
+            text.contains("Diese Rechnung wurde bereits beglichen."),
+            "{text}"
+        );
+        assert!(!text.contains("Bitte überweisen"), "{text}");
+        assert!(!text.contains("Fälligkeitsdatum"), "{text}");
+        assert!(!text.contains("Bankverbindung"), "{text}");
+        assert!(!text.contains("GiroCode"), "{text}");
+        assert!(
+            text.contains("IBAN: DE02 1203 0000 0000 2020 51"),
+            "the footer keeps the bank details: {text}"
+        );
     }
 
     /// The bank details name the account holder, not the practice — they need not be the same.

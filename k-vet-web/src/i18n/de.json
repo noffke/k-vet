@@ -328,6 +328,8 @@
     "date": "Rechnungsdatum",
     "euthanasiaNotice": "Mit der Freigabe wird für {{names}} das Todesdatum {{date}} eingetragen.",
     "includesFinding": "Therapie und weiteres Vorgehen aufführen",
+    "paid": "Bereits bezahlt",
+    "paidShort": "bezahlt",
     "mailScheduled": "E-Mail geplant: {{time}}",
     "markPosted": "Per Post versendet",
     "markPostedHint": "Hält fest, dass die Rechnung auf Papier beim Kunden ist. Erst danach geht sie an die Buchhaltung.",
