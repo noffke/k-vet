@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoice SET ts_cancellation_sent_email = now(), cancellation_sent_to = $2\n              WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e18e19b335bcde0dc97272513b5603e712a4e471f1757ef8ca0ee65d5b40525a"
+}

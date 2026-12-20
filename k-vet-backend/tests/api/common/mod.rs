@@ -585,8 +585,17 @@ fn templates_folder() -> TempDir {
         "{{ greeting }},\nanbei die Rechnung.\n",
     )
     .expect("a second template");
+    // The Storno template is the practice's own and not in the repository; the tests write one.
+    std::fs::write(
+        folder.path().join("invoice-cancellation-email.txt"),
+        "{{ greeting }},\ndie Rechnung {{ invoice_number }} ist storniert.\n",
+    )
+    .expect("a cancellation template");
     folder
 }
+
+/// The subject a Storno mail gets with the default configuration.
+pub const CANCELLATION_SUBJECT_START: &str = "Stornierung der Rechnung";
 
 // ---------------------------------------------------------------------------
 // Seed fixtures (T023): direct SQL so story tests do not depend on other stories' APIs.

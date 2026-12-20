@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoice SET replaces_invoice_id = (\n             SELECT old.id FROM invoice old\n              WHERE old.treatment_id = $2 AND old.id <> $1\n                AND old.status = 'cancelled' AND old.ts_accepted IS NOT NULL\n                AND NOT EXISTS (SELECT 1 FROM invoice other\n                                 WHERE other.replaces_invoice_id = old.id)\n              ORDER BY old.ts_cancelled DESC NULLS LAST, old.id DESC\n              LIMIT 1)\n          WHERE id = $1 AND replaces_invoice_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "36303574f8f6677070ee2213c0fe9a1201691365ee78f9b8d88ece2a0e334277"
+}

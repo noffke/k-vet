@@ -7,6 +7,7 @@
  */
 import type { InvoiceStatus } from './invoiceStatus';
 import type { QueuedEmail } from './queuedEmail';
+import type { ReplacedInvoice } from './replacedInvoice';
 
 export interface Invoice {
   id: number;
@@ -55,6 +56,19 @@ export interface Invoice {
   ts_submitted?: string | null;
   /** @nullable */
   ts_cancelled?: string | null;
+  replaces?: ReplacedInvoice | null;
+  /**
+     * The invoice that corrects this one, once this one was cancelled and written anew.
+     * @nullable
+     */
+  replaced_by_id?: number | null;
+  /**
+     * When this cancelled invoice's "Storniert" copy reached the customer by e-mail — with
+     * the correction or on its own — and where.
+     * @nullable
+     */
+  ts_cancellation_sent_email?: string | null;
+  cancellation_sent_to: string[];
   /** @nullable */
   customer_id?: number | null;
   /** Display name of the customer, for lists. */

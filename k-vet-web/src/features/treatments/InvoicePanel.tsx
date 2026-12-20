@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { Ban, FileText, Mail, ReceiptText, Send } from 'lucide-react'
+import { Ban, FileText, FileX, Mail, ReceiptText, Send } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -56,6 +56,13 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
   // A cancelled invoice is history: the panel shows it, but the actions start over.
   const isCancelled = status === 'cancelled'
   const live = treatment.invoice && !isCancelled ? treatment.invoice : null
+  // A cancelled invoice the customer got by e-mail, with nothing correcting it: its Storno can
+  // go out on its own (2026-12-20); a correction carries it with its own mail.
+  const stornoToSend =
+    isCancelled &&
+    Boolean(invoice.data?.ts_sent_email) &&
+    !invoice.data?.replaced_by_id &&
+    !invoice.data?.email_queue
 
   return (
     <section className="mt-6 rounded-card border border-line bg-cream-soft p-4">
@@ -85,6 +92,22 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
                 : ''}
             </p>
           ) : null}
+          {invoice.data?.replaces ? (
+            <p className="mt-0.5 text-xs text-ink-faint">
+              {t('invoices.replacesShort', {
+                number: invoice.data.replaces.invoice_number,
+                date: date(invoice.data.replaces.invoice_date),
+              })}
+            </p>
+          ) : null}
+          {invoice.data?.ts_cancellation_sent_email ? (
+            <p className="mt-0.5 text-xs break-all text-ink-faint">
+              {t('invoices.cancellationSent', {
+                time: dateTime(invoice.data.ts_cancellation_sent_email),
+                recipients: invoice.data.cancellation_sent_to.join(', '),
+              })}
+            </p>
+          ) : null}
           {invoice.data?.ts_sent_email ? (
             <SentTo
               className="mt-0.5 block"
@@ -104,16 +127,44 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {/* A cancelled invoice opens stamped "Storniert", as the customer gets it; the PDF as
+              it first went out stays one link away. */}
           {treatment.invoice ? (
             <a
               href={getInvoicePdfUrl(treatment.invoice.id)}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-sm text-ink hover:bg-sunken sm:min-h-9"
+              className={pdfLink}
+            >
+              {isCancelled ? <FileX className="size-4" /> : <FileText className="size-4" />}
+              {isCancelled ? t('invoices.pdfCancelled') : t('invoices.pdf')}
+            </a>
+          ) : null}
+          {treatment.invoice && isCancelled ? (
+            <a
+              href={getInvoicePdfUrl(treatment.invoice.id, { original: true })}
+              target="_blank"
+              rel="noreferrer"
+              className={pdfLink}
             >
               <FileText className="size-4" />
-              {t('invoices.pdf')}
+              {t('invoices.pdfOriginal')}
             </a>
+          ) : null}
+
+          {stornoToSend ? (
+            <Button
+              variant={invoice.data?.ts_cancellation_sent_email ? 'secondary' : 'primary'}
+              onClick={() =>
+                void navigate({
+                  to: '/treatments/$id/invoice/cancellation',
+                  params: { id: String(treatment.id) },
+                })
+              }
+            >
+              <Mail className="size-4" />
+              {t('invoices.cancellationTitle')}
+            </Button>
           ) : null}
 
           <Button
@@ -193,6 +244,9 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
     </section>
   )
 }
+
+const pdfLink =
+  'inline-flex min-h-11 items-center gap-2 rounded-control border border-line-strong bg-surface px-4 text-sm text-ink hover:bg-sunken sm:min-h-9'
 
 /**
  * Where the invoice's mail is: waiting for the queue's next run, failing and tried again, or

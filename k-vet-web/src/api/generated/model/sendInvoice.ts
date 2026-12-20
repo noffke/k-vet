@@ -18,4 +18,6 @@ export interface SendInvoice {
   template: string;
   /** Documents of the appointment that go with the invoice PDF — as for releasing. */
   attachment_ids?: number[];
+  /** The "Storniert" copy of the invoice this one replaces — as for releasing. */
+  with_replaced?: boolean;
 }

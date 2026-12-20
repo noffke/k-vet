@@ -20,7 +20,7 @@ use tokio::task::JoinHandle;
 
 use crate::AppState;
 use crate::api::{attachments, invoices, mail_queue, price_quotes};
-use crate::domain::enums::InvoiceStatus;
+use crate::domain::enums::{InvoiceStatus, MailKind};
 use crate::domain::files::AttachmentStore;
 use crate::error::AppResult;
 
@@ -265,6 +265,8 @@ pub async fn sweep_orphan_attachments(pool: &PgPool, files: &AttachmentStore) ->
            AND NOT EXISTS (SELECT 1 FROM patient WHERE photo_attachment_id = attachment.id)
            AND NOT EXISTS (SELECT 1 FROM invoice WHERE pdf_attachment_id = attachment.id)
            AND NOT EXISTS (
+                 SELECT 1 FROM invoice WHERE cancelled_pdf_attachment_id = attachment.id)
+           AND NOT EXISTS (
                  SELECT 1 FROM global_settings WHERE logo_attachment_id = attachment.id)
          RETURNING sha256",
         cutoff,
@@ -313,6 +315,7 @@ pub async fn send_queued_mail(state: &AppState) -> AppResult<MailRun> {
         let mut transaction = state.pool.begin().await?;
         let row = sqlx::query!(
             r#"SELECT queue.invoice_id, queue.recipients, queue.template,
+                      queue.kind AS "kind: MailKind", queue.with_replaced,
                       invoice.status AS "status: InvoiceStatus"
                FROM mail_queue queue
                JOIN invoice ON invoice.id = queue.invoice_id
@@ -327,7 +330,9 @@ pub async fn send_queued_mail(state: &AppState) -> AppResult<MailRun> {
             continue;
         };
 
-        if row.status == InvoiceStatus::Cancelled {
+        // An invoice mail of a cancelled invoice, or a Storno of one that is not: neither may
+        // go out.
+        if (row.status == InvoiceStatus::Cancelled) != (row.kind == MailKind::Cancellation) {
             // Cancelling drops the queued mail itself; this only guards against a row that
             // slipped past it.
             sqlx::query!("DELETE FROM mail_queue WHERE id = $1", id)
@@ -343,9 +348,13 @@ pub async fn send_queued_mail(state: &AppState) -> AppResult<MailRun> {
             state,
             &mut transaction,
             row.invoice_id,
-            &row.recipients,
-            row.template.as_deref(),
-            &documents,
+            invoices::Delivery {
+                kind: row.kind,
+                recipients: &row.recipients,
+                template: row.template.as_deref(),
+                documents: &documents,
+                with_replaced: row.with_replaced,
+            },
         )
         .await?;
         match delivered {

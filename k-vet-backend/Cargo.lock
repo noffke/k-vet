@@ -2000,6 +2000,7 @@ dependencies = [
  "email_address",
  "fast_qr",
  "futures",
+ "hayro-syntax",
  "hex",
  "http-body-util",
  "hyper-rustls",

@@ -143,6 +143,17 @@ invoice for those positions bills the same drugs, so accepting it takes them off
 when the lots no longer hold them, accepting is refused until the goods receipt or a stocktake is entered, or the
 quantity changed. Lines that never held stock (a drug without lots) are not booked by it.
 
+A cancelled invoice the customer got by e-mail reaches them once more, stamped "Storniert" across every page
+(2026-12-20), so that a customer holding several invoice mails can tell which one counts. The stamped copy is made
+once, from the PDF that went out, when the invoice is cancelled, and kept: what is downloaded, what is mailed and what
+can be looked at later are one file; the original stays available. A cancellation is mostly a correction, so the copy
+travels with the correcting invoice: that invoice names the one it replaces on its PDF ("Diese Rechnung ersetzt die
+Rechnung Nr. … vom …", § 31 Abs. 5 UStDV), and its release offers the stamped copy as an attachment, ticked when the
+old one went out by e-mail and its Storno has not. A Storno with nothing after it offers "Stornierung per E-Mail
+senden", with a template of its own that the practice keeps in the templates folder. Either way the cancelled invoice
+records when its Storno went out and where. An invoice cancelled before it went out corrects nothing; the next one
+replaces the one the customer has.
+
 The PDF is made once, with the invoice; the treatment can change after. When what the PDF prints no longer matches —
 a line new, changed, removed or moved, an animal's report changed (the finding only when it is printed) — the treatment
 says so first on its page ("PDF veraltet", with what changed and "Rechnung aktualisieren"), the changed lines and

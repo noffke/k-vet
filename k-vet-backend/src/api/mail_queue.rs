@@ -15,6 +15,7 @@ use sqlx::PgConnection;
 use utoipa::ToSchema;
 
 use crate::AppState;
+use crate::domain::enums::MailKind;
 use crate::error::{AppError, AppResult};
 
 /// How long a failing mail is retried, counted from its first failure.
@@ -25,6 +26,8 @@ pub const RETRY_HOURS: i32 = 6;
 pub struct QueuedEmail {
     pub id: i64,
     pub invoice_id: i64,
+    /// The invoice, or the Storno of a cancelled one (2026-12-20).
+    pub kind: MailKind,
     pub recipients: Vec<String>,
     pub queued_at: DateTime<Utc>,
     /// Not sent before this: now for "send now", a chosen hour for "send later".
@@ -34,6 +37,8 @@ pub struct QueuedEmail {
     pub template: Option<String>,
     /// The appointment's documents that go with the invoice PDF (2026-12-20), by attachment id.
     pub attachment_ids: Vec<i64>,
+    /// The "Storniert" copy of the invoice this one replaces goes with it.
+    pub with_replaced: bool,
     pub attempts: i32,
     pub last_attempt_at: Option<DateTime<Utc>>,
     /// The transport's own words for the last failure: the host it could not reach, or the
@@ -51,12 +56,16 @@ pub struct QueuedEmail {
 /// What one queued mail is: where it goes, when, with which text, and which of the
 /// appointment's documents go with the invoice PDF.
 pub struct Outgoing<'a> {
+    pub kind: MailKind,
     pub recipients: &'a [String],
     pub send_after: DateTime<Utc>,
-    pub template: &'a str,
+    /// The invoice template by name; none for a Storno, which has one of its own.
+    pub template: Option<&'a str>,
     /// Attachment ids, already checked to be the appointment's documents
     /// (`invoices::appointment_documents`).
     pub documents: &'a [i64],
+    /// With the "Storniert" copy of the invoice this one replaces — an invoice mail only.
+    pub with_replaced: bool,
 }
 
 /// Queues the invoice's mail, to go out with the first run at or after its `send_after`. A
@@ -68,11 +77,13 @@ pub async fn queue(
     outgoing: Outgoing<'_>,
 ) -> AppResult<()> {
     let queue_id = sqlx::query_scalar!(
-        "INSERT INTO mail_queue (invoice_id, recipients, send_after, template)
-         VALUES ($1, $2, $3, $4)
+        "INSERT INTO mail_queue (invoice_id, recipients, send_after, template, kind,
+                                 with_replaced)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (invoice_id) DO UPDATE
             SET recipients = EXCLUDED.recipients, send_after = EXCLUDED.send_after,
-                template = EXCLUDED.template, queued_at = now(), attempts = 0,
+                template = EXCLUDED.template, kind = EXCLUDED.kind,
+                with_replaced = EXCLUDED.with_replaced, queued_at = now(), attempts = 0,
                 last_attempt_at = NULL, first_failure_at = NULL, last_error = NULL,
                 refused = false, gave_up_at = NULL
          RETURNING id",
@@ -80,6 +91,8 @@ pub async fn queue(
         outgoing.recipients,
         outgoing.send_after,
         outgoing.template,
+        outgoing.kind as MailKind,
+        outgoing.with_replaced,
     )
     .fetch_one(&mut *connection)
     .await?;
@@ -113,11 +126,15 @@ pub async fn documents(connection: &mut PgConnection, queue_id: i64) -> AppResul
 }
 
 /// Drops the invoice's waiting mail: a cancelled invoice must not reach the customer, and one
-/// handed over on paper does not need to arrive twice.
+/// handed over on paper does not need to arrive twice. A Storno mail is not an invoice mail and
+/// stays.
 pub async fn drop_for_invoice(connection: &mut PgConnection, invoice_id: i64) -> AppResult<()> {
-    sqlx::query!("DELETE FROM mail_queue WHERE invoice_id = $1", invoice_id)
-        .execute(connection)
-        .await?;
+    sqlx::query!(
+        "DELETE FROM mail_queue WHERE invoice_id = $1 AND kind = 'invoice'",
+        invoice_id
+    )
+    .execute(connection)
+    .await?;
     Ok(())
 }
 
@@ -128,11 +145,12 @@ pub async fn for_invoice(
 ) -> AppResult<Option<QueuedEmail>> {
     Ok(sqlx::query_as!(
         QueuedEmail,
-        r#"SELECT id, invoice_id, recipients, queued_at, send_after, template,
+        r#"SELECT id, invoice_id, kind AS "kind: MailKind", recipients, queued_at, send_after,
+                  template,
                   ARRAY(SELECT attachment_id FROM mail_queue_document
                          WHERE mail_queue_id = mail_queue.id ORDER BY attachment_id)
                       AS "attachment_ids!",
-                  attempts, last_attempt_at,
+                  with_replaced, attempts, last_attempt_at,
                   last_error, refused, gave_up_at,
                   first_failure_at + make_interval(hours => $2) AS retry_until
            FROM mail_queue WHERE invoice_id = $1"#,
@@ -147,11 +165,12 @@ pub async fn for_invoice(
 pub async fn failed(connection: &mut PgConnection) -> AppResult<Vec<QueuedEmail>> {
     Ok(sqlx::query_as!(
         QueuedEmail,
-        r#"SELECT id, invoice_id, recipients, queued_at, send_after, template,
+        r#"SELECT id, invoice_id, kind AS "kind: MailKind", recipients, queued_at, send_after,
+                  template,
                   ARRAY(SELECT attachment_id FROM mail_queue_document
                          WHERE mail_queue_id = mail_queue.id ORDER BY attachment_id)
                       AS "attachment_ids!",
-                  attempts, last_attempt_at,
+                  with_replaced, attempts, last_attempt_at,
                   last_error, refused, gave_up_at,
                   first_failure_at + make_interval(hours => $1) AS retry_until
            FROM mail_queue WHERE last_error IS NOT NULL

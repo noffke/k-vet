@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, invoice_id, recipients, queued_at, send_after, template,\n                  ARRAY(SELECT attachment_id FROM mail_queue_document\n                         WHERE mail_queue_id = mail_queue.id ORDER BY attachment_id)\n                      AS \"attachment_ids!\",\n                  attempts, last_attempt_at,\n                  last_error, refused, gave_up_at,\n                  first_failure_at + make_interval(hours => $1) AS retry_until\n           FROM mail_queue WHERE last_error IS NOT NULL\n           ORDER BY first_failure_at, id",
+  "query": "SELECT id, invoice_id, kind AS \"kind: MailKind\", recipients, queued_at, send_after,\n                  template,\n                  ARRAY(SELECT attachment_id FROM mail_queue_document\n                         WHERE mail_queue_id = mail_queue.id ORDER BY attachment_id)\n                      AS \"attachment_ids!\",\n                  with_replaced, attempts, last_attempt_at,\n                  last_error, refused, gave_up_at,\n                  first_failure_at + make_interval(hours => $1) AS retry_until\n           FROM mail_queue WHERE last_error IS NOT NULL\n           ORDER BY first_failure_at, id",
   "describe": {
     "columns": [
       {
@@ -27,6 +27,27 @@
       },
       {
         "ordinal": 2,
+        "name": "kind: MailKind",
+        "type_info": {
+          "Custom": {
+            "name": "mail_kind",
+            "kind": {
+              "Enum": [
+                "invoice",
+                "cancellation"
+              ]
+            }
+          }
+        },
+        "origin": {
+          "Table": {
+            "table": "mail_queue",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
         "name": "recipients",
         "type_info": "TextArray",
         "origin": {
@@ -37,7 +58,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "queued_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -48,7 +69,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "send_after",
         "type_info": "Timestamptz",
         "origin": {
@@ -59,7 +80,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "template",
         "type_info": "Text",
         "origin": {
@@ -70,13 +91,24 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "attachment_ids!",
         "type_info": "Int8Array",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
+        "name": "with_replaced",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "mail_queue",
+            "name": "with_replaced"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
         "name": "attempts",
         "type_info": "Int4",
         "origin": {
@@ -87,7 +119,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 10,
         "name": "last_attempt_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -98,7 +130,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "last_error",
         "type_info": "Text",
         "origin": {
@@ -109,7 +141,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 12,
         "name": "refused",
         "type_info": "Bool",
         "origin": {
@@ -120,7 +152,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 13,
         "name": "gave_up_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -131,7 +163,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 14,
         "name": "retry_until",
         "type_info": "Timestamptz",
         "origin": "Expression"
@@ -148,8 +180,10 @@
       false,
       false,
       false,
+      false,
       true,
       null,
+      false,
       false,
       true,
       true,
@@ -158,5 +192,5 @@
       null
     ]
   },
-  "hash": "d572b0cc27fc96da735f4234437bc9d1ed1bfbd246ef0d5b92d79e4eceb8eb9b"
+  "hash": "b2fe1de7423730c664052739aadd919c0a43932fbf5f8da2d98610199285cde6"
 }

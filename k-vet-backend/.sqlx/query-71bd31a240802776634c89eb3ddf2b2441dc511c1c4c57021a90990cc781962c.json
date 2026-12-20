@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT invoice.status AS \"status: InvoiceStatus\", appointment.starts_at,\n                  invoice.treatment_id\n           FROM invoice\n           JOIN treatment ON treatment.id = invoice.treatment_id\n           JOIN appointment ON appointment.id = treatment.appointment_id\n           WHERE invoice.id = $1\n           FOR UPDATE OF invoice",
+  "query": "SELECT status AS \"status: InvoiceStatus\", replaces_invoice_id\n           FROM invoice WHERE id = $1 FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -29,23 +29,12 @@
       },
       {
         "ordinal": 1,
-        "name": "starts_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "appointment",
-            "name": "starts_at"
-          }
-        }
-      },
-      {
-        "ordinal": 2,
-        "name": "treatment_id",
+        "name": "replaces_invoice_id",
         "type_info": "Int8",
         "origin": {
           "Table": {
             "table": "invoice",
-            "name": "treatment_id"
+            "name": "replaces_invoice_id"
           }
         }
       }
@@ -57,9 +46,8 @@
     },
     "nullable": [
       false,
-      true,
-      false
+      true
     ]
   },
-  "hash": "7cde3ba46732fedfadd7fd31bbaab076b0d30ad5391b7f74b12d1b1e65c9fde4"
+  "hash": "71bd31a240802776634c89eb3ddf2b2441dc511c1c4c57021a90990cc781962c"
 }

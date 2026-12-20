@@ -35,6 +35,7 @@ import { TemplateDetailPage, TemplatesPage } from '@/features/templates/Template
 import { TextBlockDetailPage } from '@/features/textblocks/TextBlockDetailPage'
 import { TextBlocksPage } from '@/features/textblocks/TextBlocksPage'
 import { InvoiceAcceptPage } from '@/features/treatments/InvoiceAcceptPage'
+import { InvoiceCancellationPage } from '@/features/treatments/InvoiceCancellationPage'
 import { InvoiceCreatePage } from '@/features/treatments/InvoiceCreatePage'
 import { InvoiceSendPage } from '@/features/treatments/InvoiceSendPage'
 import { TreatmentPage } from '@/features/treatments/TreatmentPage'
@@ -268,6 +269,12 @@ const invoiceSendRoute = createRoute({
   component: InvoiceSendPage,
 })
 
+const invoiceCancellationRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: '/treatments/$id/invoice/cancellation',
+  component: InvoiceCancellationPage,
+})
+
 const routeTree = rootRoute.addChildren([
   loginRoute,
   appRoute.addChildren([
@@ -300,6 +307,7 @@ const routeTree = rootRoute.addChildren([
     invoiceCreateRoute,
     invoiceAcceptRoute,
     invoiceSendRoute,
+    invoiceCancellationRoute,
   ]),
 ])
 

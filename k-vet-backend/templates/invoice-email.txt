@@ -1,7 +1,9 @@
 {{ greeting }},
 
 vielen Dank für Ihren Besuch. Anbei erhalten Sie die Rechnung {{ invoice_number }} vom {{ invoice_date }} über {{ invoice_total }} als PDF.
-{% if patients %}
+{% if replaces_number %}
+Sie ersetzt die Rechnung {{ replaces_number }} vom {{ replaces_date }}, die damit storniert ist. Diese finden Sie, als „Storniert“ gekennzeichnet, ebenfalls im Anhang.{% if not paid %} Bitte überweisen Sie nur den Betrag der neuen Rechnung.{% endif %}
+{% endif %}{% if patients %}
 Behandelte Tiere: {{ patients | join_and }}
 {% endif %}
 Bei Fragen zur Rechnung antworten Sie einfach auf diese E-Mail.

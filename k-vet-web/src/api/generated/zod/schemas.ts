@@ -900,11 +900,13 @@ export const GetDashboardResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -926,11 +928,13 @@ export const GetDashboardResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -952,11 +956,13 @@ export const GetDashboardResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -978,11 +984,13 @@ export const GetDashboardResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1029,11 +1037,13 @@ export const GetDashboardResponse = zod.object({
   "mail": zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1445,6 +1455,17 @@ export const ListEmailTemplatesResponseItem = zod.object({
 export const ListEmailTemplatesResponse = zod.array(ListEmailTemplatesResponseItem)
 
 
+/**
+ * @summary The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+said when its file is missing.
+ */
+export const GetCancellationEmailTemplateResponse = zod.object({
+  "name": zod.string().describe('What the vet sees, and what a release or send names.'),
+  "file": zod.string().describe('The file in the templates folder — said when it is missing, so it can be put back.'),
+  "available": zod.boolean().describe('The file is there and readable; a template without one cannot be chosen.')
+})
+
+
 export const GetIntakeDraftParams = zod.object({
   "id": zod.int().describe('Intake draft id')
 })
@@ -1562,11 +1583,13 @@ export const ListInvoicesResponseItem = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1576,6 +1599,16 @@ export const ListInvoicesResponseItem = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -1620,11 +1653,13 @@ export const GetInvoiceResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1634,6 +1669,16 @@ export const GetInvoiceResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -1651,7 +1696,8 @@ export const AcceptInvoiceBody = zod.object({
   "send_at": zod.iso.datetime({"offset":true}).describe('When the mail may go out: the queue takes it with its first run at or after this. "Send\nnow" is now; a time already past means the next run, so a browser clock that lags the\nserver\'s never fails a send. Ignored when no address is given.'),
   "template": zod.string().describe('The email template, by its configured name (`GET /api/email-templates`). It must be\nconfigured and its file in place when an address is given; ignored otherwise.'),
   "by_post": zod.boolean().optional().describe('"Per Post" (2026-12-18): released and recorded as handed over on paper in one step, as\n`mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing\nis queued.'),
-  "attachment_ids": zod.array(zod.int()).optional().describe('Documents of the appointment that go with the invoice PDF — lab results, say\n(2026-12-20): attachment ids of the animals\' files of this visit. Ignored without an\naddress.')
+  "attachment_ids": zod.array(zod.int()).optional().describe('Documents of the appointment that go with the invoice PDF — lab results, say\n(2026-12-20): attachment ids of the animals\' files of this visit. Ignored without an\naddress.'),
+  "with_replaced": zod.boolean().optional().describe('The "Storniert" copy of the invoice this one replaces goes with the mail (2026-12-20).\nIgnored for an invoice that replaces none.')
 })
 
 export const AcceptInvoiceResponse = zod.object({
@@ -1676,11 +1722,13 @@ export const AcceptInvoiceResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1690,6 +1738,16 @@ export const AcceptInvoiceResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -1724,11 +1782,13 @@ export const CancelInvoiceResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1738,6 +1798,16 @@ export const CancelInvoiceResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -1772,11 +1842,13 @@ export const MarkInvoicePostedResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1786,6 +1858,16 @@ export const MarkInvoicePostedResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -1796,6 +1878,10 @@ export const MarkInvoicePostedResponse = zod.object({
 
 export const InvoicePdfParams = zod.object({
   "id": zod.int()
+})
+
+export const InvoicePdfQueryParams = zod.object({
+  "original": zod.boolean().optional().describe('A cancelled invoice is served stamped "Storniert", as the customer gets it; this asks\nfor the PDF as it first went out.')
 })
 
 export const InvoicePdfResponse = zod.unknown()
@@ -1809,7 +1895,8 @@ export const SendInvoiceBody = zod.object({
   "recipient_emails": zod.array(zod.string()).optional().describe('Where this send goes. Replaces the stored recipients, so a mistyped address can be\ncorrected and an invoice accepted without one can still be emailed.'),
   "send_at": zod.iso.datetime({"offset":true}).describe('When the mail may go out — as for releasing.'),
   "template": zod.string().describe('The email template, by its configured name — as for releasing.'),
-  "attachment_ids": zod.array(zod.int()).optional().describe('Documents of the appointment that go with the invoice PDF — as for releasing.')
+  "attachment_ids": zod.array(zod.int()).optional().describe('Documents of the appointment that go with the invoice PDF — as for releasing.'),
+  "with_replaced": zod.boolean().optional().describe('The "Storniert" copy of the invoice this one replaces — as for releasing.')
 })
 
 export const SendInvoiceResponse = zod.object({
@@ -1834,11 +1921,13 @@ export const SendInvoiceResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1848,6 +1937,86 @@ export const SendInvoiceResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
+  "customer_id": zod.int().nullish(),
+  "customer_name": zod.string().describe('Display name of the customer, for lists.'),
+  "patients": zod.array(zod.string()),
+  "total_gross": zod.string(),
+  "created_at": zod.iso.datetime({"offset":true})
+})
+
+
+/**
+ * @summary The Storno of a cancelled invoice that had gone out by e-mail and is not corrected — a
+correction carries it itself (2026-12-20): its "Storniert" copy goes to the customer, with
+the Storno template, through the queue like any invoice mail.
+ */
+export const SendInvoiceCancellationParams = zod.object({
+  "id": zod.int()
+})
+
+export const SendInvoiceCancellationBody = zod.object({
+  "recipient_emails": zod.array(zod.string()).optional(),
+  "send_at": zod.iso.datetime({"offset":true}).describe('As for releasing: a time already past means the next run of the queue.')
+}).describe('Where a cancelled invoice\'s Storno goes, and when.')
+
+export const SendInvoiceCancellationResponse = zod.object({
+  "id": zod.int(),
+  "treatment_id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "status": zod.enum(['created', 'accepted', 'sent', 'submitted', 'cancelled']).describe('Invoice lifecycle: written, released, dispatched to the customer, handed to bookkeeping.\nDispatch is a precondition of the hand-off, which is what keeps one column sufficient.'),
+  "includes_finding": zod.boolean(),
+  "paid": zod.boolean().describe('"Bereits bezahlt": settled on the spot; no due date, no payment request on the PDF.'),
+  "note": zod.string().nullish(),
+  "pdf_attachment_id": zod.int().nullish(),
+  "email_recipients": zod.array(zod.string()).describe('The addresses last asked for — what a retry uses. Not proof of delivery: see\n`sent_email_to`.'),
+  "ts_accepted": zod.iso.datetime({"offset":true}).nullish(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish(),
+  "sent_email_to": zod.array(zod.string()).describe('Where the email of `ts_sent_email` actually went. Empty until a mail was accepted by the\nmail server; CC/BCC are unknown for invoices sent before this was recorded.'),
+  "sent_email_cc": zod.array(zod.string()),
+  "sent_email_bcc": zod.array(zod.string()),
+  "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
+  "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
+  "email_queue": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
+  "recipients": zod.array(zod.string()),
+  "queued_at": zod.iso.datetime({"offset":true}),
+  "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
+  "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
+  "attempts": zod.int(),
+  "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
+  "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
+  "refused": zod.boolean().describe('The last failure was final — the mail server refused for good, or the mail could not be\nbuilt — so it is not retried.'),
+  "retry_until": zod.iso.datetime({"offset":true}).nullish().describe('Until when a failing mail is retried; empty while nothing failed.'),
+  "gave_up_at": zod.iso.datetime({"offset":true}).nullish().describe('No more attempts: refused, or still failing [`RETRY_HOURS`] after the first failure.')
+}).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
+  "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
+  "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -1882,11 +2051,13 @@ export const SubmitInvoiceResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1896,6 +2067,16 @@ export const SubmitInvoiceResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),
@@ -2049,11 +2230,13 @@ export const RetryQueuedMailParams = zod.object({
 export const RetryQueuedMailResponse = zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -4940,11 +5123,13 @@ export const CreateInvoiceResponse = zod.object({
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
   "invoice_id": zod.int(),
+  "kind": zod.enum(['invoice', 'cancellation']).describe('The invoice, or the Storno of a cancelled one (2026-12-20).'),
   "recipients": zod.array(zod.string()),
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
   "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
+  "with_replaced": zod.boolean().describe('The "Storniert" copy of the invoice this one replaces goes with it.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -4954,6 +5139,16 @@ export const CreateInvoiceResponse = zod.object({
 }).describe('The mail waiting in the queue for this invoice, or failing there; empty once it went out\nor when none was asked for.'),zod.null()]).optional(),
   "ts_submitted": zod.iso.datetime({"offset":true}).nullish(),
   "ts_cancelled": zod.iso.datetime({"offset":true}).nullish(),
+  "replaces": zod.union([zod.object({
+  "id": zod.int(),
+  "invoice_number": zod.string(),
+  "invoice_date": zod.iso.date(),
+  "ts_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('Its "Storniert" copy went out already.')
+}).describe('The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n"Storniert" copy can go with its mail.'),zod.null()]).optional(),
+  "replaced_by_id": zod.int().nullish().describe('The invoice that corrects this one, once this one was cancelled and written anew.'),
+  "ts_cancellation_sent_email": zod.iso.datetime({"offset":true}).nullish().describe('When this cancelled invoice\'s "Storniert" copy reached the customer by e-mail — with\nthe correction or on its own — and where.'),
+  "cancellation_sent_to": zod.array(zod.string()),
   "customer_id": zod.int().nullish(),
   "customer_name": zod.string().describe('Display name of the customer, for lists.'),
   "patients": zod.array(zod.string()),

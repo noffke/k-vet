@@ -1,5 +1,5 @@
 import { useQueries } from '@tanstack/react-query'
-import { Mail, Paperclip, Send, TriangleAlert } from 'lucide-react'
+import { FileX, Mail, Paperclip, Send, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -39,6 +39,8 @@ interface MailChoice {
   template: string
   /** The appointment's documents that go with the invoice PDF, by attachment id. */
   attachmentIds: number[]
+  /** The "Storniert" copy of the invoice this one corrects goes with it (2026-12-20). */
+  withReplaced: boolean
 }
 
 /**
@@ -122,6 +124,11 @@ interface InvoiceMailFormProps {
    * releasing it, and when sending one that has not gone out yet. Without it, only the mail.
    */
   post?: PostOption
+  /**
+   * The Storno of a cancelled invoice (2026-12-20): its own template, no documents, no choice of
+   * text — only where and when.
+   */
+  cancellation?: boolean
   /** Shown above the buttons: what the action does beyond the mail. */
   notice?: ReactNode
   /** Why the button cannot be used yet; it stays disabled while this is set. */
@@ -157,6 +164,7 @@ export function InvoiceMailForm({
   nothingToDo,
   offered,
   post,
+  cancellation = false,
   notice,
   blocked,
   failedText,
@@ -179,9 +187,11 @@ export function InvoiceMailForm({
   const [chosenTemplate, setTemplate] = useState<string | null>(null)
   const [chosenWay, setWay] = useState<'email' | 'post' | null>(null)
   const [chosenDocuments, setDocuments] = useState<number[] | null>(null)
+  const [chosenReplaced, setReplaced] = useState<boolean | null>(null)
   // The documents of the visit, per animal — lab results, say — that may go with the invoice
   // (2026-12-20). Fetched fresh: one uploaded a moment ago on the animal's tab belongs here.
-  const animals = treatment.data?.patients ?? []
+  // A Storno carries none.
+  const animals = cancellation ? [] : (treatment.data?.patients ?? [])
   const documentLists = useQueries({
     queries: animals.map((animal) =>
       getListPatientTreatmentFilesQueryOptions(animal.id, { query: { staleTime: 0 } }),
@@ -255,9 +265,12 @@ export function InvoiceMailForm({
   const template = chosenTemplate ?? initialTemplate(templates, invoice.data?.email_queue)
   // Asked only when there is a choice, or something to say: one usable template is no
   // question, a missing file is.
+  // A Storno has a template of its own; the page says when its file is missing.
   const askTemplate =
-    withMail && (templates.length > 1 || templates.some((entry) => !entry.available))
-  const noTemplate = withMail && !emailTemplates.isPending && template === null
+    !cancellation &&
+    withMail &&
+    (templates.length > 1 || templates.some((entry) => !entry.available))
+  const noTemplate = !cancellation && withMail && !emailTemplates.isPending && template === null
 
   // None ticked at first: what goes with the invoice is chosen. A mail already waiting opens
   // with its own.
@@ -272,6 +285,18 @@ export function InvoiceMailForm({
       attached.includes(id) ? attached.filter((entry) => entry !== id) : [...attached, id],
     )
 
+  // A correction can carry the invoice it replaces, stamped "Storniert" — ticked when the
+  // customer got that one by e-mail and has not had its Storno yet. A mail already waiting
+  // opens as it was chosen.
+  const replaced = cancellation ? null : invoice.data?.replaces
+  const waiting = invoice.data?.email_queue
+  const withReplaced =
+    replaced != null &&
+    (chosenReplaced ??
+      (waiting
+        ? waiting.with_replaced
+        : Boolean(replaced.ts_sent_email) && !replaced.ts_cancellation_sent_email))
+
   const go = () => {
     setConfirmSaveEmail(false)
     submit(current.id, {
@@ -280,6 +305,7 @@ export function InvoiceMailForm({
       // Without addresses nothing is queued and the server ignores it.
       template: template ?? templates[0]?.name ?? '',
       attachmentIds: attached,
+      withReplaced,
     })
   }
 
@@ -354,11 +380,25 @@ export function InvoiceMailForm({
             />
           </section>
 
-          {documents.length > 0 ? (
+          {documents.length > 0 || replaced ? (
             <fieldset className="mt-4 flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
               <legend className="text-xs font-semibold text-ink-soft">
                 {t('invoices.attachDocuments')}
               </legend>
+              {replaced ? (
+                <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-ink"
+                    checked={withReplaced}
+                    onChange={() => setReplaced(!withReplaced)}
+                  />
+                  <FileX className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
+                  <span className="min-w-0">
+                    {t('invoices.attachReplaced', { number: replaced.invoice_number })}
+                  </span>
+                </label>
+              ) : null}
               {documents.map(({ file, animal }) => (
                 <label
                   key={file.id}

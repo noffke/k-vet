@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoice\n            SET status = 'cancelled', ts_cancelled = now(),\n                replaces_invoice_id = CASE WHEN status = 'created' THEN NULL\n                                           ELSE replaces_invoice_id END\n          WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df21c3554d8b64406f84f73fc754bd5d5d36bccbd88cebbb44b729dda8f2891b"
+}

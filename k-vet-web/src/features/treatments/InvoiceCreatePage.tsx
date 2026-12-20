@@ -81,7 +81,7 @@ export function InvoiceCreatePage() {
   if (!treatment.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
   const record = treatment.data
   const status = record.invoice?.status
-  const isAccepted = status === 'accepted' || status === 'submitted'
+  const isAccepted = status === 'accepted' || status === 'sent' || status === 'submitted'
   const live = record.invoice && status !== 'cancelled' ? record.invoice : null
   const hasItems = (items.data ?? []).length > 0
   const withoutKm = linesWithoutKm(items.data)

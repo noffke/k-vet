@@ -5,6 +5,7 @@
  * Veterinary practice management — single user, self-hosted.
  * OpenAPI spec version: 0.1.0
  */
+import type { MailKind } from './mailKind';
 
 /**
  * A mail waiting in the queue — or failing there.
@@ -12,6 +13,8 @@
 export interface QueuedEmail {
   id: number;
   invoice_id: number;
+  /** The invoice, or the Storno of a cancelled one (2026-12-20). */
+  kind: MailKind;
   recipients: string[];
   queued_at: string;
   /** Not sent before this: now for "send now", a chosen hour for "send later". */
@@ -24,6 +27,8 @@ export interface QueuedEmail {
   template?: string | null;
   /** The appointment's documents that go with the invoice PDF (2026-12-20), by attachment id. */
   attachment_ids: number[];
+  /** The "Storniert" copy of the invoice this one replaces goes with it. */
+  with_replaced: boolean;
   attempts: number;
   /** @nullable */
   last_attempt_at?: string | null;

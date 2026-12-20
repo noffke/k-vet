@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM mail_queue WHERE invoice_id = $1 AND kind = 'invoice'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f6d9baed7e34c2e9495d03d689be9266e32cb49cd22892cdc6d41cadcdaec78"
+}

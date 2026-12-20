@@ -71,11 +71,13 @@ export function hasColourNearTop(
 }
 
 /** Reads a PDF's text with poppler's pdftotext, the same tool the GOT import uses. */
-export async function pdfText(bytes: Buffer): Promise<string> {
+export async function pdfText(bytes: Buffer, { raw = false } = {}): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'kvet-pdf-'))
   const file = join(dir, 'invoice.pdf')
   await writeFile(file, bytes)
-  const { stdout } = await run('pdftotext', ['-layout', file, '-'])
+  // `raw` reads in the order the page draws: a word set at an angle (the "Storniert" stamp)
+  // comes out whole, where the layout mode breaks it into letters across the lines it crosses.
+  const { stdout } = await run('pdftotext', [raw ? '-raw' : '-layout', file, '-'])
   return stdout
 }
 

@@ -69,10 +69,12 @@ function mail(changes: Partial<QueuedEmail>): QueuedEmail {
   return {
     id: 1,
     invoice_id: 1,
+    kind: 'invoice',
     recipients: ['kundin@example.com'],
     queued_at: '2026-10-20T08:00:00Z',
     send_after: '2026-10-20T08:00:00Z',
     attachment_ids: [],
+    with_replaced: false,
     attempts: 0,
     refused: false,
     ...changes,

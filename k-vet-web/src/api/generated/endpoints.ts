@@ -57,6 +57,7 @@ import type {
   EmailTemplate,
   GetPackingListParams,
   Invoice,
+  InvoicePdfParams,
   ListAppointmentsParams,
   ListCustomersParams,
   ListDrugsParams,
@@ -111,6 +112,7 @@ import type {
   ReadScan,
   Reminder,
   ScanResult,
+  SendCancellation,
   SendInvoice,
   Service,
   SessionInfo,
@@ -3527,6 +3529,120 @@ export function useListEmailTemplates<TData = Awaited<ReturnType<typeof listEmai
 
 
 
+export const getGetCancellationEmailTemplateUrl = () => {
+
+
+
+
+  return `/api/email-templates/cancellation`
+}
+
+/**
+ * @summary The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+said when its file is missing.
+ */
+export const getCancellationEmailTemplate = async ( options?: Parameters<typeof apiFetch>[1]): Promise<EmailTemplate> => {
+
+  return apiFetch<EmailTemplate>(getGetCancellationEmailTemplateUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCancellationEmailTemplateQueryKey = () => {
+    return [
+    `/api/email-templates/cancellation`
+    ] as const;
+    }
+
+
+export const getGetCancellationEmailTemplateQueryOptions = <TData = Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError = unknown>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCancellationEmailTemplateQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCancellationEmailTemplate>>> = ({ signal }) => getCancellationEmailTemplate({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetCancellationEmailTemplateQueryResult = NonNullable<Awaited<ReturnType<typeof getCancellationEmailTemplate>>>
+export type GetCancellationEmailTemplateQueryError = unknown
+
+
+/**
+ * @summary The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+said when its file is missing.
+ */
+export function useGetCancellationEmailTemplate<TData = Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError = unknown>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCancellationEmailTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getCancellationEmailTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+said when its file is missing.
+ */
+export function useGetCancellationEmailTemplate<TData = Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getCancellationEmailTemplate>>,
+          TError,
+          Awaited<ReturnType<typeof getCancellationEmailTemplate>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+said when its file is missing.
+ */
+export function useGetCancellationEmailTemplate<TData = Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+said when its file is missing.
+ */
+export function useGetCancellationEmailTemplate<TData = Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError = unknown>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCancellationEmailTemplate>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetCancellationEmailTemplateQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetIntakeDraftUrl = (id: number,) => {
 
 
@@ -4396,17 +4512,26 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getMarkInvoicePostedMutationOptions(options), queryClient);
     }
 
-export const getInvoicePdfUrl = (id: number,) => {
+export const getInvoicePdfUrl = (id: number,
+    params?: InvoicePdfParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/invoices/${id}/pdf`
+  return stringifiedParams.length > 0 ? `/api/invoices/${id}/pdf?${stringifiedParams}` : `/api/invoices/${id}/pdf`
 }
 
-export const invoicePdf = async (id: number, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const invoicePdf = async (id: number,
+    params?: InvoicePdfParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<void>(getInvoicePdfUrl(id),
+  return apiFetch<void>(getInvoicePdfUrl(id,params),
   {
     ...options,
     method: 'GET'
@@ -4419,23 +4544,25 @@ export const invoicePdf = async (id: number, options?: Parameters<typeof apiFetc
 
 
 
-export const getInvoicePdfQueryKey = (id: number,) => {
+export const getInvoicePdfQueryKey = (id: number,
+    params?: InvoicePdfParams,) => {
     return [
-    `/api/invoices/${id}/pdf`
+    `/api/invoices/${id}/pdf`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getInvoicePdfQueryOptions = <TData = Awaited<ReturnType<typeof invoicePdf>>, TError = void>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getInvoicePdfQueryOptions = <TData = Awaited<ReturnType<typeof invoicePdf>>, TError = void>(id: number,
+    params?: InvoicePdfParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getInvoicePdfQueryKey(id);
+  const queryKey =  queryOptions?.queryKey ?? getInvoicePdfQueryKey(id,params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof invoicePdf>>> = ({ signal }) => invoicePdf(id, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof invoicePdf>>> = ({ signal }) => invoicePdf(id,params, { signal, ...requestOptions });
 
 
 
@@ -4449,7 +4576,8 @@ export type InvoicePdfQueryError = void
 
 
 export function useInvoicePdf<TData = Awaited<ReturnType<typeof invoicePdf>>, TError = void>(
- id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>> & Pick<
+ id: number,
+    params: undefined |  InvoicePdfParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof invoicePdf>>,
           TError,
@@ -4459,7 +4587,8 @@ export function useInvoicePdf<TData = Awaited<ReturnType<typeof invoicePdf>>, TE
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useInvoicePdf<TData = Awaited<ReturnType<typeof invoicePdf>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>> & Pick<
+ id: number,
+    params?: InvoicePdfParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof invoicePdf>>,
           TError,
@@ -4469,15 +4598,17 @@ export function useInvoicePdf<TData = Awaited<ReturnType<typeof invoicePdf>>, TE
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useInvoicePdf<TData = Awaited<ReturnType<typeof invoicePdf>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ id: number,
+    params?: InvoicePdfParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useInvoicePdf<TData = Awaited<ReturnType<typeof invoicePdf>>, TError = void>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ id: number,
+    params?: InvoicePdfParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof invoicePdf>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getInvoicePdfQueryOptions(id,options)
+  const queryOptions = getInvoicePdfQueryOptions(id,params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -4557,6 +4688,85 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSendInvoiceMutationOptions(options), queryClient);
+    }
+
+export const getSendInvoiceCancellationUrl = (id: number,) => {
+
+
+
+
+  return `/api/invoices/${id}/send-cancellation`
+}
+
+/**
+ * @summary The Storno of a cancelled invoice that had gone out by e-mail and is not corrected — a
+correction carries it itself (2026-12-20): its "Storniert" copy goes to the customer, with
+the Storno template, through the queue like any invoice mail.
+ */
+export const sendInvoiceCancellation = async (id: number,
+    sendCancellation: SendCancellation, options?: Parameters<typeof apiFetch>[1]): Promise<Invoice> => {
+
+  return apiFetch<Invoice>(getSendInvoiceCancellationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendCancellation)
+  }
+);}
+
+
+
+
+
+export const getSendInvoiceCancellationMutationKey = () => ['sendInvoiceCancellation'] as const;
+
+export const getSendInvoiceCancellationMutationOptions = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendInvoiceCancellation>>, TError,SendInvoiceCancellationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendInvoiceCancellation>>, TError,SendInvoiceCancellationMutationVariables, TContext> => {
+
+const mutationKey = getSendInvoiceCancellationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendInvoiceCancellation>>, SendInvoiceCancellationMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  sendInvoiceCancellation(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendInvoiceCancellationMutationResult = NonNullable<Awaited<ReturnType<typeof sendInvoiceCancellation>>>
+    export type SendInvoiceCancellationMutationBody = SendCancellation
+    export type SendInvoiceCancellationMutationError = void
+    export type SendInvoiceCancellationMutationVariables = {id: number;data: SendCancellation}
+
+    /**
+ * @summary The Storno of a cancelled invoice that had gone out by e-mail and is not corrected — a
+correction carries it itself (2026-12-20): its "Storniert" copy goes to the customer, with
+the Storno template, through the queue like any invoice mail.
+ */
+export const useSendInvoiceCancellation = <TError = void,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendInvoiceCancellation>>, TError,SendInvoiceCancellationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof sendInvoiceCancellation>>,
+        TError,
+        SendInvoiceCancellationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSendInvoiceCancellationMutationOptions(options), queryClient);
     }
 
 export const getSubmitInvoiceUrl = (id: number,) => {

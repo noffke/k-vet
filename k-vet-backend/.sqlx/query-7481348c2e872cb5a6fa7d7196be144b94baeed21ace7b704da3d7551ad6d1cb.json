@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT invoice.invoice_number, invoice.invoice_date, invoice.paid,\n                  attachment.sha256 AS \"sha256?\",\n                  customer.salutation AS \"salutation?: Salutation\",\n                  customer.first_name, customer.last_name,\n                  customer.second_salutation AS \"second_salutation?: Salutation\",\n                  customer.second_first_name, customer.second_last_name,\n                  customer.invoice_salutation AS \"invoice_salutation?: Salutation\",\n                  customer.invoice_first_name, customer.invoice_last_name,\n                  customer.has_invoice_address,\n                  settings.practice_name, settings.cc_emails, settings.bcc_emails\n           FROM invoice\n           LEFT JOIN attachment ON attachment.id = invoice.pdf_attachment_id\n           JOIN treatment ON treatment.id = invoice.treatment_id\n           LEFT JOIN patient_treatment ON patient_treatment.treatment_id = treatment.id\n           LEFT JOIN patient ON patient.id = patient_treatment.patient_id\n           LEFT JOIN customer ON customer.id = patient.customer_id\n           CROSS JOIN global_settings settings\n           WHERE invoice.id = $1\n           LIMIT 1",
+  "query": "SELECT invoice.invoice_number, invoice.invoice_date, invoice.paid,\n                  invoice.replaces_invoice_id,\n                  attachment.sha256 AS \"sha256?\",\n                  customer.salutation AS \"salutation?: Salutation\",\n                  customer.first_name, customer.last_name,\n                  customer.second_salutation AS \"second_salutation?: Salutation\",\n                  customer.second_first_name, customer.second_last_name,\n                  customer.invoice_salutation AS \"invoice_salutation?: Salutation\",\n                  customer.invoice_first_name, customer.invoice_last_name,\n                  customer.has_invoice_address,\n                  settings.practice_name, settings.cc_emails, settings.bcc_emails\n           FROM invoice\n           LEFT JOIN attachment ON attachment.id = invoice.pdf_attachment_id\n           JOIN treatment ON treatment.id = invoice.treatment_id\n           LEFT JOIN patient_treatment ON patient_treatment.treatment_id = treatment.id\n           LEFT JOIN patient ON patient.id = patient_treatment.patient_id\n           LEFT JOIN customer ON customer.id = patient.customer_id\n           CROSS JOIN global_settings settings\n           WHERE invoice.id = $1\n           LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,17 @@
       },
       {
         "ordinal": 3,
+        "name": "replaces_invoice_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "invoice",
+            "name": "replaces_invoice_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
         "name": "sha256?",
         "type_info": "Text",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "salutation?: Salutation",
         "type_info": {
           "Custom": {
@@ -70,7 +81,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "first_name",
         "type_info": "Text",
         "origin": {
@@ -81,7 +92,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "last_name",
         "type_info": "Text",
         "origin": {
@@ -92,7 +103,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "second_salutation?: Salutation",
         "type_info": {
           "Custom": {
@@ -114,7 +125,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "second_first_name",
         "type_info": "Text",
         "origin": {
@@ -125,7 +136,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "second_last_name",
         "type_info": "Text",
         "origin": {
@@ -136,7 +147,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "invoice_salutation?: Salutation",
         "type_info": {
           "Custom": {
@@ -158,7 +169,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "invoice_first_name",
         "type_info": "Text",
         "origin": {
@@ -169,7 +180,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "invoice_last_name",
         "type_info": "Text",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "has_invoice_address",
         "type_info": "Bool",
         "origin": {
@@ -191,7 +202,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "practice_name",
         "type_info": "Text",
         "origin": {
@@ -202,7 +213,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "cc_emails",
         "type_info": "TextArray",
         "origin": {
@@ -213,7 +224,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "bcc_emails",
         "type_info": "TextArray",
         "origin": {
@@ -233,6 +244,7 @@
       false,
       false,
       false,
+      true,
       false,
       true,
       true,
@@ -249,5 +261,5 @@
       false
     ]
   },
-  "hash": "ebe0a0ece2a4841fae2436224085172dada09640cf88ebbc8164abc1a193db0b"
+  "hash": "7481348c2e872cb5a6fa7d7196be144b94baeed21ace7b704da3d7551ad6d1cb"
 }

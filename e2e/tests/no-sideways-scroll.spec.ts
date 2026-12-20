@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   doc,
+  markEmailed,
   seedAcceptedInvoice,
   seedCustomer,
   seedDrug,
@@ -149,6 +150,10 @@ test('no screen scrolls sideways, with long names everywhere', async ({ page, re
   await post(request, `/api/treatments/${second.treatmentId}/invoice`)
   const released = await seedAcceptedInvoice(request)
   await seedFailedMail(released.invoiceId, LONG.email)
+  // An e-mailed invoice, cancelled with nothing after it: its Storno can go out.
+  const withdrawn = await seedAcceptedInvoice(request)
+  await markEmailed(withdrawn.invoiceId, LONG.email, 'Standard')
+  expect((await request.post(`/api/invoices/${withdrawn.invoiceId}/cancel`)).ok()).toBe(true)
 
   // ── Every route ───────────────────────────────────────────────────────────────────────────
   const routes: Record<string, string> = {
@@ -182,6 +187,7 @@ test('no screen scrolls sideways, with long names everywhere', async ({ page, re
     '/treatments/$id/invoice': `/treatments/${treatmentId}/invoice`,
     '/treatments/$id/invoice/accept': `/treatments/${second.treatmentId}/invoice/accept`,
     '/treatments/$id/invoice/send': `/treatments/${released.treatmentId}/invoice/send`,
+    '/treatments/$id/invoice/cancellation': `/treatments/${withdrawn.treatmentId}/invoice/cancellation`,
   }
   // A page the router gained without an entry here would go unmeasured.
   expect(Object.keys(routes).sort()).toEqual(routerPaths().sort())

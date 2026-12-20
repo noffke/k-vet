@@ -395,7 +395,16 @@
     "byPostAcceptHint": "The invoice is accepted and recorded as sent by post. The PDF to print is on the appointment.",
     "byPostSendHint": "The invoice is recorded as sent by post; a mail still waiting is dropped.",
     "sendOut": "Send",
-    "sendOutTitle": "Send the invoice"
+    "sendOutTitle": "Send the invoice",
+    "attachReplaced": "Cancelled invoice {{number}}, marked “Cancelled”",
+    "pdfCancelled": "PDF (cancelled)",
+    "pdfOriginal": "Original PDF",
+    "replacesShort": "Replaces invoice {{number}} of {{date}}",
+    "cancellationSent": "Cancellation e-mailed {{time}} to {{recipients}}",
+    "cancellationTitle": "Send cancellation by e-mail",
+    "cancellationSend": "Send cancellation",
+    "cancellationAttached": "Invoice {{number}} goes with it once more, marked “Cancelled”.",
+    "nothingToWithdraw": "This treatment has no cancelled, e-mailed invoice whose cancellation is still to be sent."
   },
   "pharmacy": {
     "addCode": "Add code",

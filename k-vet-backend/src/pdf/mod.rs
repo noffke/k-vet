@@ -59,6 +59,11 @@ pub struct PracticeBlock {
 pub struct InvoiceBlock {
     pub number: String,
     pub date: String,
+    /// The cancelled invoice this one corrects (2026-12-20), and its date: printed as "Diese
+    /// Rechnung ersetzt die Rechnung Nr. … vom …" (§ 31 Abs. 5 UStDV). Empty when it corrects
+    /// none.
+    pub replaces_number: String,
+    pub replaces_date: String,
     /// Printed as its own labelled line so document recognition can pick it up.
     pub due_date: String,
     pub treatment_date: String,
@@ -162,6 +167,72 @@ pub fn render_invoice(
     let paged = layout_invoice(config, document, logo, qr)?;
     typst_pdf::pdf(&paged, &typst_pdf::PdfOptions::default())
         .map_err(|errors| AppError::internal("writing the invoice PDF", format!("{errors:?}")))
+}
+
+/// The "Storniert" stamp (2026-12-20): every page of the PDF that went out, placed as it is, on a
+/// page of its own size — an A4 invoice stays A4 — with the word across it, large, turned and
+/// half-transparent in the invoice's rust, so the invoice stays readable and cannot be taken for
+/// the one that counts.
+const STAMP_TEMPLATE: &str = r##"#import sys: inputs
+#set page(
+  width: auto,
+  height: auto,
+  margin: 0pt,
+  foreground: place(center + horizon, rotate(-35deg, reflow: false, text(
+    font: "Source Sans 3",
+    weight: "bold",
+    size: 110pt,
+    tracking: 4pt,
+    fill: rgb("#9b5023").transparentize(62%),
+  )[STORNIERT])),
+)
+#for n in range(1, inputs.pages + 1) {
+  if n > 1 { pagebreak() }
+  block(image(inputs.original, format: "pdf", page: n))
+}
+"##;
+
+/// The "Storniert" copy of an invoice PDF: each page of `original`, unchanged, with
+/// "STORNIERT" across it. Text stays text — the pages are placed, not rasterised.
+pub fn stamp_cancelled(original: &[u8]) -> AppResult<Vec<u8>> {
+    let paged = layout_stamped(original)?;
+    typst_pdf::pdf(&paged, &typst_pdf::PdfOptions::default()).map_err(|errors| {
+        AppError::internal("writing the cancelled invoice PDF", format!("{errors:?}"))
+    })
+}
+
+fn layout_stamped(original: &[u8]) -> AppResult<PagedDocument> {
+    let pages = hayro_syntax::Pdf::new(original.to_vec())
+        .map_err(|error| AppError::internal("reading the invoice PDF", format!("{error:?}")))?
+        .pages()
+        .len();
+    if pages == 0 {
+        return Err(AppError::internal(
+            "reading the invoice PDF",
+            "it has no pages",
+        ));
+    }
+
+    let engine = TypstEngine::builder()
+        .main_file(STAMP_TEMPLATE)
+        .fonts(SANS_FACES)
+        .build();
+    let mut inputs = Dict::new();
+    inputs.insert(
+        Str::from("original"),
+        Bytes::new(original.to_vec()).into_value(),
+    );
+    inputs.insert(
+        Str::from("pages"),
+        i64::try_from(pages).unwrap_or(i64::MAX).into_value(),
+    );
+    let compiled = engine.compile_with_input::<_, PagedDocument>(inputs);
+    for warning in &compiled.warnings {
+        tracing::warn!(message = %warning.message, "typst warning while stamping an invoice");
+    }
+    compiled
+        .output
+        .map_err(|error| AppError::internal("stamping the cancelled invoice", error))
 }
 
 /// Lays the invoice out in pages — what the PDF is written from, and what a test can read the
@@ -670,6 +741,8 @@ mod tests {
                 number: "2026-0042".to_owned(),
                 date: "04.05.2026".to_owned(),
                 due_date: "18.05.2026".to_owned(),
+                replaces_number: String::new(),
+                replaces_date: String::new(),
                 treatment_date: "03.05.2026".to_owned(),
                 recipient: vec![
                     "Frau Erika Mustermann".to_owned(),
@@ -884,6 +957,8 @@ mod tests {
                 number: "2026-0001".to_owned(),
                 date: "04.05.2026".to_owned(),
                 due_date: String::new(),
+                replaces_number: String::new(),
+                replaces_date: String::new(),
                 treatment_date: String::new(),
                 recipient: vec!["Herr Mustermann".to_owned()],
                 sender_line: "Praxis".to_owned(),
@@ -1247,6 +1322,66 @@ mod tests {
         assert!(
             text.contains("IBAN: DE02 1203 0000 0000 2020 51"),
             "the footer keeps the bank details: {text}"
+        );
+    }
+
+    /// A correction names the invoice it replaces (§ 31 Abs. 5 UStDV); any other says nothing.
+    #[test]
+    fn a_correction_names_the_invoice_it_replaces() {
+        let config = empty_config();
+        let mut document = minimal_document();
+        let text =
+            page_texts(&layout_invoice(&config, &document, None, None).expect("lays out")).concat();
+        assert!(!text.contains("ersetzt"), "{text}");
+
+        document.invoice.replaces_number = "2026-0027".to_owned();
+        document.invoice.replaces_date = "12.12.2026".to_owned();
+        let text =
+            page_texts(&layout_invoice(&config, &document, None, None).expect("lays out")).concat();
+        assert!(
+            text.contains("Diese Rechnung ersetzt die Rechnung Nr. 2026-0027 vom 12.12.2026."),
+            "{text}"
+        );
+    }
+
+    /// The "Storniert" copy (2026-12-20) has the pages of the invoice that went out, each the size
+    /// it was, each with the word across it — and it is a PDF that can be read back.
+    #[test]
+    fn a_cancelled_invoice_is_stamped_on_every_page() {
+        let config = empty_config();
+        let mut document = minimal_document();
+        // Enough lines for a second page.
+        let line = document.invoice.patient_groups[0].items[0].clone();
+        document.invoice.patient_groups[0].items = (0..60).map(|_| line.clone()).collect();
+        let original = render_invoice(&config, &document, None, None).expect("it renders");
+        let original_pages = hayro_syntax::Pdf::new(original.clone())
+            .expect("the original reads")
+            .pages()
+            .len();
+        assert!(original_pages >= 2, "a two-page invoice for the test");
+
+        let stamped = layout_stamped(&original).expect("it stamps");
+        assert_eq!(stamped.pages().len(), original_pages);
+        for page in stamped.pages() {
+            let size = page.frame.size();
+            assert!(
+                (size.x.to_pt() - 595.28).abs() < 0.5 && (size.y.to_pt() - 841.89).abs() < 0.5,
+                "A4 stays A4: {size:?}"
+            );
+        }
+        for text in page_texts(&stamped) {
+            assert!(text.contains("STORNIERT"), "{text}");
+        }
+
+        let pdf = stamp_cancelled(&original).expect("it writes");
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert_eq!(
+            hayro_syntax::Pdf::new(pdf).expect("it reads").pages().len(),
+            original_pages
+        );
+        assert!(
+            stamp_cancelled(b"not a pdf").is_err(),
+            "anything else is an error, not a blank page"
         );
     }
 

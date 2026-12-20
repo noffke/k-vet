@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT invoice.invoice_number, invoice.invoice_date, invoice.due_date,\n                  invoice.includes_finding, invoice.paid,\n                  invoice.note, invoice.treatment_id,\n                  appointment.starts_at\n           FROM invoice\n           JOIN treatment ON treatment.id = invoice.treatment_id\n           JOIN appointment ON appointment.id = treatment.appointment_id\n           WHERE invoice.id = $1",
+  "query": "SELECT invoice.invoice_number, invoice.invoice_date, invoice.due_date,\n                  invoice.includes_finding, invoice.paid,\n                  invoice.note, invoice.treatment_id,\n                  appointment.starts_at,\n                  replaced.invoice_number AS \"replaces_number?\",\n                  replaced.invoice_date AS \"replaces_date?\"\n           FROM invoice\n           JOIN treatment ON treatment.id = invoice.treatment_id\n           JOIN appointment ON appointment.id = treatment.appointment_id\n           LEFT JOIN invoice replaced ON replaced.id = invoice.replaces_invoice_id\n           WHERE invoice.id = $1",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,28 @@
             "name": "starts_at"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "replaces_number?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "invoice",
+            "name": "invoice_number"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "replaces_date?",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "invoice",
+            "name": "invoice_date"
+          }
+        }
       }
     ],
     "parameters": {
@@ -105,8 +127,10 @@
       false,
       true,
       false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "6dc599839aff59d765d988b9812c33f79a01e71be5c40c8f8b9314cb92bc771e"
+  "hash": "90a0f24c57f3ac797a2aadef0064e5dad4c14497559b052da425032b98f20900"
 }

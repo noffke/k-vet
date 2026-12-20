@@ -395,7 +395,16 @@
     "byPostAcceptHint": "Die Rechnung wird freigegeben und als per Post versendet vermerkt. Das PDF zum Drucken gibt es am Termin.",
     "byPostSendHint": "Die Rechnung wird als per Post versendet vermerkt; eine noch wartende E-Mail entfällt.",
     "sendOut": "Versenden",
-    "sendOutTitle": "Rechnung versenden"
+    "sendOutTitle": "Rechnung versenden",
+    "attachReplaced": "Stornierte Rechnung {{number}}, als „Storniert“ gekennzeichnet",
+    "pdfCancelled": "PDF (storniert)",
+    "pdfOriginal": "Original-PDF",
+    "replacesShort": "Ersetzt die Rechnung {{number}} vom {{date}}",
+    "cancellationSent": "Stornierung per E-Mail versendet {{time}} an {{recipients}}",
+    "cancellationTitle": "Stornierung per E-Mail senden",
+    "cancellationSend": "Stornierung senden",
+    "cancellationAttached": "Im Anhang geht die Rechnung {{number}} noch einmal mit, als „Storniert“ gekennzeichnet.",
+    "nothingToWithdraw": "Für diese Behandlung gibt es keine stornierte, per E-Mail versendete Rechnung, deren Stornierung noch zu versenden wäre."
   },
   "pharmacy": {
     "addCode": "Code hinzufügen",

@@ -50,6 +50,9 @@ tower-sessions = "0.15.0"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "chrono"] }
 typst = "0.15.1"
+# Counts the pages of a stored invoice PDF, to stamp each one "Storniert" (`pdf::stamp_cancelled`).
+# Already in the tree: Typst reads PDF images with it, so pin it to the version Typst uses.
+hayro-syntax = "0.7.2"
 typst-as-lib = { version = "0.18.0", features = ["typst-kit-fonts", "typst-kit-embed-fonts"] }
 typst-layout = "0.15.1"
 typst-pdf = "0.15.1"

@@ -166,7 +166,10 @@ is pure and unit-tested, including path-traversal refusal).
   dispensed, so an invoice can be corrected any number of times. Only a Storno (`cancel`) gives
   the dispenses back; accepting the invoice issued after it books them again
   (`stock::book_given_back`, refused with `invoice.stockShort` when the lots are empty). Every
-  step is timestamped.
+  step is timestamped. A cancelled invoice's PDF is stamped "Storniert" once (`pdf::stamp_cancelled`,
+  `cancelled_pdf`, migration 0055) and kept; the correcting invoice names it (`replaces_invoice_id`)
+  and can mail it along (`with_replaced`), else `send-cancellation` mails it on its own with the
+  `[invoice.cancellation_email]` template — a file the practice supplies, not in the repository.
 - `src/api/treatment_items.rs` — which animal a line belongs to is its *service's* call:
   `service.per_visit` ("pro Termin": house call, Wegegeld) puts the line on the visit, every
   other line names an animal. The line keeps a `per_visit` snapshot that a CHECK ties to

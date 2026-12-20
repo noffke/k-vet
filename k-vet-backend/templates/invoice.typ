@@ -149,6 +149,11 @@
   // document recognition reads, so the vet stops typing the due date in by hand.
   #if invoice.due_date != "" [\ Fälligkeitsdatum: #invoice.due_date]
 ]
+// A correction names the invoice it replaces (§ 31 Abs. 5 UStDV): the customer may hold both.
+#if invoice.replaces_number != "" [
+  #v(2mm)
+  #text(10pt)[Diese Rechnung ersetzt die Rechnung Nr. #invoice.replaces_number vom #invoice.replaces_date.]
+]
 
 #v(8mm)
 

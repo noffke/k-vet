@@ -17,7 +17,7 @@ use lettre::{AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 use minijinja::value::Serde;
 use serde::Serialize;
 
-use crate::config::{Config, EmailTemplateConfig, SmtpTls};
+use crate::config::{CancellationEmailConfig, Config, EmailTemplateConfig, SmtpTls};
 use crate::domain::enums::Salutation;
 use crate::error::{AppError, AppResult};
 
@@ -42,7 +42,15 @@ pub struct InvoiceMail {
     /// "Bereits bezahlt": the invoice was settled on the spot; a template may then leave out
     /// any word about paying.
     pub paid: bool,
+    /// The cancelled invoice this one replaces, when its "Storniert" copy goes with the mail
+    /// (2026-12-20); empty otherwise. German date beside it.
+    pub replaces_number: String,
+    pub replaces_date: String,
 }
+
+/// What the Storno mail's template is called where a template is named — the form, the
+/// invoice's "sent with" line.
+pub const CANCELLATION_TEMPLATE_NAME: &str = "Stornierung";
 
 /// Builds the German salutation line, including the two-name household case (R17).
 pub fn greeting(
@@ -158,6 +166,7 @@ pub struct Mailer {
     transport: AsyncSmtpTransport<Tokio1Executor>,
     from: Mailbox,
     templates: Vec<EmailTemplateConfig>,
+    cancellation: CancellationEmailConfig,
     templates_dir: PathBuf,
 }
 
@@ -192,6 +201,7 @@ impl Mailer {
             transport: builder.build(),
             from,
             templates: config.invoice.email_templates.clone(),
+            cancellation: config.invoice.cancellation_email.clone(),
             templates_dir: config.invoice.templates_dir.clone(),
         })
     }
@@ -207,6 +217,37 @@ impl Mailer {
                 available: is_readable_file(&self.templates_dir.join(&template.file)),
             })
             .collect()
+    }
+
+    /// The Storno mail's template, and whether its file is there right now.
+    pub fn cancellation_template(&self) -> TemplateState {
+        TemplateState {
+            name: CANCELLATION_TEMPLATE_NAME.to_owned(),
+            file: self.cancellation.file.clone(),
+            available: is_readable_file(&self.templates_dir.join(&self.cancellation.file)),
+        }
+    }
+
+    /// Renders the Storno mail, read from its file now — as `render` does an invoice mail.
+    pub fn render_cancellation(&self, context: &InvoiceMail) -> Result<RenderedMail, MailFailure> {
+        let path = self.templates_dir.join(&self.cancellation.file);
+        if !is_readable_file(&path) {
+            return Err(MailFailure::refused(
+                TemplateProblem::Missing {
+                    name: CANCELLATION_TEMPLATE_NAME.to_owned(),
+                    path,
+                }
+                .to_string(),
+            ));
+        }
+        render_file(
+            ResolvedTemplate {
+                name: CANCELLATION_TEMPLATE_NAME.to_owned(),
+                subject: self.cancellation.subject.clone(),
+                path,
+            },
+            context,
+        )
     }
 
     /// The template of that name — or, for a mail queued before templates could be chosen, the
@@ -250,34 +291,7 @@ impl Mailer {
         let template = self
             .resolve(name)
             .map_err(|problem| MailFailure::refused(problem.to_string()))?;
-        let path = &template.path;
-        let text = std::fs::read_to_string(path).map_err(|error| {
-            MailFailure::refused(format!(
-                "the email template {} cannot be read: {error}",
-                path.display()
-            ))
-        })?;
-        // Left over from before the subject moved into the configuration: sent as it is, the
-        // customer would read the old subject line at the top of the mail.
-        if begins_with_subject(&text, &template.subject) {
-            return Err(MailFailure::refused(format!(
-                "the email template {} still begins with its subject line — the subject is set \
-                 in config.toml now (subject = \"…\"); delete that line from the file",
-                path.display()
-            )));
-        }
-        let (subject, body) =
-            render_template(&template.subject, &text, context).map_err(|error| {
-                MailFailure::refused(format!(
-                    "the email template {} does not render: {error}",
-                    path.display()
-                ))
-            })?;
-        Ok(RenderedMail {
-            template: template.name,
-            subject,
-            body,
-        })
+        render_file(template, context)
     }
 
     /// Builds the message: plain-text UTF-8 body plus the invoice PDF as attachment.
@@ -388,6 +402,40 @@ pub fn files_beginning_with_subject(config: &Config) -> Vec<PathBuf> {
 }
 
 /// Renders the configured subject and the file's body with minijinja.
+/// Renders subject and body of a template whose file is in place, read now.
+fn render_file(
+    template: ResolvedTemplate,
+    context: &InvoiceMail,
+) -> Result<RenderedMail, MailFailure> {
+    let path = &template.path;
+    let text = std::fs::read_to_string(path).map_err(|error| {
+        MailFailure::refused(format!(
+            "the email template {} cannot be read: {error}",
+            path.display()
+        ))
+    })?;
+    // Left over from before the subject moved into the configuration: sent as it is, the
+    // customer would read the old subject line at the top of the mail.
+    if begins_with_subject(&text, &template.subject) {
+        return Err(MailFailure::refused(format!(
+            "the email template {} still begins with its subject line — the subject is set \
+                 in config.toml now (subject = \"…\"); delete that line from the file",
+            path.display()
+        )));
+    }
+    let (subject, body) = render_template(&template.subject, &text, context).map_err(|error| {
+        MailFailure::refused(format!(
+            "the email template {} does not render: {error}",
+            path.display()
+        ))
+    })?;
+    Ok(RenderedMail {
+        template: template.name,
+        subject,
+        body,
+    })
+}
+
 fn render_template(
     subject_template: &str,
     body_template: &str,
@@ -460,6 +508,8 @@ mod tests {
             practice_name: "Tierärztin Dr. Musterfrau".to_owned(),
             patients: vec!["Bello".to_owned(), "Minka".to_owned()],
             paid: false,
+            replaces_number: String::new(),
+            replaces_date: String::new(),
         }
     }
 

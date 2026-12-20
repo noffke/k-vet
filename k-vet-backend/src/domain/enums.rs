@@ -71,6 +71,12 @@ db_enum! {
 }
 
 db_enum! {
+    /// What a queued mail carries (migration 0055): the invoice, or the Storno of a cancelled
+    /// invoice that had gone out by e-mail.
+    MailKind => "mail_kind" { Invoice, Cancellation }
+}
+
+db_enum! {
     /// Type of a customer email address.
     EmailType => "email_type" { Private, Work, Other }
 }

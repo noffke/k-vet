@@ -11,6 +11,7 @@ mod common;
 mod appointments;
 mod attachments;
 mod auth;
+mod cancellation;
 mod config_endpoint;
 mod customers;
 mod dashboard;

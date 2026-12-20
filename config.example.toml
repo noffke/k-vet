@@ -221,6 +221,25 @@ subject = "Ihre Rechnung {{ invoice_number }} – {{ practice_name }}"
 # file = "invoice-email-kurz.txt"
 # subject = "Rechnung {{ invoice_number }}"
 
+# de-DE: Die Stornierung einer per E-Mail versendeten Rechnung, die nicht durch
+#        eine neue ersetzt wird: die Rechnung geht noch einmal an den Kunden,
+#        als „Storniert“ gekennzeichnet, mit diesem Text. "file" ist eine Datei
+#        im Vorlagenordner (wie oben) und wird nicht mitgeliefert — die Praxis
+#        legt sie selbst dorthin; solange sie fehlt, sagt die Seite das und es
+#        wird nichts versendet. "subject" wie oben. Beide Angaben sind optional,
+#        das hier sind die Vorgaben. (Eine Korrekturrechnung braucht diese
+#        Vorlage nicht: sie nimmt die stornierte mit in ihre eigene E-Mail.)
+# en-US: The Storno of an e-mailed invoice that no new invoice replaces: the
+#        invoice goes to the customer once more, stamped "Storniert", with this
+#        text. "file" is a file in the templates folder (as above) and is not
+#        shipped — the practice puts it there; while it is missing, the page says
+#        so and nothing is sent. "subject" as above. Both are optional; these are
+#        the defaults. (A correction does not need this template: it carries the
+#        cancelled invoice in its own mail.)
+# [invoice.cancellation_email]
+# file = "invoice-cancellation-email.txt"
+# subject = "Stornierung der Rechnung {{ invoice_number }} – {{ practice_name }}"
+
 [travel_expenses]
 # de-DE: Wegegeld nach GOT 2022 § 10: je Doppelkilometer 3,50 €, mindestens
 #        13,00 € insgesamt. Der Multiplikator (×1 bis ×3) wird pro Position

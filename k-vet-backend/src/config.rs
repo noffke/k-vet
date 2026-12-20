@@ -213,6 +213,11 @@ pub struct InvoiceConfig {
     /// the default. Each is a file in the templates folder.
     #[serde(default = "default_email_templates")]
     pub email_templates: Vec<EmailTemplateConfig>,
+    /// The mail that tells a customer an e-mailed invoice was cancelled, when no corrected
+    /// invoice goes out with it (2026-12-20). A file in the templates folder like the invoice
+    /// templates — one k-vet does not ship: the form says when it is missing.
+    #[serde(default)]
+    pub cancellation_email: CancellationEmailConfig,
     /// The templates folder — not set in the file: [`templates_dir`] resolves it when the
     /// configuration is loaded, and tests point it at a folder of their own.
     #[serde(skip, default = "default_templates_dir")]
@@ -236,6 +241,34 @@ pub struct EmailTemplateConfig {
 
 /// The subject of the template the container seeds — the first line its file used to carry.
 pub const DEFAULT_EMAIL_SUBJECT: &str = "Ihre Rechnung {{ invoice_number }} – {{ practice_name }}";
+
+/// The Storno mail's text: a file in the templates folder, and its subject — with the variables
+/// of the invoice mail, filled from the cancelled invoice.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CancellationEmailConfig {
+    #[serde(default = "default_cancellation_file")]
+    pub file: String,
+    #[serde(default = "default_cancellation_subject")]
+    pub subject: String,
+}
+
+impl Default for CancellationEmailConfig {
+    fn default() -> Self {
+        Self {
+            file: default_cancellation_file(),
+            subject: default_cancellation_subject(),
+        }
+    }
+}
+
+fn default_cancellation_file() -> String {
+    "invoice-cancellation-email.txt".to_owned()
+}
+
+fn default_cancellation_subject() -> String {
+    "Stornierung der Rechnung {{ invoice_number }} – {{ practice_name }}".to_owned()
+}
 
 /// Without a list, the one template the container seeds — which is what a configuration
 /// written before the list was used, too.
@@ -547,6 +580,24 @@ impl Config {
                     template.name
                 )));
             }
+        }
+        let cancellation = &self.invoice.cancellation_email;
+        if !is_plain_file_name(&cancellation.file) {
+            return Err(ConfigError::Invalid(format!(
+                "invoice.cancellation_email: `{}` must be a file name in the templates folder, \
+                 not a path",
+                cancellation.file
+            )));
+        }
+        if cancellation.subject.trim().is_empty() {
+            return Err(ConfigError::Invalid(
+                "invoice.cancellation_email: the subject must not be empty".into(),
+            ));
+        }
+        if let Err(error) = minijinja::Environment::new().template_from_str(&cancellation.subject) {
+            return Err(ConfigError::Invalid(format!(
+                "invoice.cancellation_email: the subject is not a valid template: {error}"
+            )));
         }
         Ok(())
     }

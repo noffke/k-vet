@@ -90,6 +90,7 @@ export function InvoiceSendPage() {
             send_at: choice.sendAt,
             template: choice.template,
             attachment_ids: choice.attachmentIds,
+            with_replaced: choice.withReplaced,
           },
         })
       }

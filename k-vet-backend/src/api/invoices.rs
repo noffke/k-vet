@@ -29,7 +29,7 @@ use zip::write::{SimpleFileOptions, ZipWriter};
 
 use crate::AppState;
 use crate::api::{mail_queue, treatment_items, treatments};
-use crate::domain::enums::{InvoiceStatus, PackagingKind, Salutation};
+use crate::domain::enums::{InvoiceStatus, MailKind, PackagingKind, Salutation};
 use crate::domain::files::BytesSource;
 use crate::domain::invoice_number::{NumberPattern, allocate_number, validate_pattern};
 use crate::domain::rich_text::RichText;
@@ -82,12 +82,33 @@ pub struct Invoice {
     pub email_queue: Option<mail_queue::QueuedEmail>,
     pub ts_submitted: Option<DateTime<Utc>>,
     pub ts_cancelled: Option<DateTime<Utc>>,
+    /// The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose
+    /// "Storniert" copy can go with its mail.
+    pub replaces: Option<ReplacedInvoice>,
+    /// The invoice that corrects this one, once this one was cancelled and written anew.
+    pub replaced_by_id: Option<i64>,
+    /// When this cancelled invoice's "Storniert" copy reached the customer by e-mail — with
+    /// the correction or on its own — and where.
+    pub ts_cancellation_sent_email: Option<DateTime<Utc>>,
+    pub cancellation_sent_to: Vec<String>,
     pub customer_id: Option<i64>,
     /// Display name of the customer, for lists.
     pub customer_name: String,
     pub patients: Vec<String>,
     pub total_gross: Decimal,
     pub created_at: DateTime<Utc>,
+}
+
+/// The cancelled invoice a correction replaces, as its form needs it.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ReplacedInvoice {
+    pub id: i64,
+    pub invoice_number: String,
+    pub invoice_date: NaiveDate,
+    /// It had gone out by e-mail: the customer has it, and should get its "Storniert" copy.
+    pub ts_sent_email: Option<DateTime<Utc>>,
+    /// Its "Storniert" copy went out already.
+    pub ts_cancellation_sent_email: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Default, Deserialize, ToSchema)]
@@ -124,6 +145,10 @@ pub struct AcceptInvoice {
     /// address.
     #[serde(default)]
     pub attachment_ids: Vec<i64>,
+    /// The "Storniert" copy of the invoice this one replaces goes with the mail (2026-12-20).
+    /// Ignored for an invoice that replaces none.
+    #[serde(default)]
+    pub with_replaced: bool,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -139,6 +164,27 @@ pub struct SendInvoice {
     /// Documents of the appointment that go with the invoice PDF — as for releasing.
     #[serde(default)]
     pub attachment_ids: Vec<i64>,
+    /// The "Storniert" copy of the invoice this one replaces — as for releasing.
+    #[serde(default)]
+    pub with_replaced: bool,
+}
+
+/// Where a cancelled invoice's Storno goes, and when.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct SendCancellation {
+    #[serde(default)]
+    pub recipient_emails: Vec<String>,
+    /// As for releasing: a time already past means the next run of the queue.
+    pub send_at: DateTime<Utc>,
+}
+
+/// Which PDF of an invoice.
+#[derive(Debug, Default, Deserialize, IntoParams)]
+pub struct PdfQuery {
+    /// A cancelled invoice is served stamped "Storniert", as the customer gets it; this asks
+    /// for the PDF as it first went out.
+    #[serde(default)]
+    pub original: bool,
 }
 
 #[utoipa::path(
@@ -173,6 +219,7 @@ pub async fn create_or_update(
     .fetch_optional(&mut *transaction)
     .await?;
 
+    let mut cancelled = None;
     let invoice_id = match existing {
         // A `created` invoice keeps its number and date (FR-032).
         Some(current) if current.status == InvoiceStatus::Created => {
@@ -199,6 +246,7 @@ pub async fn create_or_update(
         // times without the shelf drifting.
         Some(current) => {
             cancel_in_transaction(&mut transaction, current.id, treatment_id, Stock::Keep).await?;
+            cancelled = Some(current.id);
             insert_invoice(
                 &mut transaction,
                 &pattern,
@@ -219,6 +267,23 @@ pub async fn create_or_update(
             .await?
         }
     };
+    // A new invoice after a released one was cancelled — by this update or by a Storno before
+    // it — is its correction, and says so (2026-12-20). The latest such one, once.
+    sqlx::query!(
+        "UPDATE invoice SET replaces_invoice_id = (
+             SELECT old.id FROM invoice old
+              WHERE old.treatment_id = $2 AND old.id <> $1
+                AND old.status = 'cancelled' AND old.ts_accepted IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM invoice other
+                                 WHERE other.replaces_invoice_id = old.id)
+              ORDER BY old.ts_cancelled DESC NULLS LAST, old.id DESC
+              LIMIT 1)
+          WHERE id = $1 AND replaces_invoice_id IS NULL",
+        invoice_id,
+        treatment_id,
+    )
+    .execute(&mut *transaction)
+    .await?;
 
     let document = build_document(&mut transaction, &state, invoice_id).await?;
     // What the PDF will show, taken from the same reads as the document (migration 0034): the
@@ -235,6 +300,9 @@ pub async fn create_or_update(
     // Rendering and storing the PDF happens outside the transaction: it touches the
     // filesystem, and a failed render must not roll back a legitimate invoice number.
     attach_pdf(&state, invoice_id, document).await?;
+    if let Some(cancelled) = cancelled {
+        stamp_after_cancelling(&state, cancelled).await;
+    }
 
     load(&state.pool, invoice_id).await.map(Json)
 }
@@ -362,12 +430,17 @@ pub async fn detail(
     operation_id = "invoicePdf",
     path = "/api/invoices/{id}/pdf",
     tag = "invoices",
-    params(("id" = i64, Path,)),
-    responses((status = 200, description = "The invoice PDF"), (status = 404))
+    params(("id" = i64, Path,), PdfQuery),
+    responses((status = 200, description = "The invoice PDF — for a cancelled invoice its \"Storniert\" copy, unless the original is asked for"), (status = 404))
 )]
-pub async fn pdf(State(state): State<AppState>, Path(id): Path<i64>) -> AppResult<Response> {
+pub async fn pdf(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Query(query): Query<PdfQuery>,
+) -> AppResult<Response> {
     let row = sqlx::query!(
-        r#"SELECT invoice.invoice_number, attachment.sha256 AS "sha256?"
+        r#"SELECT invoice.invoice_number, invoice.status AS "status: InvoiceStatus",
+                  attachment.sha256 AS "sha256?"
            FROM invoice
            LEFT JOIN attachment ON attachment.id = invoice.pdf_attachment_id
            WHERE invoice.id = $1"#,
@@ -377,8 +450,25 @@ pub async fn pdf(State(state): State<AppState>, Path(id): Path<i64>) -> AppResul
     .await?
     .ok_or(AppError::NotFound)?;
 
-    let sha256 = row.sha256.ok_or(AppError::NotFound)?;
-    let bytes = tokio::fs::read(state.files.content_path(&sha256)).await?;
+    // A cancelled invoice is shown as the customer gets it: stamped (2026-12-20). The one copy
+    // is made on first use and kept.
+    let (bytes, name) = if row.status == InvoiceStatus::Cancelled && !query.original {
+        let mut transaction = state.pool.begin().await?;
+        let bytes = cancelled_pdf(&state, &mut transaction, id)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        transaction.commit().await?;
+        (
+            bytes,
+            format!("Rechnung-{}-storniert.pdf", row.invoice_number),
+        )
+    } else {
+        let sha256 = row.sha256.ok_or(AppError::NotFound)?;
+        (
+            tokio::fs::read(state.files.content_path(&sha256)).await?,
+            format!("Rechnung-{}.pdf", row.invoice_number),
+        )
+    };
 
     Ok((
         StatusCode::OK,
@@ -386,12 +476,106 @@ pub async fn pdf(State(state): State<AppState>, Path(id): Path<i64>) -> AppResul
             (header::CONTENT_TYPE, "application/pdf".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                format!("inline; filename=\"Rechnung-{}.pdf\"", row.invoice_number),
+                format!("inline; filename=\"{name}\""),
             ),
         ],
         bytes,
     )
         .into_response())
+}
+
+/// The "Storniert" copy of a cancelled invoice's PDF (2026-12-20): stored once, so what is
+/// downloaded, what is mailed and what can be looked at later are one and the same file. Made
+/// on first use from the PDF that went out — by cancelling, or, for an invoice cancelled before
+/// this existed, by the first download or mail — and kept. `None` when the invoice is not
+/// cancelled or has no PDF.
+///
+/// Works in the caller's transaction and locks the invoice row: the mail queue's run holds that
+/// lock already when it mails a Storno, and two first uses at once make one copy, not two.
+pub async fn cancelled_pdf(
+    state: &AppState,
+    transaction: &mut Transaction<'_, Postgres>,
+    invoice_id: i64,
+) -> AppResult<Option<Vec<u8>>> {
+    let row = sqlx::query!(
+        r#"SELECT invoice.invoice_number, invoice.status AS "status: InvoiceStatus",
+                  invoice.pdf_attachment_id, invoice.cancelled_pdf_attachment_id
+           FROM invoice WHERE invoice.id = $1 FOR UPDATE"#,
+        invoice_id,
+    )
+    .fetch_optional(&mut **transaction)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if row.status != InvoiceStatus::Cancelled {
+        return Ok(None);
+    }
+
+    if let Some(stamped) = row.cancelled_pdf_attachment_id {
+        let sha256 = sqlx::query_scalar!("SELECT sha256 FROM attachment WHERE id = $1", stamped)
+            .fetch_one(&mut **transaction)
+            .await?;
+        match tokio::fs::read(state.files.content_path(&sha256)).await {
+            Ok(bytes) => return Ok(Some(bytes)),
+            // Gone from the disk: made again from the original, which is the same document.
+            Err(error) => tracing::warn!(
+                invoice_id,
+                %error,
+                "the stored \"Storniert\" copy cannot be read — stamping the original again"
+            ),
+        }
+    }
+
+    let Some(original) = row.pdf_attachment_id else {
+        return Ok(None);
+    };
+    let sha256 = sqlx::query_scalar!("SELECT sha256 FROM attachment WHERE id = $1", original)
+        .fetch_one(&mut **transaction)
+        .await?;
+    let original = tokio::fs::read(state.files.content_path(&sha256))
+        .await
+        .map_err(|error| AppError::internal("reading the invoice PDF", error))?;
+    // Typesetting is CPU-bound — keep it off the async worker threads.
+    let stamped = tokio::task::spawn_blocking(move || pdf::stamp_cancelled(&original))
+        .await
+        .map_err(|error| AppError::internal("joining the stamping task", error))??;
+
+    let stored = state
+        .files
+        .store(BytesSource::new(stamped.clone()), u64::MAX)
+        .await?;
+    let attachment_id = sqlx::query_scalar!(
+        r#"INSERT INTO attachment (sha256, mime_type, size_bytes, orig_name, kind)
+           VALUES ($1, 'application/pdf', $2, $3, 'referenced')
+           RETURNING id"#,
+        stored.sha256,
+        stored.size_bytes,
+        format!("Rechnung-{}-storniert.pdf", row.invoice_number),
+    )
+    .fetch_one(&mut **transaction)
+    .await?;
+    sqlx::query!(
+        "UPDATE invoice SET cancelled_pdf_attachment_id = $2 WHERE id = $1",
+        invoice_id,
+        attachment_id,
+    )
+    .execute(&mut **transaction)
+    .await?;
+    Ok(Some(stamped))
+}
+
+/// Makes the "Storniert" copy right after a cancellation, outside its transaction: a stamp that
+/// fails must not undo the cancellation, and the next download or mail tries again.
+async fn stamp_after_cancelling(state: &AppState, invoice_id: i64) {
+    let stamped = async {
+        let mut transaction = state.pool.begin().await?;
+        cancelled_pdf(state, &mut transaction, invoice_id).await?;
+        transaction.commit().await?;
+        AppResult::Ok(())
+    }
+    .await;
+    if let Err(error) = stamped {
+        tracing::warn!(invoice_id, %error, "the \"Storniert\" copy could not be made yet");
+    }
 }
 
 #[utoipa::path(
@@ -415,7 +599,7 @@ pub async fn accept(
     let mut transaction = state.pool.begin().await?;
     let current = sqlx::query!(
         r#"SELECT invoice.status AS "status: InvoiceStatus", appointment.starts_at,
-                  invoice.treatment_id
+                  invoice.treatment_id, invoice.replaces_invoice_id
            FROM invoice
            JOIN treatment ON treatment.id = invoice.treatment_id
            JOIN appointment ON appointment.id = treatment.appointment_id
@@ -469,10 +653,12 @@ pub async fn accept(
             &mut transaction,
             id,
             mail_queue::Outgoing {
+                kind: MailKind::Invoice,
                 recipients: &recipients,
                 send_after: body.send_at,
-                template: &body.template,
+                template: Some(&body.template),
                 documents: &documents,
+                with_replaced: body.with_replaced && current.replaces_invoice_id.is_some(),
             },
         )
         .await?;
@@ -581,7 +767,8 @@ pub async fn send(
 ) -> AppResult<Json<Invoice>> {
     let mut transaction = state.pool.begin().await?;
     let current = sqlx::query!(
-        r#"SELECT status AS "status: InvoiceStatus" FROM invoice WHERE id = $1 FOR UPDATE"#,
+        r#"SELECT status AS "status: InvoiceStatus", replaces_invoice_id
+           FROM invoice WHERE id = $1 FOR UPDATE"#,
         id
     )
     .fetch_optional(&mut *transaction)
@@ -619,10 +806,78 @@ pub async fn send(
         &mut transaction,
         id,
         mail_queue::Outgoing {
+            kind: MailKind::Invoice,
             recipients: &recipients,
             send_after: body.send_at,
-            template: &body.template,
+            template: Some(&body.template),
             documents: &documents,
+            with_replaced: body.with_replaced && current.replaces_invoice_id.is_some(),
+        },
+    )
+    .await?;
+    transaction.commit().await?;
+
+    load(&state.pool, id).await.map(Json)
+}
+
+#[utoipa::path(
+    post,
+    operation_id = "sendInvoiceCancellation",
+    path = "/api/invoices/{id}/send-cancellation",
+    tag = "invoices",
+    params(("id" = i64, Path,)),
+    request_body = SendCancellation,
+    responses(
+        (status = 200, description = "The Storno mail is queued", body = Invoice),
+        (status = 409, description = "Only a cancelled invoice that went out by e-mail and was not corrected"),
+        (status = 422, description = "No address, or the Storno template's file is missing")
+    )
+)]
+/// The Storno of a cancelled invoice that had gone out by e-mail and is not corrected — a
+/// correction carries it itself (2026-12-20): its "Storniert" copy goes to the customer, with
+/// the Storno template, through the queue like any invoice mail.
+pub async fn send_cancellation(
+    State(state): State<AppState>,
+    Path(id): Path<i64>,
+    Json(body): Json<SendCancellation>,
+) -> AppResult<Json<Invoice>> {
+    let mut transaction = state.pool.begin().await?;
+    let current = sqlx::query!(
+        r#"SELECT status AS "status: InvoiceStatus", ts_sent_email,
+                  EXISTS (SELECT 1 FROM invoice other WHERE other.replaces_invoice_id = invoice.id)
+                      AS "replaced!"
+           FROM invoice WHERE id = $1 FOR UPDATE"#,
+        id
+    )
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if current.status != InvoiceStatus::Cancelled
+        || current.ts_sent_email.is_none()
+        || current.replaced
+    {
+        return Err(AppError::Conflict(
+            "only a cancelled invoice that went out by e-mail and was not corrected".to_owned(),
+        ));
+    }
+
+    let recipients = clean_recipients(body.recipient_emails);
+    if recipients.is_empty() {
+        return Err(AppError::field("recipient_emails", "field.required"));
+    }
+    if !state.mailer.cancellation_template().available {
+        return Err(AppError::field("template", "invoice.templateMissing"));
+    }
+    mail_queue::queue(
+        &mut transaction,
+        id,
+        mail_queue::Outgoing {
+            kind: MailKind::Cancellation,
+            recipients: &recipients,
+            send_after: body.send_at,
+            template: None,
+            documents: &[],
+            with_replaced: false,
         },
     )
     .await?;
@@ -713,6 +968,7 @@ pub async fn cancel(
 
     cancel_in_transaction(&mut transaction, id, current.treatment_id, Stock::GiveBack).await?;
     transaction.commit().await?;
+    stamp_after_cancelling(&state, id).await;
 
     load(&state.pool, id).await.map(Json)
 }
@@ -740,8 +996,13 @@ async fn cancel_in_transaction(
     .fetch_one(&mut **transaction)
     .await?;
 
+    // An invoice that never went out corrects nothing: its link passes on to the next one.
     sqlx::query!(
-        "UPDATE invoice SET status = 'cancelled', ts_cancelled = now() WHERE id = $1",
+        "UPDATE invoice
+            SET status = 'cancelled', ts_cancelled = now(),
+                replaces_invoice_id = CASE WHEN status = 'created' THEN NULL
+                                           ELSE replaces_invoice_id END
+          WHERE id = $1",
         invoice_id
     )
     .execute(&mut **transaction)
@@ -766,6 +1027,41 @@ async fn cancel_in_transaction(
     Ok(())
 }
 
+/// One queued mail, as the queue's run hands it to [`deliver`].
+pub struct Delivery<'a> {
+    pub kind: MailKind,
+    pub recipients: &'a [String],
+    /// The invoice template by name; a Storno has its own.
+    pub template: Option<&'a str>,
+    /// The appointment's documents that go with an invoice mail.
+    pub documents: &'a [i64],
+    /// The "Storniert" copy of the invoice this one corrects goes with it.
+    pub with_replaced: bool,
+}
+
+/// A cancelled invoice's "Storniert" copy as a mail attachment; one that cannot be made is a
+/// mail that cannot go out as asked.
+async fn stamped_attachment(
+    state: &AppState,
+    transaction: &mut Transaction<'_, Postgres>,
+    invoice_id: i64,
+    number: &str,
+) -> Result<MailAttachment, MailFailure> {
+    match cancelled_pdf(state, transaction, invoice_id).await {
+        Ok(Some(bytes)) => Ok(MailAttachment {
+            name: format!("Rechnung-{number}-storniert.pdf"),
+            mime_type: "application/pdf".to_owned(),
+            bytes,
+        }),
+        Ok(None) => Err(MailFailure::refused(format!(
+            "the cancelled invoice {number} has no PDF"
+        ))),
+        Err(error) => Err(MailFailure::refused(format!(
+            "the \"Storniert\" copy of {number} could not be made: {error}"
+        ))),
+    }
+}
+
 /// Renders the invoice mail to `recipients` and hands it to the mail server — the mail queue's
 /// one way out (`jobs::send_queued_mail`); no request calls it. The delivery is recorded on the
 /// invoice, in the caller's transaction, only once the mail server took the message.
@@ -777,12 +1073,18 @@ pub async fn deliver(
     state: &AppState,
     transaction: &mut Transaction<'_, Postgres>,
     invoice_id: i64,
-    recipients: &[String],
-    template: Option<&str>,
-    documents: &[i64],
+    delivery: Delivery<'_>,
 ) -> AppResult<Result<(), MailFailure>> {
+    let Delivery {
+        kind,
+        recipients,
+        template,
+        documents,
+        with_replaced,
+    } = delivery;
     let row = sqlx::query!(
         r#"SELECT invoice.invoice_number, invoice.invoice_date, invoice.paid,
+                  invoice.replaces_invoice_id,
                   attachment.sha256 AS "sha256?",
                   customer.salutation AS "salutation?: Salutation",
                   customer.first_name, customer.last_name,
@@ -848,6 +1150,19 @@ pub async fn deliver(
         )
     };
 
+    // The invoice this one corrects, when its "Storniert" copy goes with the mail.
+    let replaced = match (kind, with_replaced, row.replaces_invoice_id) {
+        (MailKind::Invoice, true, Some(old)) => {
+            sqlx::query!(
+                "SELECT id, invoice_number, invoice_date FROM invoice WHERE id = $1",
+                old
+            )
+            .fetch_optional(&mut **transaction)
+            .await?
+        }
+        _ => None,
+    };
+
     let context = InvoiceMail {
         greeting: greeting(salutation, &last_name, second_salutation, &second_last_name),
         salutation: salutation
@@ -866,36 +1181,66 @@ pub async fn deliver(
         practice_name: row.practice_name,
         patients: patients.into_iter().flatten().collect(),
         paid: row.paid,
+        replaces_number: replaced
+            .as_ref()
+            .map(|old| old.invoice_number.clone())
+            .unwrap_or_default(),
+        replaces_date: replaced
+            .as_ref()
+            .map(|old| date_de(old.invoice_date))
+            .unwrap_or_default(),
     };
 
     // The template chosen when the mail was queued, read now: gone or broken since, the mail
-    // is refused with the reason rather than sent with another text.
-    let rendered = match state.mailer.render(&context, template) {
+    // is refused with the reason rather than sent with another text. A Storno has its own.
+    let rendered = match kind {
+        MailKind::Invoice => state.mailer.render(&context, template),
+        MailKind::Cancellation => state.mailer.render_cancellation(&context),
+    };
+    let rendered = match rendered {
         Ok(rendered) => rendered,
         Err(failure) => return Ok(Err(failure)),
     };
-    let Some(sha256) = row.sha256 else {
-        return Ok(Err(MailFailure::refused(
-            "the invoice has no PDF to attach",
-        )));
-    };
-    let pdf_bytes = match tokio::fs::read(state.files.content_path(&sha256)).await {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            return Ok(Err(MailFailure::refused(format!(
-                "the invoice PDF could not be read: {error}"
-            ))));
+
+    // The invoice as it went out — or, for a Storno, its "Storniert" copy.
+    let first = match kind {
+        MailKind::Invoice => {
+            let Some(sha256) = row.sha256 else {
+                return Ok(Err(MailFailure::refused(
+                    "the invoice has no PDF to attach",
+                )));
+            };
+            match tokio::fs::read(state.files.content_path(&sha256)).await {
+                Ok(bytes) => MailAttachment {
+                    name: format!("Rechnung-{}.pdf", row.invoice_number),
+                    mime_type: "application/pdf".to_owned(),
+                    bytes,
+                },
+                Err(error) => {
+                    return Ok(Err(MailFailure::refused(format!(
+                        "the invoice PDF could not be read: {error}"
+                    ))));
+                }
+            }
+        }
+        MailKind::Cancellation => {
+            match stamped_attachment(state, transaction, invoice_id, &row.invoice_number).await {
+                Ok(attachment) => attachment,
+                Err(failure) => return Ok(Err(failure)),
+            }
         }
     };
+    let mut attachments = vec![first];
+    if let Some(old) = &replaced {
+        match stamped_attachment(state, transaction, old.id, &old.invoice_number).await {
+            Ok(attachment) => attachments.push(attachment),
+            Err(failure) => return Ok(Err(failure)),
+        }
+    }
 
     // The appointment's documents chosen to go with it, read now: one gone from the disk is
     // a mail that cannot be built as asked, so it is refused with its name rather than sent
     // without it.
-    let mut attachments = vec![MailAttachment {
-        name: format!("Rechnung-{}.pdf", row.invoice_number),
-        mime_type: "application/pdf".to_owned(),
-        bytes: pdf_bytes,
-    }];
     let stored = sqlx::query!(
         "SELECT sha256, mime_type, orig_name FROM attachment
           WHERE id = ANY($1) ORDER BY orig_name, id",
@@ -945,6 +1290,26 @@ pub async fn deliver(
     };
     if let Err(failure) = state.mailer.send(message).await {
         return Ok(Err(failure));
+    }
+
+    // A Storno is recorded on the cancelled invoice, as the "Storniert" copy that went with a
+    // correction is on the one it corrects; neither moves an invoice on.
+    let storno_of = match kind {
+        MailKind::Cancellation => Some(invoice_id),
+        MailKind::Invoice => replaced.as_ref().map(|old| old.id),
+    };
+    if let Some(cancelled) = storno_of {
+        sqlx::query!(
+            "UPDATE invoice SET ts_cancellation_sent_email = now(), cancellation_sent_to = $2
+              WHERE id = $1",
+            cancelled,
+            recipients,
+        )
+        .execute(&mut **transaction)
+        .await?;
+    }
+    if kind == MailKind::Cancellation {
+        return Ok(Ok(()));
     }
 
     // The timestamp is written only after the mail server accepted the message, and it is what
@@ -1061,10 +1426,13 @@ async fn build_document(
         r#"SELECT invoice.invoice_number, invoice.invoice_date, invoice.due_date,
                   invoice.includes_finding, invoice.paid,
                   invoice.note, invoice.treatment_id,
-                  appointment.starts_at
+                  appointment.starts_at,
+                  replaced.invoice_number AS "replaces_number?",
+                  replaced.invoice_date AS "replaces_date?"
            FROM invoice
            JOIN treatment ON treatment.id = invoice.treatment_id
            JOIN appointment ON appointment.id = treatment.appointment_id
+           LEFT JOIN invoice replaced ON replaced.id = invoice.replaces_invoice_id
            WHERE invoice.id = $1"#,
         invoice_id,
     )
@@ -1239,6 +1607,8 @@ async fn build_document(
             number: invoice.invoice_number,
             date: date_de(invoice.invoice_date),
             due_date: invoice.due_date.map(date_de).unwrap_or_default(),
+            replaces_number: invoice.replaces_number.unwrap_or_default(),
+            replaces_date: invoice.replaces_date.map(date_de).unwrap_or_default(),
             treatment_date: treatment_date.clone(),
             recipient: recipient.lines,
             sender_line: [settings.practice_name, address_lines.join(", ")]
@@ -1691,8 +2061,18 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Invoice> {
                   invoice.sent_email_to, invoice.sent_email_cc, invoice.sent_email_bcc,
                   invoice.sent_email_template, invoice.sent_email_documents,
                   invoice.ts_submitted,
-                  invoice.ts_cancelled, invoice.created_at
-           FROM invoice WHERE invoice.id = $1"#,
+                  invoice.ts_cancelled, invoice.created_at,
+                  invoice.ts_cancellation_sent_email, invoice.cancellation_sent_to,
+                  replaced.id AS "replaced_id?",
+                  replaced.invoice_number AS "replaced_number?",
+                  replaced.invoice_date AS "replaced_date?",
+                  replaced.ts_sent_email AS "replaced_ts_sent_email?",
+                  replaced.ts_cancellation_sent_email AS "replaced_ts_cancellation_sent_email?",
+                  (SELECT other.id FROM invoice other
+                    WHERE other.replaces_invoice_id = invoice.id) AS "replaced_by_id?"
+           FROM invoice
+           LEFT JOIN invoice replaced ON replaced.id = invoice.replaces_invoice_id
+           WHERE invoice.id = $1"#,
         id,
     )
     .fetch_optional(pool)
@@ -1724,6 +2104,19 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Invoice> {
         email_queue,
         ts_submitted: row.ts_submitted,
         ts_cancelled: row.ts_cancelled,
+        replaces: match (row.replaced_id, row.replaced_number, row.replaced_date) {
+            (Some(id), Some(invoice_number), Some(invoice_date)) => Some(ReplacedInvoice {
+                id,
+                invoice_number,
+                invoice_date,
+                ts_sent_email: row.replaced_ts_sent_email,
+                ts_cancellation_sent_email: row.replaced_ts_cancellation_sent_email,
+            }),
+            _ => None,
+        },
+        replaced_by_id: row.replaced_by_id,
+        ts_cancellation_sent_email: row.ts_cancellation_sent_email,
+        cancellation_sent_to: row.cancellation_sent_to,
         customer_id: parties.customer_id,
         customer_name: parties.customer_name,
         patients: parties.patients,
@@ -1951,6 +2344,7 @@ pub fn routes() -> Router<AppState> {
         .route("/invoices/{id}/pdf", get(pdf))
         .route("/invoices/{id}/accept", post(accept))
         .route("/invoices/{id}/send", post(send))
+        .route("/invoices/{id}/send-cancellation", post(send_cancellation))
         .route("/invoices/{id}/mark-posted", post(mark_posted))
         .route("/invoices/{id}/cancel", post(cancel))
         .route("/invoices/{id}/submit", post(submit))

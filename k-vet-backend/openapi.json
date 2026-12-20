@@ -1480,6 +1480,27 @@
         }
       }
     },
+    "/api/email-templates/cancellation": {
+      "get": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and\nsaid when its file is missing.",
+        "operationId": "getCancellationEmailTemplate",
+        "responses": {
+          "200": {
+            "description": "The Storno mail's template — `[invoice.cancellation_email]` — and whether its file is in place",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailTemplate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/intake-drafts/{id}": {
       "get": {
         "tags": [
@@ -1896,11 +1917,20 @@
               "type": "integer",
               "format": "int64"
             }
+          },
+          {
+            "name": "original",
+            "in": "query",
+            "description": "A cancelled invoice is served stamped \"Storniert\", as the customer gets it; this asks\nfor the PDF as it first went out.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "The invoice PDF"
+            "description": "The invoice PDF — for a cancelled invoice its \"Storniert\" copy, unless the original is asked for"
           },
           "404": {
             "description": "Not Found"
@@ -1951,6 +1981,54 @@
           },
           "422": {
             "description": "No recipient was given"
+          }
+        }
+      }
+    },
+    "/api/invoices/{id}/send-cancellation": {
+      "post": {
+        "tags": [
+          "invoices"
+        ],
+        "summary": "The Storno of a cancelled invoice that had gone out by e-mail and is not corrected — a\ncorrection carries it itself (2026-12-20): its \"Storniert\" copy goes to the customer, with\nthe Storno template, through the queue like any invoice mail.",
+        "operationId": "sendInvoiceCancellation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendCancellation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Storno mail is queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invoice"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Only a cancelled invoice that went out by e-mail and was not corrected"
+          },
+          "422": {
+            "description": "No address, or the Storno template's file is missing"
           }
         }
       }
@@ -5567,6 +5645,10 @@
               "format": "int64"
             },
             "description": "Documents of the appointment that go with the invoice PDF — lab results, say\n(2026-12-20): attachment ids of the animals' files of this visit. Ignored without an\naddress."
+          },
+          "with_replaced": {
+            "type": "boolean",
+            "description": "The \"Storniert\" copy of the invoice this one replaces goes with the mail (2026-12-20).\nIgnored for an invoice that replaces none."
           }
         }
       },
@@ -7319,6 +7401,7 @@
           "sent_email_cc",
           "sent_email_bcc",
           "sent_email_documents",
+          "cancellation_sent_to",
           "customer_name",
           "patients",
           "total_gross",
@@ -7449,6 +7532,39 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "replaces": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReplacedInvoice",
+                "description": "The cancelled invoice this one corrects (2026-12-20) — printed on its PDF, and whose\n\"Storniert\" copy can go with its mail."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replaced_by_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The invoice that corrects this one, once this one was cancelled and written anew."
+          },
+          "ts_cancellation_sent_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When this cancelled invoice's \"Storniert\" copy reached the customer by e-mail — with\nthe correction or on its own — and where."
+          },
+          "cancellation_sent_to": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "customer_id": {
             "type": [
@@ -7831,6 +7947,14 @@
             "description": "The Mindestbestand, in base units like the stock."
           }
         }
+      },
+      "MailKind": {
+        "type": "string",
+        "description": "What a queued mail carries (migration 0055): the invoice, or the Storno of a cancelled\ninvoice that had gone out by e-mail.",
+        "enum": [
+          "invoice",
+          "cancellation"
+        ]
       },
       "Mark": {
         "type": "object",
@@ -9840,10 +9964,12 @@
         "required": [
           "id",
           "invoice_id",
+          "kind",
           "recipients",
           "queued_at",
           "send_after",
           "attachment_ids",
+          "with_replaced",
           "attempts",
           "refused"
         ],
@@ -9855,6 +9981,10 @@
           "invoice_id": {
             "type": "integer",
             "format": "int64"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/MailKind",
+            "description": "The invoice, or the Storno of a cancelled one (2026-12-20)."
           },
           "recipients": {
             "type": "array",
@@ -9885,6 +10015,10 @@
               "format": "int64"
             },
             "description": "The appointment's documents that go with the invoice PDF (2026-12-20), by attachment id."
+          },
+          "with_replaced": {
+            "type": "boolean",
+            "description": "The \"Storniert\" copy of the invoice this one replaces goes with it."
           },
           "attempts": {
             "type": "integer",
@@ -10492,6 +10626,44 @@
           }
         }
       },
+      "ReplacedInvoice": {
+        "type": "object",
+        "description": "The cancelled invoice a correction replaces, as its form needs it.",
+        "required": [
+          "id",
+          "invoice_number",
+          "invoice_date"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "invoice_number": {
+            "type": "string"
+          },
+          "invoice_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "ts_sent_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "It had gone out by e-mail: the customer has it, and should get its \"Storniert\" copy."
+          },
+          "ts_cancellation_sent_email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Its \"Storniert\" copy went out already."
+          }
+        }
+      },
       "RichText": {
         "type": "object",
         "description": "A formatted text, as stored and as the editor reads and writes it.",
@@ -10573,6 +10745,26 @@
           }
         }
       },
+      "SendCancellation": {
+        "type": "object",
+        "description": "Where a cancelled invoice's Storno goes, and when.",
+        "required": [
+          "send_at"
+        ],
+        "properties": {
+          "recipient_emails": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "send_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "As for releasing: a time already past means the next run of the queue."
+          }
+        }
+      },
       "SendInvoice": {
         "type": "object",
         "required": [
@@ -10603,6 +10795,10 @@
               "format": "int64"
             },
             "description": "Documents of the appointment that go with the invoice PDF — as for releasing."
+          },
+          "with_replaced": {
+            "type": "boolean",
+            "description": "The \"Storniert\" copy of the invoice this one replaces — as for releasing."
           }
         }
       },

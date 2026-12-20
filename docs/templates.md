@@ -104,6 +104,8 @@ faces stay available, so a template that prefers them only has to say so.
 | `total` | string | Gross total, e.g. `38,62 €`. |
 | `note` | string | The internal note from the create dialog; may be empty. **The default template does not print it** — it is written for the practice, not for the customer, and the field is labelled *Notiz (intern)* on screen. Still passed so a template can use it for a copy kept in-house; do not put it on the customer's invoice. |
 | `qr_present` | bool | `true` when `inputs.qr` holds a GiroCode. Guard the QR block with this. |
+| `replaces_number` | string | On a correction: the number of the cancelled invoice it replaces; empty otherwise. The default template prints *Diese Rechnung ersetzt die Rechnung Nr. … vom ….* under the invoice date (§ 31 Abs. 5 UStDV: a correction refers to the original). |
+| `replaces_date` | string | That invoice's date, `dd.mm.yyyy`; empty when `replaces_number` is. |
 | `paid` | bool | *Bereits bezahlt*: the customer paid on the spot. `due_date` is then empty and there is no GiroCode (`qr_present` is `false`); the default template leaves out the transfer sentence and the bank block and prints *Diese Rechnung wurde bereits beglichen.* in the block's place. The footer keeps the bank details. |
 
 A report (`invoice.reports[]`) — the Behandlungsbericht, per animal. An animal with neither a
@@ -344,7 +346,8 @@ every client, and the invoice itself is the attached PDF (named `Rechnung-<numbe
 | `invoice_date` | `04.05.2026`. |
 | `invoice_total` | `38,62 €`. |
 | `practice_name` | From *Einstellungen*. |
-| `paid` | `true` for an invoice paid on the spot (*Bereits bezahlt*) — for a template that asks for payment in the mail, `{% if not paid %}…{% endif %}`. The default template does not. |
+| `paid` | `true` for an invoice paid on the spot (*Bereits bezahlt*) — for a template that asks for payment in the mail, `{% if not paid %}…{% endif %}`. |
+| `replaces_number`, `replaces_date` | Set when the cancelled invoice this one corrects goes with the mail, stamped "Storniert" (the vet's choice on the release page); empty otherwise. The default template then says which invoice it replaces. |
 | `patients` | List of the visit's animal names, alphabetical — write them as a sentence with the `join_and` filter (below), and guard with `{% if patients %}` (see the default template). |
 
 Undefined variables render as empty rather than failing, so a typo shows up as a gap in the
@@ -363,6 +366,28 @@ says `and` and any template can say `oder`:
 
 It works in the subject line too (`Rechnung für {{ patients | join_and }}`). Without an animal it
 writes nothing.
+
+### The Storno mail
+
+A cancelled invoice the customer got by e-mail goes to them once more, stamped **STORNIERT**
+across every page, so that a customer holding several invoice mails can tell which one counts.
+The stamped copy is made once, when the invoice is cancelled, and kept: it is what *PDF
+(storniert)* opens, what is mailed, and what can be looked at later (*Original-PDF* opens the
+invoice as it first went out). A template has nothing to do with the stamp.
+
+- **With a correction** (*Rechnung aktualisieren* on a released invoice, or a new invoice after a
+  Storno), the copy goes with the new invoice's mail when *Stornierte Rechnung … anhängen* is
+  ticked — it is, when the old one went out by e-mail. The invoice's own template writes that
+  mail; `replaces_number` and `replaces_date` say what it replaces.
+- **With nothing after it**, the appointment offers *Stornierung per E-Mail senden*. That mail
+  has a template of its own, `[invoice.cancellation_email]` in `config.toml` — `file` (default
+  `invoice-cancellation-email.txt`) and `subject` (default `Stornierung der Rechnung {{
+  invoice_number }} – {{ practice_name }}`). **The file is not shipped**: write it into the
+  templates folder. Until it is there, the page says it is missing and sends nothing. Its text
+  has the same variables as an invoice mail, `invoice_number` being the cancelled invoice. The
+  attachment is named `Rechnung-<number>-storniert.pdf`.
+
+The invoice records when the Storno went out and where (*Stornierung per E-Mail versendet …*).
 
 ### Encoding and umlauts
 

@@ -46,6 +46,26 @@ pub async fn list(State(state): State<AppState>) -> AppResult<Json<Vec<EmailTemp
     ))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/email-templates/cancellation",
+    operation_id = "getCancellationEmailTemplate",
+    tag = "invoices",
+    responses((status = 200, description = "The Storno mail's template — `[invoice.cancellation_email]` — and whether its file is in place", body = EmailTemplate))
+)]
+/// The Storno mail's template (2026-12-20): there is only one, so it is shown, not chosen, and
+/// said when its file is missing.
+pub async fn cancellation(State(state): State<AppState>) -> AppResult<Json<EmailTemplate>> {
+    let template = state.mailer.cancellation_template();
+    Ok(Json(EmailTemplate {
+        name: template.name,
+        file: template.file,
+        available: template.available,
+    }))
+}
+
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/email-templates", get(list))
+    Router::new()
+        .route("/email-templates", get(list))
+        .route("/email-templates/cancellation", get(cancellation))
 }

@@ -32,4 +32,9 @@ export interface AcceptInvoice {
      * address.
      */
   attachment_ids?: number[];
+  /**
+     * The "Storniert" copy of the invoice this one replaces goes with the mail (2026-12-20).
+     * Ignored for an invoice that replaces none.
+     */
+  with_replaced?: boolean;
 }

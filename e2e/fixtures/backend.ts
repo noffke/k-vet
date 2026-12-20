@@ -97,6 +97,12 @@ function writeConfig(
     '{{ greeting }},\nanbei die Rechnung.\n',
     'utf8',
   )
+  // The Storno template is the practice's own, not in the repository: the suite writes one.
+  writeFileSync(
+    join(templatesDir, 'invoice-cancellation-email.txt'),
+    '{{ greeting }},\ndie Rechnung {{ invoice_number }} ist storniert.\n',
+    'utf8',
+  )
   const configPath = join(dir, 'config.toml')
   writeFileSync(
     configPath,
