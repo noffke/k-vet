@@ -904,6 +904,7 @@ export const GetDashboardResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -929,6 +930,7 @@ export const GetDashboardResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -954,6 +956,7 @@ export const GetDashboardResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -979,6 +982,7 @@ export const GetDashboardResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1029,6 +1033,7 @@ export const GetDashboardResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1552,6 +1557,7 @@ export const ListInvoicesResponseItem = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1560,6 +1566,7 @@ export const ListInvoicesResponseItem = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1608,6 +1615,7 @@ export const GetInvoiceResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1616,6 +1624,7 @@ export const GetInvoiceResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1641,7 +1650,8 @@ export const AcceptInvoiceBody = zod.object({
   "recipient_emails": zod.array(zod.string()).optional().describe('Customer email addresses the PDF is sent to.'),
   "send_at": zod.iso.datetime({"offset":true}).describe('When the mail may go out: the queue takes it with its first run at or after this. "Send\nnow" is now; a time already past means the next run, so a browser clock that lags the\nserver\'s never fails a send. Ignored when no address is given.'),
   "template": zod.string().describe('The email template, by its configured name (`GET /api/email-templates`). It must be\nconfigured and its file in place when an address is given; ignored otherwise.'),
-  "by_post": zod.boolean().optional().describe('"Per Post" (2026-12-18): released and recorded as handed over on paper in one step, as\n`mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing\nis queued.')
+  "by_post": zod.boolean().optional().describe('"Per Post" (2026-12-18): released and recorded as handed over on paper in one step, as\n`mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing\nis queued.'),
+  "attachment_ids": zod.array(zod.int()).optional().describe('Documents of the appointment that go with the invoice PDF — lab results, say\n(2026-12-20): attachment ids of the animals\' files of this visit. Ignored without an\naddress.')
 })
 
 export const AcceptInvoiceResponse = zod.object({
@@ -1661,6 +1671,7 @@ export const AcceptInvoiceResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1669,6 +1680,7 @@ export const AcceptInvoiceResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1707,6 +1719,7 @@ export const CancelInvoiceResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1715,6 +1728,7 @@ export const CancelInvoiceResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1753,6 +1767,7 @@ export const MarkInvoicePostedResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1761,6 +1776,7 @@ export const MarkInvoicePostedResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1792,7 +1808,8 @@ export const SendInvoiceParams = zod.object({
 export const SendInvoiceBody = zod.object({
   "recipient_emails": zod.array(zod.string()).optional().describe('Where this send goes. Replaces the stored recipients, so a mistyped address can be\ncorrected and an invoice accepted without one can still be emailed.'),
   "send_at": zod.iso.datetime({"offset":true}).describe('When the mail may go out — as for releasing.'),
-  "template": zod.string().describe('The email template, by its configured name — as for releasing.')
+  "template": zod.string().describe('The email template, by its configured name — as for releasing.'),
+  "attachment_ids": zod.array(zod.int()).optional().describe('Documents of the appointment that go with the invoice PDF — as for releasing.')
 })
 
 export const SendInvoiceResponse = zod.object({
@@ -1812,6 +1829,7 @@ export const SendInvoiceResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1820,6 +1838,7 @@ export const SendInvoiceResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -1858,6 +1877,7 @@ export const SubmitInvoiceResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -1866,6 +1886,7 @@ export const SubmitInvoiceResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -2032,6 +2053,7 @@ export const RetryQueuedMailResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),
@@ -4913,6 +4935,7 @@ export const CreateInvoiceResponse = zod.object({
   "sent_email_cc": zod.array(zod.string()),
   "sent_email_bcc": zod.array(zod.string()),
   "sent_email_template": zod.string().nullish().describe('The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen.'),
+  "sent_email_documents": zod.array(zod.string()).describe('The appointment\'s documents that went with that delivery, by file name (2026-12-20).'),
   "ts_sent_post": zod.iso.datetime({"offset":true}).nullish().describe('When the invoice was handed over on paper — the only trace a postal send leaves.'),
   "email_queue": zod.union([zod.object({
   "id": zod.int(),
@@ -4921,6 +4944,7 @@ export const CreateInvoiceResponse = zod.object({
   "queued_at": zod.iso.datetime({"offset":true}),
   "send_after": zod.iso.datetime({"offset":true}).describe('Not sent before this: now for "send now", a chosen hour for "send later".'),
   "template": zod.string().nullish().describe('The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first.'),
+  "attachment_ids": zod.array(zod.int()).describe('The appointment\'s documents that go with the invoice PDF (2026-12-20), by attachment id.'),
   "attempts": zod.int(),
   "last_attempt_at": zod.iso.datetime({"offset":true}).nullish(),
   "last_error": zod.string().nullish().describe('The transport\'s own words for the last failure: the host it could not reach, or the\nmail server\'s reply ("permanent error (550): no such user"). Empty while nothing failed.'),

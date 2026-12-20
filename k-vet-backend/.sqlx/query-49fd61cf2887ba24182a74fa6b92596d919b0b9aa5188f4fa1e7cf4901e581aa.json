@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO mail_queue (invoice_id, recipients, send_after, template)\n         VALUES ($1, $2, $3, $4)\n         ON CONFLICT (invoice_id) DO UPDATE\n            SET recipients = EXCLUDED.recipients, send_after = EXCLUDED.send_after,\n                template = EXCLUDED.template, queued_at = now(), attempts = 0,\n                last_attempt_at = NULL, first_failure_at = NULL, last_error = NULL,\n                refused = false, gave_up_at = NULL\n         RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "mail_queue",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "49fd61cf2887ba24182a74fa6b92596d919b0b9aa5188f4fa1e7cf4901e581aa"
+}

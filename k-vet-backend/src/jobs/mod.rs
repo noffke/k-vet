@@ -338,12 +338,14 @@ pub async fn send_queued_mail(state: &AppState) -> AppResult<MailRun> {
             continue;
         }
 
+        let documents = mail_queue::documents(&mut transaction, id).await?;
         let delivered = invoices::deliver(
             state,
             &mut transaction,
             row.invoice_id,
             &row.recipients,
             row.template.as_deref(),
+            &documents,
         )
         .await?;
         match delivered {

@@ -372,6 +372,8 @@
     "sentByPost": "Sent by post",
     "sentCc": "CC {{recipients}}",
     "sentTemplate": "Template: {{name}}",
+    "sentDocuments": "Attached: {{names}}",
+    "attachDocuments": "Attach documents",
     "sentTo": "To {{recipients}}",
     "showCancelled": "Show cancelled",
     "status": "Status",
@@ -628,6 +630,7 @@
     "stockShort": "The drugs the cancellation put back on the shelf are no longer in stock. Please record the goods receipt or a stocktake first – or change the position's quantity.",
     "templateMissing": "The file of this template is missing from the templates folder.",
     "unknownTemplate": "This template is not configured.",
+    "unknownDocument": "This document does not belong to this appointment.",
     "travelWithoutKm": "A Wegegeld line has no kilometres yet"
   },
   "patient": {

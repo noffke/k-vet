@@ -127,6 +127,41 @@ test.describe('sending an invoice', () => {
     expect(released.email_queue).toBeNull()
   })
 
+  test("the appointment's documents can go with the invoice", async ({ page, request }) => {
+    const { customerId } = await seedCustomer(request)
+    const patientId = await seedPatient(request, customerId)
+    const { treatmentId } = await seedTreatment(request, patientId)
+    const { serviceId } = await seedService(request)
+    await request.post(`/api/treatments/${treatmentId}/items`, {
+      data: { kind: 'service', service_id: serviceId, quantity: '1' },
+    })
+    const invoice = (await (
+      await request.post(`/api/treatments/${treatmentId}/invoice`, { data: {} })
+    ).json()) as { id: number }
+
+    // A lab result, uploaded on the animal's tab of the visit.
+    const name = `Laborbefund-${Date.now()}.pdf`
+    await signIn(page, `/treatments/${treatmentId}`)
+    await page.locator('input[type=file]').setInputFiles({
+      name,
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.7 Blutbild'),
+    })
+    await expect(page.getByRole('link', { name })).toBeVisible()
+
+    await page.goto(`/treatments/${treatmentId}/invoice/accept`)
+    // Offered, not chosen: what goes with the invoice is the vet's call.
+    const document = page.getByRole('checkbox', { name })
+    await expect(document).not.toBeChecked()
+    await document.check()
+    await page.getByLabel('Gleich versenden').check()
+    await page.getByRole('button', { name: 'Rechnung freigeben' }).last().click()
+    await expect(page).toHaveURL(/\/appointments\/\d+/)
+
+    const released = await (await request.get(`/api/invoices/${invoice.id}`)).json()
+    expect(released.email_queue.attachment_ids).toHaveLength(1)
+  })
+
   test('a failed mail waits on the dashboard to be retried or removed', async ({
     page,
     request,

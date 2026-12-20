@@ -22,6 +22,8 @@ export interface QueuedEmail {
      * @nullable
      */
   template?: string | null;
+  /** The appointment's documents that go with the invoice PDF (2026-12-20), by attachment id. */
+  attachment_ids: number[];
   attempts: number;
   /** @nullable */
   last_attempt_at?: string | null;

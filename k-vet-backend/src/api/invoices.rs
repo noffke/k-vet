@@ -35,7 +35,9 @@ use crate::domain::invoice_number::{NumberPattern, allocate_number, validate_pat
 use crate::domain::rich_text::RichText;
 use crate::domain::{giro, money, stock};
 use crate::error::{AppError, AppResult};
-use crate::mail::{InvoiceMail, MailFailure, OutgoingInvoice, TemplateProblem, greeting};
+use crate::mail::{
+    InvoiceMail, MailAttachment, MailFailure, OutgoingInvoice, TemplateProblem, greeting,
+};
 use crate::pdf::{
     self, CustomerAddress, InvoiceBlock, InvoiceDocument, InvoiceLine, PatientGroup, PracticeBlock,
     date_de, money_de, number_de, percent_de, unit_price_de,
@@ -71,6 +73,8 @@ pub struct Invoice {
     /// The email template that delivery was written with, by its configured name — recorded
     /// with it. Empty for invoices emailed before templates could be chosen.
     pub sent_email_template: Option<String>,
+    /// The appointment's documents that went with that delivery, by file name (2026-12-20).
+    pub sent_email_documents: Vec<String>,
     /// When the invoice was handed over on paper — the only trace a postal send leaves.
     pub ts_sent_post: Option<DateTime<Utc>>,
     /// The mail waiting in the queue for this invoice, or failing there; empty once it went out
@@ -115,6 +119,11 @@ pub struct AcceptInvoice {
     /// is queued.
     #[serde(default)]
     pub by_post: bool,
+    /// Documents of the appointment that go with the invoice PDF — lab results, say
+    /// (2026-12-20): attachment ids of the animals' files of this visit. Ignored without an
+    /// address.
+    #[serde(default)]
+    pub attachment_ids: Vec<i64>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -127,6 +136,9 @@ pub struct SendInvoice {
     pub send_at: DateTime<Utc>,
     /// The email template, by its configured name — as for releasing.
     pub template: String,
+    /// Documents of the appointment that go with the invoice PDF — as for releasing.
+    #[serde(default)]
+    pub attachment_ids: Vec<i64>,
 }
 
 #[utoipa::path(
@@ -452,12 +464,16 @@ pub async fn accept(
     // a failure there stays on the queue row and shows on the dashboard (FR-031).
     if !recipients.is_empty() {
         usable_template(&state, &body.template)?;
+        let documents = appointment_documents(&mut transaction, id, &body.attachment_ids).await?;
         mail_queue::queue(
             &mut transaction,
             id,
-            &recipients,
-            body.send_at,
-            &body.template,
+            mail_queue::Outgoing {
+                recipients: &recipients,
+                send_after: body.send_at,
+                template: &body.template,
+                documents: &documents,
+            },
         )
         .await?;
     }
@@ -501,6 +517,39 @@ fn usable_template(state: &AppState, name: &str) -> AppResult<()> {
             Err(AppError::field("template", "invoice.templateMissing"))
         }
     }
+}
+
+/// The documents asked to go with the invoice's mail, each one a file of the invoice's
+/// appointment — of one of its animals' records (`treatment_file`) — and nothing else: not
+/// another customer's lab result, not an animal's general file. Anything else is refused.
+async fn appointment_documents(
+    connection: &mut PgConnection,
+    invoice_id: i64,
+    requested: &[i64],
+) -> AppResult<Vec<i64>> {
+    let mut wanted = requested.to_vec();
+    wanted.sort_unstable();
+    wanted.dedup();
+    if wanted.is_empty() {
+        return Ok(wanted);
+    }
+    let found = sqlx::query_scalar!(
+        "SELECT attachment.id
+           FROM attachment
+           JOIN patient_treatment ON patient_treatment.id = attachment.patient_treatment_id
+           JOIN invoice ON invoice.treatment_id = patient_treatment.treatment_id
+          WHERE invoice.id = $1 AND attachment.kind = 'treatment_file'
+            AND attachment.id = ANY($2)
+          ORDER BY attachment.id",
+        invoice_id,
+        &wanted,
+    )
+    .fetch_all(connection)
+    .await?;
+    if found != wanted {
+        return Err(AppError::field("attachment_ids", "invoice.unknownDocument"));
+    }
+    Ok(found)
 }
 
 /// The addresses asked for, trimmed, without the empty ones.
@@ -565,12 +614,16 @@ pub async fn send(
     // invoice and on the dashboard, rather than lost in a response. A mail already waiting —
     // or failing — for this invoice is replaced by this one.
     usable_template(&state, &body.template)?;
+    let documents = appointment_documents(&mut transaction, id, &body.attachment_ids).await?;
     mail_queue::queue(
         &mut transaction,
         id,
-        &recipients,
-        body.send_at,
-        &body.template,
+        mail_queue::Outgoing {
+            recipients: &recipients,
+            send_after: body.send_at,
+            template: &body.template,
+            documents: &documents,
+        },
     )
     .await?;
     transaction.commit().await?;
@@ -726,6 +779,7 @@ pub async fn deliver(
     invoice_id: i64,
     recipients: &[String],
     template: Option<&str>,
+    documents: &[i64],
 ) -> AppResult<Result<(), MailFailure>> {
     let row = sqlx::query!(
         r#"SELECT invoice.invoice_number, invoice.invoice_date, invoice.paid,
@@ -834,14 +888,51 @@ pub async fn deliver(
         }
     };
 
+    // The appointment's documents chosen to go with it, read now: one gone from the disk is
+    // a mail that cannot be built as asked, so it is refused with its name rather than sent
+    // without it.
+    let mut attachments = vec![MailAttachment {
+        name: format!("Rechnung-{}.pdf", row.invoice_number),
+        mime_type: "application/pdf".to_owned(),
+        bytes: pdf_bytes,
+    }];
+    let stored = sqlx::query!(
+        "SELECT sha256, mime_type, orig_name FROM attachment
+          WHERE id = ANY($1) ORDER BY orig_name, id",
+        documents,
+    )
+    .fetch_all(&mut **transaction)
+    .await?;
+    let mut document_names = Vec::with_capacity(stored.len());
+    for document in stored {
+        let name = if document.orig_name.trim().is_empty() {
+            "Dokument".to_owned()
+        } else {
+            document.orig_name
+        };
+        let bytes = match tokio::fs::read(state.files.content_path(&document.sha256)).await {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                return Ok(Err(MailFailure::refused(format!(
+                    "the document {name} could not be read: {error}"
+                ))));
+            }
+        };
+        document_names.push(name.clone());
+        attachments.push(MailAttachment {
+            name,
+            mime_type: document.mime_type,
+            bytes,
+        });
+    }
+
     let built = state.mailer.build_message(OutgoingInvoice {
         recipients,
         cc: &row.cc_emails,
         bcc: &row.bcc_emails,
         subject: &rendered.subject,
         body: &rendered.body,
-        pdf_name: &format!("Rechnung-{}.pdf", row.invoice_number),
-        pdf: pdf_bytes,
+        attachments,
     });
     let Ok(message) = built else {
         // The one thing `build_message` refuses is an address it cannot parse — the customer's,
@@ -868,6 +959,7 @@ pub async fn deliver(
              sent_email_cc = $3,
              sent_email_bcc = $4,
              sent_email_template = $5,
+             sent_email_documents = $6,
              status = CASE WHEN status = 'accepted' THEN 'sent'::invoice_status ELSE status END
          WHERE id = $1",
         invoice_id,
@@ -875,6 +967,7 @@ pub async fn deliver(
         &row.cc_emails,
         &row.bcc_emails,
         rendered.template,
+        &document_names,
     )
     .execute(&mut **transaction)
     .await?;
@@ -1596,7 +1689,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Invoice> {
                   invoice.note, invoice.pdf_attachment_id, invoice.email_recipients,
                   invoice.ts_accepted, invoice.ts_sent_email, invoice.ts_sent_post,
                   invoice.sent_email_to, invoice.sent_email_cc, invoice.sent_email_bcc,
-                  invoice.sent_email_template,
+                  invoice.sent_email_template, invoice.sent_email_documents,
                   invoice.ts_submitted,
                   invoice.ts_cancelled, invoice.created_at
            FROM invoice WHERE invoice.id = $1"#,
@@ -1626,6 +1719,7 @@ pub async fn load(pool: &PgPool, id: i64) -> AppResult<Invoice> {
         sent_email_cc: row.sent_email_cc.unwrap_or_default(),
         sent_email_bcc: row.sent_email_bcc.unwrap_or_default(),
         sent_email_template: row.sent_email_template,
+        sent_email_documents: row.sent_email_documents,
         ts_sent_post: row.ts_sent_post,
         email_queue,
         ts_submitted: row.ts_submitted,

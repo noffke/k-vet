@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, invoice_id, recipients, queued_at, send_after, template, attempts,\n                  last_attempt_at,\n                  last_error, refused, gave_up_at,\n                  first_failure_at + make_interval(hours => $1) AS retry_until\n           FROM mail_queue WHERE last_error IS NOT NULL\n           ORDER BY first_failure_at, id",
+  "query": "SELECT id, invoice_id, recipients, queued_at, send_after, template,\n                  ARRAY(SELECT attachment_id FROM mail_queue_document\n                         WHERE mail_queue_id = mail_queue.id ORDER BY attachment_id)\n                      AS \"attachment_ids!\",\n                  attempts, last_attempt_at,\n                  last_error, refused, gave_up_at,\n                  first_failure_at + make_interval(hours => $1) AS retry_until\n           FROM mail_queue WHERE last_error IS NOT NULL\n           ORDER BY first_failure_at, id",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,12 @@
       },
       {
         "ordinal": 6,
+        "name": "attachment_ids!",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
         "name": "attempts",
         "type_info": "Int4",
         "origin": {
@@ -81,7 +87,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "last_attempt_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -92,7 +98,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "last_error",
         "type_info": "Text",
         "origin": {
@@ -103,7 +109,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "refused",
         "type_info": "Bool",
         "origin": {
@@ -114,7 +120,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "gave_up_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -125,7 +131,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "retry_until",
         "type_info": "Timestamptz",
         "origin": "Expression"
@@ -143,6 +149,7 @@
       false,
       false,
       true,
+      null,
       false,
       true,
       true,
@@ -151,5 +158,5 @@
       null
     ]
   },
-  "hash": "2022026087cf89417f4a519c5d40b98cb5bb63ff978cc29b6027602dd2d34b60"
+  "hash": "d572b0cc27fc96da735f4234437bc9d1ed1bfbd246ef0d5b92d79e4eceb8eb9b"
 }

@@ -1,8 +1,10 @@
-import { Mail, Send, TriangleAlert } from 'lucide-react'
+import { useQueries } from '@tanstack/react-query'
+import { Mail, Paperclip, Send, TriangleAlert } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
+  getListPatientTreatmentFilesQueryOptions,
   useAddCustomerEmail,
   useGetInvoice,
   useGetTreatment,
@@ -35,6 +37,8 @@ interface MailChoice {
   sendAt: string
   /** The email template, by its configured name. */
   template: string
+  /** The appointment's documents that go with the invoice PDF, by attachment id. */
+  attachmentIds: number[]
 }
 
 /**
@@ -174,6 +178,15 @@ export function InvoiceMailForm({
   const [chosenWhen, setWhen] = useState<When | null>(null)
   const [chosenTemplate, setTemplate] = useState<string | null>(null)
   const [chosenWay, setWay] = useState<'email' | 'post' | null>(null)
+  const [chosenDocuments, setDocuments] = useState<number[] | null>(null)
+  // The documents of the visit, per animal — lab results, say — that may go with the invoice
+  // (2026-12-20). Fetched fresh: one uploaded a moment ago on the animal's tab belongs here.
+  const animals = treatment.data?.patients ?? []
+  const documentLists = useQueries({
+    queries: animals.map((animal) =>
+      getListPatientTreatmentFilesQueryOptions(animal.id, { query: { staleTime: 0 } }),
+    ),
+  })
   // Fetched fresh whenever the form opens: whether a template's file is there is the state of
   // the folder now, and a file just put in place should be choosable.
   const emailTemplates = useListEmailTemplates({ query: { staleTime: 0 } })
@@ -246,6 +259,19 @@ export function InvoiceMailForm({
     withMail && (templates.length > 1 || templates.some((entry) => !entry.available))
   const noTemplate = withMail && !emailTemplates.isPending && template === null
 
+  // None ticked at first: what goes with the invoice is chosen. A mail already waiting opens
+  // with its own.
+  const documents = animals.flatMap((animal, index) =>
+    (documentLists[index]?.data ?? []).map((file) => ({ file, animal: animal.name })),
+  )
+  const attached = (chosenDocuments ?? invoice.data?.email_queue?.attachment_ids ?? []).filter(
+    (id) => documents.some(({ file }) => file.id === id),
+  )
+  const toggleDocument = (id: number) =>
+    setDocuments(
+      attached.includes(id) ? attached.filter((entry) => entry !== id) : [...attached, id],
+    )
+
   const go = () => {
     setConfirmSaveEmail(false)
     submit(current.id, {
@@ -253,6 +279,7 @@ export function InvoiceMailForm({
       sendAt: when.later ? scheduleAt(when.schedule) : new Date().toISOString(),
       // Without addresses nothing is queued and the server ignores it.
       template: template ?? templates[0]?.name ?? '',
+      attachmentIds: attached,
     })
   }
 
@@ -326,6 +353,36 @@ export function InvoiceMailForm({
               onChange={(event) => setExtra(event.target.value)}
             />
           </section>
+
+          {documents.length > 0 ? (
+            <fieldset className="mt-4 flex flex-col gap-1 rounded-card border border-line bg-surface p-4">
+              <legend className="text-xs font-semibold text-ink-soft">
+                {t('invoices.attachDocuments')}
+              </legend>
+              {documents.map(({ file, animal }) => (
+                <label
+                  key={file.id}
+                  className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9"
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-ink"
+                    checked={attached.includes(file.id)}
+                    onChange={() => toggleDocument(file.id)}
+                  />
+                  <Paperclip className="size-3.5 shrink-0 text-ink-faint" aria-hidden />
+                  {/* A scanner's file name can be one long word: it wraps rather than pushing
+                  the phone's page sideways. */}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {file.orig_name}
+                    {animals.length > 1 ? (
+                      <span className="text-ink-faint"> · {animal}</span>
+                    ) : null}
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
 
           {/* When the mail goes out — only when there is one: released today, sent at the time
           chosen. */}

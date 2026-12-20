@@ -43,6 +43,8 @@ export interface Invoice {
      * @nullable
      */
   sent_email_template?: string | null;
+  /** The appointment's documents that went with that delivery, by file name (2026-12-20). */
+  sent_email_documents: string[];
   /**
      * When the invoice was handed over on paper — the only trace a postal send leaves.
      * @nullable

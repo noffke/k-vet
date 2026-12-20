@@ -677,3 +677,136 @@ async fn the_delivery_records_the_template_it_was_written_with() {
         .await;
     assert!(refused.is_err(), "no template without an email delivery");
 }
+
+/// Uploads `name` to the record of the invoice's first animal for this visit — a lab result,
+/// as the vet would on the animal's tab — and returns its attachment id.
+async fn visit_document(
+    app: &TestApp,
+    pool: &PgPool,
+    invoice_id: i64,
+    name: &str,
+    content: &[u8],
+) -> i64 {
+    let record: i64 = sqlx::query_scalar(
+        "SELECT patient_treatment.id FROM patient_treatment
+           JOIN invoice ON invoice.treatment_id = patient_treatment.treatment_id
+          WHERE invoice.id = $1 ORDER BY patient_treatment.id LIMIT 1",
+    )
+    .bind(invoice_id)
+    .fetch_one(pool)
+    .await
+    .expect("the animal's record of the visit");
+    let uploaded = app
+        .post_multipart(
+            "/api/attachments",
+            name,
+            "application/pdf",
+            content,
+            &[
+                ("kind", "treatment_file"),
+                ("patient_treatment_id", &record.to_string()),
+            ],
+        )
+        .await;
+    assert_eq!(
+        uploaded.status,
+        StatusCode::OK,
+        "{}",
+        String::from_utf8_lossy(&uploaded.body)
+    );
+    uploaded.json()["id"].as_i64().expect("an attachment id")
+}
+
+/// The appointment's documents go with the invoice (2026-12-20): chosen when it is released,
+/// kept with the queued mail, attached beside the invoice PDF, and recorded by name.
+#[tokio::test]
+async fn the_appointments_documents_go_with_the_invoice() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let mail = MailServer::start();
+    let app = TestApp::with_config(pool.clone(), |config| config.mail.smtp_port = mail.port).await;
+    let invoice_id = written_invoice(&app, &pool).await;
+    // Binary, as a real PDF is (its second line), so it travels base64-encoded.
+    let content = b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n Laborbefund Blutbild Bello \x00\x01\x02";
+    let lab = visit_document(&app, &pool, invoice_id, "Laborbefund.pdf", content).await;
+    // A second one, not chosen: it stays behind.
+    visit_document(
+        &app,
+        &pool,
+        invoice_id,
+        "Roentgen.pdf",
+        b"%PDF-1.7 nicht dabei",
+    )
+    .await;
+
+    let released = app
+        .post(
+            &format!("/api/invoices/{invoice_id}/accept"),
+            json!({
+                "recipient_emails": ["kundin@example.com"],
+                "send_at": Utc::now(),
+                "template": "Standard",
+                "attachment_ids": [lab, lab],
+            }),
+        )
+        .await;
+    assert_eq!(released.status, StatusCode::OK);
+    assert_eq!(
+        invoice(&app, invoice_id).await["email_queue"]["attachment_ids"],
+        json!([lab]),
+        "kept with the queued mail, once"
+    );
+
+    assert_eq!(run(&app).await.sent, 1);
+    let sent = invoice(&app, invoice_id).await;
+    assert_eq!(sent["sent_email_documents"], json!(["Laborbefund.pdf"]));
+
+    let messages = mail.messages.lock().expect("messages").clone();
+    assert_eq!(messages.len(), 1);
+    let raw = &messages[0];
+    assert!(raw.contains("Rechnung-"), "the invoice PDF is attached");
+    assert!(
+        raw.contains("Laborbefund.pdf"),
+        "the document by its name: {raw}"
+    );
+    assert!(!raw.contains("Roentgen.pdf"), "only what was chosen");
+    use base64::Engine as _;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(content);
+    let unfolded: String = raw.split(['\r', '\n']).collect();
+    assert!(
+        unfolded.contains(&encoded),
+        "the document's bytes travel as they are"
+    );
+}
+
+/// Only a file of this appointment can go with its invoice — not another visit's, not the
+/// animal's general files. The release is refused whole: nothing is released or queued.
+#[tokio::test]
+async fn a_document_of_another_appointment_is_refused() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let invoice_id = written_invoice(&app, &pool).await;
+    let other_invoice = written_invoice(&app, &pool).await;
+    let foreign = visit_document(&app, &pool, other_invoice, "Fremd.pdf", b"%PDF-1.7").await;
+
+    let refused = app
+        .post(
+            &format!("/api/invoices/{invoice_id}/accept"),
+            json!({
+                "recipient_emails": ["kundin@example.com"],
+                "send_at": Utc::now(),
+                "template": "Standard",
+                "attachment_ids": [foreign],
+            }),
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        String::from_utf8_lossy(&refused.body).contains("invoice.unknownDocument"),
+        "{}",
+        String::from_utf8_lossy(&refused.body)
+    );
+    assert_eq!(invoice(&app, invoice_id).await["status"], "created");
+    assert_eq!(queued(&pool).await, 0);
+}

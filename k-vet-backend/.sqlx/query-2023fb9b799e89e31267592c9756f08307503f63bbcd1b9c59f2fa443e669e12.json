@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT attachment.id\n           FROM attachment\n           JOIN patient_treatment ON patient_treatment.id = attachment.patient_treatment_id\n           JOIN invoice ON invoice.treatment_id = patient_treatment.treatment_id\n          WHERE invoice.id = $1 AND attachment.kind = 'treatment_file'\n            AND attachment.id = ANY($2)\n          ORDER BY attachment.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "attachment",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2023fb9b799e89e31267592c9756f08307503f63bbcd1b9c59f2fa443e669e12"
+}

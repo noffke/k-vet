@@ -89,6 +89,7 @@ export function InvoiceSendPage() {
             recipient_emails: choice.recipients,
             send_at: choice.sendAt,
             template: choice.template,
+            attachment_ids: choice.attachmentIds,
           },
         })
       }

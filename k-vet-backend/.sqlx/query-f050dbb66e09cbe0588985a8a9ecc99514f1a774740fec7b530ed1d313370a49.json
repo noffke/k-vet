@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoice\n         SET ts_sent_email = now(),\n             sent_email_to = $2,\n             sent_email_cc = $3,\n             sent_email_bcc = $4,\n             sent_email_template = $5,\n             sent_email_documents = $6,\n             status = CASE WHEN status = 'accepted' THEN 'sent'::invoice_status ELSE status END\n         WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f050dbb66e09cbe0588985a8a9ecc99514f1a774740fec7b530ed1d313370a49"
+}

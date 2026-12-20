@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, invoice_id, recipients, queued_at, send_after, template, attempts,\n                  last_attempt_at,\n                  last_error, refused, gave_up_at,\n                  first_failure_at + make_interval(hours => $2) AS retry_until\n           FROM mail_queue WHERE invoice_id = $1",
+  "query": "SELECT id, invoice_id, recipients, queued_at, send_after, template,\n                  ARRAY(SELECT attachment_id FROM mail_queue_document\n                         WHERE mail_queue_id = mail_queue.id ORDER BY attachment_id)\n                      AS \"attachment_ids!\",\n                  attempts, last_attempt_at,\n                  last_error, refused, gave_up_at,\n                  first_failure_at + make_interval(hours => $2) AS retry_until\n           FROM mail_queue WHERE invoice_id = $1",
   "describe": {
     "columns": [
       {
@@ -71,6 +71,12 @@
       },
       {
         "ordinal": 6,
+        "name": "attachment_ids!",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
         "name": "attempts",
         "type_info": "Int4",
         "origin": {
@@ -81,7 +87,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "last_attempt_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -92,7 +98,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "last_error",
         "type_info": "Text",
         "origin": {
@@ -103,7 +109,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "refused",
         "type_info": "Bool",
         "origin": {
@@ -114,7 +120,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "gave_up_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -125,7 +131,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "retry_until",
         "type_info": "Timestamptz",
         "origin": "Expression"
@@ -144,6 +150,7 @@
       false,
       false,
       true,
+      null,
       false,
       true,
       true,
@@ -152,5 +159,5 @@
       null
     ]
   },
-  "hash": "19f95c2a0a9f792c1fc9911a9a0e58fb98266f578f1c47fd27af8d88a97b2482"
+  "hash": "591b7998b4ad649bd5c1e02ec2d42faa43186dd5f04668597d8f5c6ceffe7db1"
 }

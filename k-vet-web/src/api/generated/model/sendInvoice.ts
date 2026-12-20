@@ -16,4 +16,6 @@ export interface SendInvoice {
   send_at: string;
   /** The email template, by its configured name — as for releasing. */
   template: string;
+  /** Documents of the appointment that go with the invoice PDF — as for releasing. */
+  attachment_ids?: number[];
 }

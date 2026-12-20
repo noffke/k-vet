@@ -26,4 +26,10 @@ export interface AcceptInvoice {
      * is queued.
      */
   by_post?: boolean;
+  /**
+     * Documents of the appointment that go with the invoice PDF — lab results, say
+     * (2026-12-20): attachment ids of the animals' files of this visit. Ignored without an
+     * address.
+     */
+  attachment_ids?: number[];
 }

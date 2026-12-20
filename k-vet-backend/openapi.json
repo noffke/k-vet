@@ -5559,6 +5559,14 @@
           "by_post": {
             "type": "boolean",
             "description": "\"Per Post\" (2026-12-18): released and recorded as handed over on paper in one step, as\n`mark-posted` does. The addresses, `send_at` and `template` are then ignored and nothing\nis queued."
+          },
+          "attachment_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Documents of the appointment that go with the invoice PDF — lab results, say\n(2026-12-20): attachment ids of the animals' files of this visit. Ignored without an\naddress."
           }
         }
       },
@@ -7310,6 +7318,7 @@
           "sent_email_to",
           "sent_email_cc",
           "sent_email_bcc",
+          "sent_email_documents",
           "customer_name",
           "patients",
           "total_gross",
@@ -7400,6 +7409,13 @@
               "null"
             ],
             "description": "The email template that delivery was written with, by its configured name — recorded\nwith it. Empty for invoices emailed before templates could be chosen."
+          },
+          "sent_email_documents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The appointment's documents that went with that delivery, by file name (2026-12-20)."
           },
           "ts_sent_post": {
             "type": [
@@ -9827,6 +9843,7 @@
           "recipients",
           "queued_at",
           "send_after",
+          "attachment_ids",
           "attempts",
           "refused"
         ],
@@ -9860,6 +9877,14 @@
               "null"
             ],
             "description": "The email template it goes out with, by name; empty for a mail queued before templates\ncould be chosen, which goes out with the first."
+          },
+          "attachment_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "The appointment's documents that go with the invoice PDF (2026-12-20), by attachment id."
           },
           "attempts": {
             "type": "integer",
@@ -10570,6 +10595,14 @@
           "template": {
             "type": "string",
             "description": "The email template, by its configured name — as for releasing."
+          },
+          "attachment_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Documents of the appointment that go with the invoice PDF — as for releasing."
           }
         }
       },

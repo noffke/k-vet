@@ -12,11 +12,14 @@ export function SentTo({
   cc = [],
   bcc = [],
   template,
+  documents = [],
   className,
 }: {
   to: string[]
   cc?: string[]
   bcc?: string[]
+  /** The appointment's documents that went with the invoice, by file name. */
+  documents?: string[]
   /** Empty for invoices emailed before templates could be chosen. */
   template?: string | null | undefined
   className?: string
@@ -29,6 +32,7 @@ export function SentTo({
     cc.length > 0 ? t('invoices.sentCc', { recipients: cc.join(', ') }) : null,
     bcc.length > 0 ? t('invoices.sentBcc', { recipients: bcc.join(', ') }) : null,
     template ? t('invoices.sentTemplate', { name: template }) : null,
+    documents.length > 0 ? t('invoices.sentDocuments', { names: documents.join(', ') }) : null,
   ].filter(Boolean)
 
   return (

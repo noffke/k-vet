@@ -92,6 +92,7 @@ export function InvoicePanel({ treatment, hasItems }: InvoicePanelProps) {
               cc={invoice.data.sent_email_cc}
               bcc={invoice.data.sent_email_bcc}
               template={invoice.data.sent_email_template}
+              documents={invoice.data.sent_email_documents}
             />
           ) : null}
           {isUnsent ? (

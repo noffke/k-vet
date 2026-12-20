@@ -82,8 +82,18 @@ pub struct OutgoingInvoice<'a> {
     pub bcc: &'a [String],
     pub subject: &'a str,
     pub body: &'a str,
-    pub pdf_name: &'a str,
-    pub pdf: Vec<u8>,
+    /// The invoice PDF first, then whatever goes with it (the appointment's documents).
+    pub attachments: Vec<MailAttachment>,
+}
+
+/// A file attached to an outgoing mail.
+pub struct MailAttachment {
+    /// The file name the customer sees.
+    pub name: String,
+    /// Its media type, as stored; anything lettre cannot parse goes as
+    /// `application/octet-stream`.
+    pub mime_type: String,
+    pub bytes: Vec<u8>,
 }
 
 /// Why a mail did not go out, as the queue keeps it on the row.
@@ -289,22 +299,21 @@ impl Mailer {
 
         // lettre encodes the non-ASCII subject as an RFC 2047 encoded word and the body
         // with a content-transfer-encoding that survives every mail server (R17).
+        let mut parts = MultiPart::mixed().singlepart(
+            SinglePart::builder()
+                .header(ContentType::TEXT_PLAIN)
+                .body(outgoing.body.to_owned()),
+        );
+        for attachment in outgoing.attachments {
+            let content_type = ContentType::parse(&attachment.mime_type)
+                .or_else(|_| ContentType::parse("application/octet-stream"))
+                .map_err(|error| AppError::internal("building an attachment", error))?;
+            parts = parts
+                .singlepart(Attachment::new(attachment.name).body(attachment.bytes, content_type));
+        }
         builder
             .subject(outgoing.subject)
-            .multipart(
-                MultiPart::mixed()
-                    .singlepart(
-                        SinglePart::builder()
-                            .header(ContentType::TEXT_PLAIN)
-                            .body(outgoing.body.to_owned()),
-                    )
-                    .singlepart(Attachment::new(outgoing.pdf_name.to_owned()).body(
-                        outgoing.pdf,
-                        ContentType::parse("application/pdf").map_err(|error| {
-                            AppError::internal("building the PDF attachment", error)
-                        })?,
-                    )),
-            )
+            .multipart(parts)
             .map_err(|error| AppError::internal("building the invoice email", error))
     }
 
@@ -644,8 +653,11 @@ mod tests {
                 // header is where naive implementations break (R17).
                 subject: &format!("{subject} für Bello (Tierärztin Musterfrau)"),
                 body: &body,
-                pdf_name: "Rechnung-2026-0042.pdf",
-                pdf: b"%PDF-1.7 fake".to_vec(),
+                attachments: vec![MailAttachment {
+                    name: "Rechnung-2026-0042.pdf".to_owned(),
+                    mime_type: "application/pdf".to_owned(),
+                    bytes: b"%PDF-1.7 fake".to_vec(),
+                }],
             })
             .expect("message builds");
 
@@ -711,8 +723,7 @@ mod tests {
                 bcc: &[],
                 subject: "s",
                 body: "b",
-                pdf_name: "x.pdf",
-                pdf: Vec::new(),
+                attachments: Vec::new(),
             })
             .expect_err("no recipient");
         assert!(matches!(error, AppError::Validation(_)));

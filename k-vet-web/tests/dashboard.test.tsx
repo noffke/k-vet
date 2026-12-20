@@ -72,6 +72,7 @@ function mail(changes: Partial<QueuedEmail>): QueuedEmail {
     recipients: ['kundin@example.com'],
     queued_at: '2026-10-20T08:00:00Z',
     send_after: '2026-10-20T08:00:00Z',
+    attachment_ids: [],
     attempts: 0,
     refused: false,
     ...changes,
