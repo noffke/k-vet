@@ -54,6 +54,18 @@ else
     git -C "$repo" fetch --tags --quiet
     git -C "$repo" rev-parse -q --verify "refs/tags/v${version}" >/dev/null ||
         die "no tag v${version} — is it pushed, and has CI finished with it?"
+    # The tag exists from the moment it is pushed; the release only once CI has passed on it.
+    if [ "${KVET_SKIP_RELEASE_CHECK:-}" = "1" ]; then
+        echo "    not asking GitHub whether v${version} passed (KVET_SKIP_RELEASE_CHECK=1)"
+    else
+        slug="$(git -C "$repo" remote get-url origin |
+            sed -E 's#^.*github\.com[:/]##; s#\.git$##')"
+        status="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+            "https://api.github.com/repos/${slug}/releases/tags/v${version}" || true)"
+        [ "$status" = "200" ] ||
+            die "GitHub has no published release v${version} (answer: ${status:-none}) — CI is still
+  running, or it failed. To build it all the same: KVET_SKIP_RELEASE_CHECK=1 $0 $instance $version"
+    fi
     git -C "$repo" checkout --quiet "v${version}"
     docker build --build-arg "KVET_VERSION=${version}" -t "$image" "$repo"
 fi
@@ -100,5 +112,6 @@ die "$instance did not become healthy in two minutes.
   journalctl -u k-vet@${instance} -n 50
 $(if [ "$instance" = "prod" ]; then
         printf '  If a migration ran, the old image will not start against the new schema.\n'
-        printf '  Restore first:  sudo -u postgres pg_restore -d kvet --clean %s\n' "${dump:-<the dump above>}"
+        printf '  Restore first, into a new database — docs/releasing.md, "Rolling back":\n'
+        printf '    %s\n' "${dump:-<the dump above>}"
     fi)"

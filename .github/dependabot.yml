@@ -15,11 +15,12 @@
 # `cooldown` block; these lengthen it. Cargo and npm are semver ecosystems, so they can grade the
 # wait by bump size; Actions tags and Docker tags are not, so those get a flat `default-days`.
 #
+# CI reads its Node and its Rust from the `Dockerfile`, so the image bump moves both.
+#
 # Two pins Dependabot cannot see, so bump them by hand:
 #   * `cargo install sqlx-cli --version 0.9.0` in .github/workflows/ci.yml — keep it equal to the
 #     `sqlx` version in k-vet-backend/Cargo.toml, or `cargo sqlx prepare --check` drifts.
-#   * the Node version in the `setup-node` steps — keep it in step with the `node:` tag in the
-#     Dockerfile and the `engines` field in k-vet-web/package.json.
+#   * `@types/node` and `.nvmrc`, when the `node:` tag in the Dockerfile moves to the next LTS.
 version: 2
 
 updates:

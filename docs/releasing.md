@@ -59,7 +59,9 @@ contains migrations.
 deploy/promote.sh staging 1.2.3
 ```
 
-It builds `k-vet:1.2.3` if that image is not already there, rewrites `KVET_VERSION`, restarts
+It builds `k-vet:1.2.3` if that image is not already there — only once GitHub has published the
+release, that is, once every gate has passed on the tag (`KVET_SKIP_RELEASE_CHECK=1` builds without
+asking, for a Pi that cannot reach GitHub) — rewrites `KVET_VERSION`, restarts
 the instance, waits for `/healthz`, and reports the version the instance *actually* answers with
 — read from `/metrics`, not from the tag you typed.
 
@@ -89,10 +91,20 @@ forward-only, so an older image will not run against a newer schema.
 
   ```bash
   sudo systemctl stop k-vet@prod
-  sudo -u postgres pg_restore -d kvet --clean /srv/k-vet/backups/kvet-…-before-1.2.3.dump
+  sudo -u postgres psql -c 'ALTER DATABASE kvet RENAME TO kvet_failed'
+  sudo -u postgres createdb -O kvet -E UTF8 -T template0 kvet      # -O: the role in [database] url
+  sudo -u postgres pg_restore -d kvet --exit-on-error < /srv/k-vet/backups/kvet-…-before-1.2.3.dump
   sudoedit /etc/k-vet/prod.env        # KVET_VERSION back to the previous release
   sudo systemctl start k-vet@prod
   ```
+
+  Into a new database, never over the old one with `--clean`: that drops only what the dump knows,
+  so the failed release's own tables stay behind and the next attempt at it stops at "already
+  exists". `--exit-on-error` keeps a half-restored database from looking like a restored one. A
+  `GRANT CONNECT … ON DATABASE` you made by hand is not in the dump and has to be made again.
+
+  Once the practice has worked with the restored one, `sudo -u postgres dropdb kvet_failed`. Until
+  then it still holds what was entered after the dump, to look up and type in again.
 
   Anything entered since the dump is lost. This is why the dump is taken at the moment of
   promotion and not on last night's schedule.

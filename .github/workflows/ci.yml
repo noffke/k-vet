@@ -45,9 +45,18 @@ jobs:
         working-directory: k-vet-backend
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Rust the image builds the backend with (Dockerfile `FROM rust:`), as with Node below:
+      # what CI proves is what the practice runs, and a new stable cannot fail a build on its own.
+      - name: Rust version from the Dockerfile
+        id: rust
+        working-directory: .
+        run: |
+          version=$(sed -n 's/^FROM rust:\([0-9.]*\)-.*/\1/p' Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ steps.rust.outputs.version }}
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
@@ -60,6 +69,9 @@ jobs:
       - run: cargo sqlx prepare --check -- --all-targets
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
+      - name: OpenAPI document drift
+        working-directory: .
+        run: ./scripts/check-codegen-drift.sh openapi
 
   frontend:
     runs-on: ubuntu-latest
@@ -87,9 +99,10 @@ jobs:
       - run: npx knip
       - run: npx tsc --noEmit
       - run: npm test
-      - name: OpenAPI / client codegen drift
+      # From the committed document; that this one matches the handlers is the backend job's check.
+      - name: Generated client drift
         working-directory: .
-        run: ./scripts/check-codegen-drift.sh
+        run: ./scripts/check-codegen-drift.sh client
 
   e2e:
     runs-on: ubuntu-latest
@@ -111,9 +124,18 @@ jobs:
       SQLX_OFFLINE: "true"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Rust the image builds the backend with (Dockerfile `FROM rust:`), as with Node below:
+      # what CI proves is what the practice runs, and a new stable cannot fail a build on its own.
+      - name: Rust version from the Dockerfile
+        id: rust
+        working-directory: .
+        run: |
+          version=$(sed -n 's/^FROM rust:\([0-9.]*\)-.*/\1/p' Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ steps.rust.outputs.version }}
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: k-vet-backend
@@ -182,9 +204,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The Rust the image builds the backend with (Dockerfile `FROM rust:`), as with Node below:
+      # what CI proves is what the practice runs, and a new stable cannot fail a build on its own.
+      - name: Rust version from the Dockerfile
+        id: rust
+        working-directory: .
+        run: |
+          version=$(sed -n 's/^FROM rust:\([0-9.]*\)-.*/\1/p' Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
-          toolchain: stable
+          toolchain: ${{ steps.rust.outputs.version }}
       # cache-bin (on by default) keeps cargo-audit itself out of the critical
       # path after the first run.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -222,17 +253,48 @@ jobs:
         run: npm audit --audit-level=high
 
   # The release image is built on the Pi itself (docs/installation.md) and never pushed to a
-  # registry. This job only proves the Dockerfile still builds, so a broken image is not
-  # discovered on the appliance.
+  # registry. This job proves that the Dockerfile still builds and that the image starts, so a
+  # broken one is not discovered on the appliance — for every tag, and for a pull request that
+  # changes what the image is made of (a new base image from Dependabot, above all). On any other
+  # pull request it passes without building, so it can be a required check.
   image:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [backend, frontend, e2e]
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'pull_request'
+    needs: [backend, frontend, e2e, audit]
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kvet
+          POSTGRES_PASSWORD: kvet
+          POSTGRES_DB: kvet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kvet -d kvet"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as its merge commit; the first parent is its base.
+          fetch-depth: 2
+      - name: Does this change the image?
+        id: scope
+        run: |
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && git diff --quiet HEAD^1 HEAD -- \
+            Dockerfile .dockerignore docker-entrypoint.sh config.example.toml \
+            .github/workflows/ci.yml; then
+            build=false
+          fi
+          echo "build=$build" | tee -a "$GITHUB_OUTPUT"
       # Built the way a release is, so the build argument is exercised rather than assumed.
-      - run: docker build --build-arg KVET_VERSION=ci -t k-vet:ci .
+      - name: Build
+        if: steps.scope.outputs.build == 'true'
+        run: docker build --build-arg KVET_VERSION=ci -t k-vet:ci .
       - name: The image knows which build it is
+        if: steps.scope.outputs.build == 'true'
         run: |
           version="$(docker run --rm --entrypoint printenv k-vet:ci KVET_VERSION)"
           if [ "$version" != "ci" ]; then
@@ -240,6 +302,7 @@ jobs:
             exit 1
           fi
       - name: The entrypoint refuses to start without a configuration
+        if: steps.scope.outputs.build == 'true'
         run: |
           if docker run --rm k-vet:ci; then
             echo "expected a non-zero exit without /etc/k-vet/config.toml" >&2
@@ -248,12 +311,27 @@ jobs:
       # The other half of the same rule: the documented way to make the first password hash
       # runs before any configuration exists, so the preflight must not stand in its way.
       - name: Hashing a password needs no configuration
+        if: steps.scope.outputs.build == 'true'
         run: |
           hash="$(echo changeme | docker run --rm -i k-vet:ci --hash-password)"
           case "$hash" in
             '$argon2id$'*) ;;
             *) echo "expected an argon2id hash without a config, got: $hash" >&2; exit 1 ;;
           esac
+      # With the example configuration as it is shipped: it has to parse, too.
+      - name: The image starts, migrates and serves the application
+        if: steps.scope.outputs.build == 'true'
+        run: |
+          docker run -d --name k-vet --network host \
+            -v "$PWD/config.example.toml:/etc/k-vet/config.toml:ro" k-vet:ci
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8080/healthz && break
+            sleep 1
+          done
+          docker logs k-vet
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/metrics | grep 'kvet_build_info{version="ci"'
+          curl -fsS http://127.0.0.1:8080/ | grep '<div id="root">'
 
   # The record of what a tag contains. `git log <last deployed tag>..main` is how anyone works
   # out what the practice has not seen yet — SECURITY.md and the Dependabot auto-merge workflow
