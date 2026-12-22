@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT queue.invoice_id, queue.recipients, queue.template,\n                      queue.kind AS \"kind: MailKind\", queue.with_replaced,\n                      invoice.status AS \"status: InvoiceStatus\"\n               FROM mail_queue queue\n               JOIN invoice ON invoice.id = queue.invoice_id\n               WHERE queue.id = $1 AND queue.gave_up_at IS NULL AND queue.send_after <= now()\n               FOR UPDATE OF queue, invoice",
+  "query": "SELECT queue.invoice_id, queue.recipients, queue.template,\n                  queue.kind AS \"kind: MailKind\", queue.with_replaced,\n                  invoice.status AS \"status: InvoiceStatus\"\n           FROM mail_queue queue\n           JOIN invoice ON invoice.id = queue.invoice_id\n           WHERE queue.id = $1 AND queue.gave_up_at IS NULL AND queue.send_after <= now()\n           FOR UPDATE OF queue, invoice",
   "describe": {
     "columns": [
       {
@@ -107,5 +107,5 @@
       false
     ]
   },
-  "hash": "dfb8191f3e5a597e518202e1ca1d82b798b6a3f43bd79f4d0b945de7cec1753a"
+  "hash": "8de62cebd224b00c92962a2c07ca734e6881e4f489e427049a7eb1f610c8480e"
 }

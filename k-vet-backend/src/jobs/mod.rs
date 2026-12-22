@@ -12,7 +12,8 @@
 //! Each job is a plain async function so the tests can run it directly; `spawn` and
 //! `spawn_mail_queue` are the only parts that deal with the clock.
 
-use std::time::Duration;
+use std::collections::HashSet;
+use std::time::{Duration, SystemTime};
 
 use chrono::{Datelike, Days, Local, NaiveTime, TimeDelta};
 use sqlx::PgPool;
@@ -28,6 +29,8 @@ use crate::error::AppResult;
 const NIGHTLY_HOUR: u32 = 3;
 /// A draft the vet never typed into is abandoned after this long.
 const DRAFT_MAX_AGE_HOURS: i64 = 24;
+/// A file without a row may be an upload whose row is about to be written.
+const STRAY_FILE_MIN_AGE: Duration = Duration::from_secs(24 * 60 * 60);
 /// An upload nothing references is only swept once it is clearly not in flight.
 const ORPHAN_MAX_AGE_DAYS: i64 = 30;
 /// How often the mail queue is worked through.
@@ -121,7 +124,9 @@ pub async fn cleanup_abandoned_drafts(pool: &PgPool) -> AppResult<DraftCleanup> 
            AND home_street IS NULL AND home_zip IS NULL AND home_city IS NULL
            AND NOT EXISTS (SELECT 1 FROM patient WHERE customer_id = customer.id)
            AND NOT EXISTS (SELECT 1 FROM customer_email WHERE customer_id = customer.id)
-           AND NOT EXISTS (SELECT 1 FROM price_quote WHERE customer_id = customer.id)",
+           AND NOT EXISTS (SELECT 1 FROM price_quote WHERE customer_id = customer.id)
+           AND NOT EXISTS (SELECT 1 FROM appointment WHERE customer_id = customer.id)
+           AND NOT EXISTS (SELECT 1 FROM treatment WHERE customer_id = customer.id)",
         cutoff,
     )
     .execute(&mut *transaction)
@@ -280,6 +285,38 @@ pub async fn sweep_orphan_attachments(pool: &PgPool, files: &AttachmentStore) ->
     Ok(orphans.len() as u64)
 }
 
+/// Removes stored files no attachment row points at. Returns the count. Every deletion takes its
+/// files along, but the row goes first: a crash or a full disk in between left the file behind.
+///
+/// Never on a database without a single attachment: that is a new or a wrong one beside the
+/// practice's files, not a practice that has deleted them all.
+pub async fn sweep_stray_files(pool: &PgPool, files: &AttachmentStore) -> AppResult<u64> {
+    let before = SystemTime::now()
+        .checked_sub(STRAY_FILE_MIN_AGE)
+        .unwrap_or(SystemTime::UNIX_EPOCH);
+    let stored = files.stored_before(before).await?;
+    let known: HashSet<String> = sqlx::query_scalar!("SELECT DISTINCT sha256 FROM attachment")
+        .fetch_all(pool)
+        .await?
+        .into_iter()
+        .collect();
+    if known.is_empty() {
+        if !stored.is_empty() {
+            tracing::warn!(
+                files = stored.len(),
+                "stored files but no attachment in the database — nothing swept"
+            );
+        }
+        return Ok(0);
+    }
+    let strays: Vec<String> = stored
+        .into_iter()
+        .filter(|sha256| !known.contains(sha256))
+        .collect();
+    attachments::remove_unused_files(pool, files, &strays).await?;
+    Ok(strays.len() as u64)
+}
+
 /// What a run of the mail queue did — logged, and what the tests read.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct MailRun {
@@ -312,94 +349,105 @@ pub async fn send_queued_mail(state: &AppState) -> AppResult<MailRun> {
 
     let mut run = MailRun::default();
     for id in waiting {
-        let mut transaction = state.pool.begin().await?;
-        let row = sqlx::query!(
-            r#"SELECT queue.invoice_id, queue.recipients, queue.template,
-                      queue.kind AS "kind: MailKind", queue.with_replaced,
-                      invoice.status AS "status: InvoiceStatus"
-               FROM mail_queue queue
-               JOIN invoice ON invoice.id = queue.invoice_id
-               WHERE queue.id = $1 AND queue.gave_up_at IS NULL AND queue.send_after <= now()
-               FOR UPDATE OF queue, invoice"#,
-            id,
-        )
-        .fetch_optional(&mut *transaction)
-        .await?;
-        // Removed, given up or rescheduled since the list was read.
-        let Some(row) = row else {
-            continue;
-        };
+        // What goes wrong with one mail — a row the database refuses — is no reason for the
+        // others to wait, now or on every later run.
+        if let Err(error) = send_one(state, id, &mut run).await {
+            tracing::error!(mail_id = id, %error, "an invoice mail could not be worked on");
+            run.failed += 1;
+        }
+    }
+    Ok(run)
+}
 
-        // An invoice mail of a cancelled invoice, or a Storno of one that is not: neither may
-        // go out.
-        if (row.status == InvoiceStatus::Cancelled) != (row.kind == MailKind::Cancellation) {
-            // Cancelling drops the queued mail itself; this only guards against a row that
-            // slipped past it.
+/// One mail of the queue, in a transaction of its own.
+async fn send_one(state: &AppState, id: i64, run: &mut MailRun) -> AppResult<()> {
+    let mut transaction = state.pool.begin().await?;
+    let row = sqlx::query!(
+        r#"SELECT queue.invoice_id, queue.recipients, queue.template,
+                  queue.kind AS "kind: MailKind", queue.with_replaced,
+                  invoice.status AS "status: InvoiceStatus"
+           FROM mail_queue queue
+           JOIN invoice ON invoice.id = queue.invoice_id
+           WHERE queue.id = $1 AND queue.gave_up_at IS NULL AND queue.send_after <= now()
+           FOR UPDATE OF queue, invoice"#,
+        id,
+    )
+    .fetch_optional(&mut *transaction)
+    .await?;
+    // Removed, given up or rescheduled since the list was read.
+    let Some(row) = row else {
+        return Ok(());
+    };
+
+    // An invoice mail of a cancelled invoice, or a Storno of one that is not: neither may
+    // go out.
+    if (row.status == InvoiceStatus::Cancelled) != (row.kind == MailKind::Cancellation) {
+        // Cancelling drops the queued mail itself; this only guards against a row that
+        // slipped past it.
+        sqlx::query!("DELETE FROM mail_queue WHERE id = $1", id)
+            .execute(&mut *transaction)
+            .await?;
+        transaction.commit().await?;
+        run.dropped += 1;
+        return Ok(());
+    }
+
+    let documents = mail_queue::documents(&mut transaction, id).await?;
+    let delivered = invoices::deliver(
+        state,
+        &mut transaction,
+        row.invoice_id,
+        invoices::Delivery {
+            kind: row.kind,
+            recipients: &row.recipients,
+            template: row.template.as_deref(),
+            documents: &documents,
+            with_replaced: row.with_replaced,
+        },
+    )
+    .await?;
+    match delivered {
+        Ok(()) => {
             sqlx::query!("DELETE FROM mail_queue WHERE id = $1", id)
                 .execute(&mut *transaction)
                 .await?;
-            transaction.commit().await?;
-            run.dropped += 1;
-            continue;
+            run.sent += 1;
         }
-
-        let documents = mail_queue::documents(&mut transaction, id).await?;
-        let delivered = invoices::deliver(
-            state,
-            &mut transaction,
-            row.invoice_id,
-            invoices::Delivery {
-                kind: row.kind,
-                recipients: &row.recipients,
-                template: row.template.as_deref(),
-                documents: &documents,
-                with_replaced: row.with_replaced,
-            },
-        )
-        .await?;
-        match delivered {
-            Ok(()) => {
-                sqlx::query!("DELETE FROM mail_queue WHERE id = $1", id)
-                    .execute(&mut *transaction)
-                    .await?;
-                run.sent += 1;
-            }
-            Err(failure) => {
-                tracing::warn!(
-                    invoice_id = row.invoice_id,
-                    refused = failure.refused,
-                    error = %failure.detail,
-                    "an invoice mail did not go out"
-                );
-                // The right-hand side reads the row as it was, so `first_failure_at` here is
-                // the earlier failure, if there was one.
-                let gave_up = sqlx::query_scalar!(
-                    r#"UPDATE mail_queue
-                          SET attempts = attempts + 1, last_attempt_at = now(),
-                              last_error = $2, refused = $3,
-                              first_failure_at = COALESCE(first_failure_at, now()),
-                              gave_up_at = CASE
-                                  WHEN $3 OR first_failure_at <= now() - make_interval(hours => $4)
-                                  THEN now() END
-                        WHERE id = $1
-                       RETURNING gave_up_at IS NOT NULL AS "gave_up!""#,
-                    id,
-                    failure.detail,
-                    failure.refused,
-                    mail_queue::RETRY_HOURS,
-                )
-                .fetch_one(&mut *transaction)
-                .await?;
-                if gave_up {
-                    run.gave_up += 1;
-                } else {
-                    run.failed += 1;
-                }
+        Err(failure) => {
+            tracing::warn!(
+                invoice_id = row.invoice_id,
+                refused = failure.refused,
+                error = %failure.detail,
+                "an invoice mail did not go out"
+            );
+            // The right-hand side reads the row as it was, so `first_failure_at` here is
+            // the earlier failure, if there was one.
+            let gave_up = sqlx::query_scalar!(
+                r#"UPDATE mail_queue
+                      SET attempts = attempts + 1, last_attempt_at = now(),
+                          last_error = $2, refused = $3,
+                          first_failure_at = COALESCE(first_failure_at, now()),
+                          gave_up_at = CASE
+                              WHEN $3 OR first_failure_at <= now() - make_interval(hours => $4)
+                              THEN now() END
+                    WHERE id = $1
+                   RETURNING gave_up_at IS NOT NULL AS "gave_up!""#,
+                id,
+                failure.detail,
+                failure.refused,
+                mail_queue::RETRY_HOURS,
+            )
+            .fetch_one(&mut *transaction)
+            .await?;
+            if gave_up {
+                run.gave_up += 1;
+            } else {
+                run.failed += 1;
             }
         }
-        transaction.commit().await?;
     }
-    Ok(run)
+    transaction.commit().await?;
+    Ok(())
 }
 
 /// Works through the mail queue every five minutes, the first time right at start-up. A run
@@ -493,6 +541,10 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
                 match sweep_orphan_attachments(&state.pool, &state.files).await {
                     Ok(count) => tracing::info!(count, "orphaned attachments swept"),
                     Err(error) => tracing::error!(%error, "sweeping attachments failed"),
+                }
+                match sweep_stray_files(&state.pool, &state.files).await {
+                    Ok(count) => tracing::info!(count, "files without an attachment swept"),
+                    Err(error) => tracing::error!(%error, "sweeping stray files failed"),
                 }
             }
         }

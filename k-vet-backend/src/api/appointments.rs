@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::AppState;
+use crate::api::attachments;
 use crate::api::common::{DuplicateRequest, ListQuery, double_option};
 use crate::api::treatments;
 use crate::domain::draft::recompute_draft;
@@ -595,6 +596,17 @@ pub async fn delete(State(state): State<AppState>, Path(id): Path<i64>) -> AppRe
         ));
     }
 
+    // Their rows go with the record (ON DELETE CASCADE); the bytes on the disk do not.
+    let files = sqlx::query_scalar!(
+        "SELECT sha256 FROM attachment
+          WHERE patient_treatment_id IN (
+                    SELECT record.id FROM patient_treatment record
+                      JOIN treatment ON treatment.id = record.treatment_id
+                     WHERE treatment.appointment_id = $1)",
+        id,
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
     let deleted = sqlx::query!("DELETE FROM appointment WHERE id = $1", id)
         .execute(&mut *transaction)
         .await?;
@@ -604,6 +616,7 @@ pub async fn delete(State(state): State<AppState>, Path(id): Path<i64>) -> AppRe
     // One transaction so the check and the delete see the same appointment; the foreign key
     // remains the backstop if an invoice is written between them.
     transaction.commit().await?;
+    attachments::remove_unused_files(&state.pool, &state.files, &files).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
 use crate::AppState;
+use crate::api::attachments;
 use crate::api::common::{ListQuery, double_option, ensure_deletable, in_use};
 use crate::api::settings::validate_country;
 use crate::domain::contact::{display_phone, validate_email, validate_phone};
@@ -737,11 +738,20 @@ pub async fn delete(State(state): State<AppState>, Path(id): Path<i64>) -> AppRe
         .fetch_optional(&mut *transaction)
         .await?;
     ensure_deletable(draft)?;
+    // Their rows go with the record (ON DELETE CASCADE); the bytes on the disk do not.
+    let files = sqlx::query_scalar!(
+        "SELECT sha256 FROM attachment
+          WHERE patient_id IN (SELECT id FROM patient WHERE customer_id = $1)",
+        id,
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
     sqlx::query!("DELETE FROM customer WHERE id = $1", id)
         .execute(&mut *transaction)
         .await
         .map_err(in_use)?;
     transaction.commit().await.map_err(in_use)?;
+    attachments::remove_unused_files(&state.pool, &state.files, &files).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

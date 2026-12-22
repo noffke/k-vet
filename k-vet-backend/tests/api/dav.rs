@@ -977,3 +977,90 @@ async fn a_contact_deleted_on_the_phone_comes_back() {
         StatusCode::NOT_FOUND
     );
 }
+
+/// What was entered in k-vet is not deleted from the phone: a customer, or a note written or
+/// changed here, keeps the appointment.
+#[tokio::test]
+async fn a_deletion_on_the_phone_keeps_what_k_vet_added() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = app(&pool).await;
+    let customer_id = common::seed_customer(&pool).await;
+    let changes = [
+        ("kunde", json!({ "customer_id": customer_id }), true),
+        (
+            "notiz",
+            json!({ "note": "Rückruf: Röntgenbild besprechen" }),
+            true,
+        ),
+        ("nichts", json!({}), false),
+    ];
+    for (name, change, kept) in changes {
+        let href = format!("/dav/calendars/praxis/{name}.ics");
+        app.dav(
+            "PUT",
+            &href,
+            &[],
+            &phone_event(name, "DTSTART:20261110T090000Z", "Rückruf"),
+        )
+        .await;
+        let id: i64 = sqlx::query_scalar("SELECT id FROM appointment WHERE calendar_href = $1")
+            .bind(format!("{name}.ics"))
+            .fetch_one(&pool)
+            .await
+            .expect("an appointment");
+        app.patch(&format!("/api/appointments/{id}"), change).await;
+        let deleted = app.dav("DELETE", &href, &[], "").await;
+        assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{name}");
+        let hidden: Option<bool> =
+            sqlx::query_scalar("SELECT calendar_hidden FROM appointment WHERE id = $1")
+                .bind(id)
+                .fetch_optional(&pool)
+                .await
+                .expect("lookup");
+        assert_eq!(hidden, kept.then_some(true), "{name}");
+    }
+}
+
+/// An all-day entry given a time on the phone becomes an appointment — and is no longer there
+/// as an entry beside it, where deleting the appointment brought it back.
+#[tokio::test]
+async fn an_all_day_entry_given_a_time_is_replaced() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = app(&pool).await;
+    let href = "/dav/calendars/praxis/hof.ics";
+    let all_day = phone_event("hof", "DTSTART;VALUE=DATE:20261110", "Hof Müller");
+    app.dav("PUT", href, &[], &all_day).await;
+    let timed = phone_event("hof", "DTSTART:20261110T090000Z", "Hof Müller");
+    let changed = app.dav("PUT", href, &[], &timed).await;
+    assert_eq!(changed.status, StatusCode::NO_CONTENT, "{}", text(&changed));
+
+    app.dav("DELETE", href, &[], "").await;
+    assert_eq!(
+        app.dav("GET", href, &[], "").await.status,
+        StatusCode::NOT_FOUND
+    );
+}
+
+/// What a new contact says that a customer has no field for is kept where the vet sees it.
+#[tokio::test]
+async fn a_new_contact_loses_nothing() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = app(&pool).await;
+    let card = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:viel\r\nFN:Heike Müller\r\n\
+                N:Müller;Heike;;;\r\nTEL;TYPE=CELL:0171 7654321\r\nTEL;TYPE=HOME:12\r\n\
+                TEL;TYPE=WORK:030 1111111\r\nEMAIL:keine-adresse\r\n\
+                NOTE:Hund beißt\\nTor hinten\r\nEND:VCARD\r\n";
+    app.dav("PUT", "/dav/addressbooks/kunden/viel.vcf", &[], card)
+        .await;
+    let id = customer_at(&pool, "viel.vcf").await;
+    let customer = app.get(&format!("/api/customers/{id}")).await.json();
+    assert_eq!(customer["mobile"], "+491717654321");
+    assert_eq!(
+        customer["warning_remark"],
+        "Vom Telefon übernommen:\nHund beißt\nTor hinten\nTelefon: 12\n\
+         Telefon: 030 1111111\nE-Mail: keine-adresse"
+    );
+}

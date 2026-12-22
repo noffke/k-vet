@@ -11,7 +11,7 @@
 use axum::extract::State;
 use axum::routing::get;
 use axum::{Json, Router};
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, Local, NaiveDate, Utc};
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -337,26 +337,29 @@ async fn failed_mails(pool: &PgPool) -> AppResult<Vec<FailedMail>> {
 /// invoice yet by definition, and a dashboard that shouts about the work in hand teaches the
 /// vet to ignore it.
 async fn unbilled_treatments(pool: &PgPool) -> AppResult<AtRisk> {
+    // The practice's midnight, not UTC's: with that, last night's visit still counted as today's.
+    let today = appointments::start_of_today();
     let count = sqlx::query_scalar!(
         "SELECT count(*)
          FROM treatment
          JOIN appointment ON appointment.id = treatment.appointment_id
-         WHERE appointment.starts_at < date_trunc('day', now())
+         WHERE appointment.starts_at < $1
            AND EXISTS (
                  SELECT 1 FROM treatment_item WHERE treatment_item.treatment_id = treatment.id)
            AND NOT EXISTS (
                  SELECT 1 FROM invoice
                  WHERE invoice.treatment_id = treatment.id AND invoice.status <> 'cancelled')",
+        today,
     )
     .fetch_one(pool)
     .await?
     .unwrap_or(0);
 
     let rows = sqlx::query!(
-        r#"SELECT treatment.id, appointment.starts_at::date AS "visit_date?"
+        r#"SELECT treatment.id, appointment.starts_at
            FROM treatment
            JOIN appointment ON appointment.id = treatment.appointment_id
-           WHERE appointment.starts_at < date_trunc('day', now())
+           WHERE appointment.starts_at < $2
              AND EXISTS (
                    SELECT 1 FROM treatment_item WHERE treatment_item.treatment_id = treatment.id)
              AND NOT EXISTS (
@@ -365,6 +368,7 @@ async fn unbilled_treatments(pool: &PgPool) -> AppResult<AtRisk> {
            ORDER BY appointment.starts_at, treatment.id
            LIMIT $1"#,
         AT_RISK_ROWS,
+        today,
     )
     .fetch_all(pool)
     .await?;
@@ -376,7 +380,9 @@ async fn unbilled_treatments(pool: &PgPool) -> AppResult<AtRisk> {
         entries.push(AtRiskEntry {
             treatment_id: row.id,
             invoice_number: None,
-            date: row.visit_date,
+            date: row
+                .starts_at
+                .map(|starts_at| starts_at.with_timezone(&Local).date_naive()),
             customer_name: parties.customer_name,
             patients: parties.patients,
             total_gross: treatment_items::treatment_total_gross(&mut connection, row.id).await?,

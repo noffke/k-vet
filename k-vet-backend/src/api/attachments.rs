@@ -306,12 +306,13 @@ async fn stream_file(
         "private, max-age=31536000, immutable",
     );
     insert_header(&mut headers, header::ETAG, &format!("\"{sha256}\""));
+    // The type is what the uploading browser said it was: taken at its word, never guessed at.
+    insert_header(&mut headers, header::X_CONTENT_TYPE_OPTIONS, "nosniff");
     if let Some(name) = download_name {
-        let sanitized: String = name.chars().filter(|c| *c != '"' && *c != '\\').collect();
         insert_header(
             &mut headers,
             header::CONTENT_DISPOSITION,
-            &format!("inline; filename=\"{sanitized}\""),
+            &content_disposition(mime_type, name),
         );
     }
 
@@ -321,6 +322,52 @@ async fn stream_file(
         Body::from_stream(ReaderStream::new(file)),
     )
         .into_response())
+}
+
+/// What the browser opens in a tab: PDFs and photos. Anything else is downloaded — an HTML or SVG
+/// file from a customer's mail, opened here, would run its scripts as the signed-in vet.
+const SHOWN_TYPES: [&str; 9] = [
+    "application/pdf",
+    "image/avif",
+    "image/bmp",
+    "image/gif",
+    "image/heic",
+    "image/heif",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+];
+
+/// The `Content-Disposition` for a stored file. A header holds ASCII only, so the name goes twice:
+/// plain with the rest replaced, and as UTF-8 (RFC 6266), which every browser prefers.
+fn content_disposition(mime_type: &str, name: &str) -> String {
+    let essence = mime_type.split(';').next().unwrap_or_default().trim();
+    let disposition = if SHOWN_TYPES
+        .iter()
+        .any(|shown| shown.eq_ignore_ascii_case(essence))
+    {
+        "inline"
+    } else {
+        "attachment"
+    };
+    let plain: String = name
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' | '%' => '_',
+            c if c == ' ' || c.is_ascii_graphic() => c,
+            _ => '_',
+        })
+        .collect();
+    let encoded: String = name
+        .bytes()
+        .map(|byte| match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                char::from(byte).to_string()
+            }
+            _ => format!("%{byte:02X}"),
+        })
+        .collect();
+    format!("{disposition}; filename=\"{plain}\"; filename*=UTF-8''{encoded}")
 }
 
 /// Adds a header, skipping values that cannot be encoded rather than failing the download.
@@ -403,4 +450,23 @@ pub fn routes() -> Router<AppState> {
         .route("/attachments", post(upload))
         .route("/attachments/{id}", get(download).delete(delete))
         .route("/attachments/{id}/thumbnail", get(thumbnail))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_pdfs_and_photos_open_in_the_browser() {
+        assert_eq!(
+            content_disposition("image/jpeg", "Röntgen \"1\".jpg"),
+            "inline; filename=\"R_ntgen _1_.jpg\"; filename*=UTF-8''R%C3%B6ntgen%20%221%22.jpg"
+        );
+        assert!(content_disposition("Application/PDF; x=y", "a.pdf").starts_with("inline;"));
+        for unsafe_type in ["text/html", "image/svg+xml", "application/xml", ""] {
+            let header = content_disposition(unsafe_type, "Befund für Bello.html");
+            assert!(header.starts_with("attachment;"), "{unsafe_type}");
+            assert!(HeaderValue::from_str(&header).is_ok());
+        }
+    }
 }

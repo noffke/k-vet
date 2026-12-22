@@ -281,6 +281,9 @@ pub struct Incoming {
     pub city: Option<String>,
     /// An ISO 3166-1 alpha-2 code, when the address names its country by one.
     pub country: Option<String>,
+    /// Numbers beyond the two a customer has.
+    pub more_phones: Vec<String>,
+    pub note: Option<String>,
 }
 
 /// A value as text; components joined the way they were written.
@@ -357,8 +360,11 @@ pub fn read_incoming(body: &str) -> Result<Incoming, &'static str> {
                     incoming.mobile = Some(number);
                 } else if incoming.phone.is_none() {
                     incoming.phone = Some(number);
+                } else {
+                    incoming.more_phones.push(number);
                 }
             }
+            VCardProperty::Note => incoming.note = first_text(entry),
             VCardProperty::Email => {
                 if let Some(email) = first_text(entry) {
                     incoming.emails.push(email);
@@ -393,6 +399,32 @@ fn number(raw: Option<&str>, region: &str) -> Option<Option<String>> {
             .ok()
             .map(|parsed| Some(parsed.e164)),
     }
+}
+
+/// What a new contact says that no field of a customer takes: its note, numbers beyond two, a
+/// number or an address that does not read as one. It goes into the "Warnhinweis", where the vet
+/// sees it on completing the customer and moves it to where it belongs; left out, it was gone
+/// from the phone as well with the next sync.
+fn left_over(incoming: &Incoming, region: &str) -> Option<String> {
+    let mut lines: Vec<String> = Vec::new();
+    lines.extend(incoming.note.clone());
+    let unreadable = [&incoming.phone, &incoming.mobile]
+        .into_iter()
+        .flatten()
+        .filter(|raw| number(Some(raw), region).is_none());
+    lines.extend(
+        unreadable
+            .chain(&incoming.more_phones)
+            .map(|raw| format!("Telefon: {raw}")),
+    );
+    lines.extend(
+        incoming
+            .emails
+            .iter()
+            .filter(|email| validate_email("email", email).is_err())
+            .map(|email| format!("E-Mail: {email}")),
+    );
+    (!lines.is_empty()).then(|| format!("Vom Telefon übernommen:\n{}", lines.join("\n")))
 }
 
 /// Takes what the phone wrote under `name`.
@@ -464,8 +496,8 @@ pub async fn put(
             let id: i64 = sqlx::query_scalar!(
                 "INSERT INTO customer
                      (first_name, last_name, company, phone, mobile, home_street, home_zip,
-                      home_city, home_country, draft, dav_uid, dav_href, dav_origin)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10, $11, 'phone')
+                      home_city, home_country, draft, dav_uid, dav_href, dav_origin, warning_remark)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10, $11, 'phone', $12)
                  RETURNING id",
                 incoming.first_name,
                 incoming.last_name,
@@ -481,6 +513,7 @@ pub async fn put(
                     .clone()
                     .unwrap_or_else(|| name.trim_end_matches(".vcf").to_owned()),
                 name,
+                left_over(&incoming, &region),
             )
             .fetch_one(&mut *transaction)
             .await?;

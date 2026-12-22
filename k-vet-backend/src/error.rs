@@ -56,6 +56,8 @@ pub enum AppError {
     Conflict(String),
     #[error("validation failed")]
     Validation(Vec<FieldError>),
+    #[error("{0}")]
+    TooManyRequests(String),
     #[error("payload too large")]
     PayloadTooLarge,
     #[error("database error")]
@@ -84,6 +86,7 @@ impl AppError {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
             Self::Conflict(_) => StatusCode::CONFLICT,
             Self::Validation(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
             Self::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Database(error) => match database_problem(error) {
                 Some(problem) => problem.status,

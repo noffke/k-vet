@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT appointment.id,\n                  (appointment.customer_id IS NOT NULL\n                   OR (btrim(COALESCE(appointment.note, '')) <> ''\n                       AND appointment.note IS DISTINCT FROM appointment.calendar_note)\n                   OR EXISTS (SELECT 1 FROM patient_treatment\n                               WHERE patient_treatment.treatment_id = treatment.id)\n                   OR EXISTS (SELECT 1 FROM treatment_item\n                               WHERE treatment_item.treatment_id = treatment.id)\n                   OR EXISTS (SELECT 1 FROM appointment_reminder\n                               WHERE appointment_reminder.appointment_id = appointment.id)\n                   OR EXISTS (SELECT 1 FROM invoice\n                               WHERE invoice.treatment_id = treatment.id)) AS \"recorded!\"\n           FROM appointment\n           JOIN treatment ON treatment.appointment_id = appointment.id\n           WHERE COALESCE(appointment.calendar_href, 'kvet-' || appointment.id || '.ics') = $1\n           FOR UPDATE OF appointment",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "appointment",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "recorded!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "9d52b101708949688df5f0e05930f1524104280760064304af869bfe496fdda4"
+}

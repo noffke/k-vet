@@ -190,3 +190,59 @@ async fn health_and_metrics_answer_without_a_session() {
         "outside an image the version is `dev`: {body}"
     );
 }
+
+/// The two weeks count from the last use: a session in use is prolonged once a day, one used a
+/// moment ago is not written again.
+#[tokio::test]
+async fn a_session_in_use_does_not_run_out() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let expiry = || async {
+        sqlx::query_scalar::<_, chrono::DateTime<chrono::Utc>>(
+            "SELECT expiry_date FROM tower_sessions.session",
+        )
+        .fetch_one(&pool)
+        .await
+        .expect("the session")
+    };
+    let at_login = expiry().await;
+    app.get("/api/customers").await;
+    assert_eq!(expiry().await, at_login, "not a write per request");
+
+    // Thirteen days later, had it last been prolonged at the login.
+    let data: Vec<u8> = sqlx::query_scalar("SELECT data FROM tower_sessions.session")
+        .fetch_one(&pool)
+        .await
+        .expect("the record");
+    // As text: the session's id is a 128-bit number, which a JSON value would round.
+    let record = String::from_utf8(data).expect("json");
+    let (_, rest) = record.split_once("\"renewed_at\":").expect("renewed");
+    let renewed: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    let earlier = renewed.parse::<i64>().expect("seconds") - 13 * 24 * 3600;
+    let record = record.replace(&renewed, &earlier.to_string());
+    sqlx::query(
+        "UPDATE tower_sessions.session
+            SET data = $1, expiry_date = now() + interval '1 day'",
+    )
+    .bind(record.into_bytes())
+    .execute(&pool)
+    .await
+    .expect("aged");
+
+    assert_eq!(app.get("/api/customers").await.status, StatusCode::OK);
+    assert!(expiry().await > chrono::Utc::now() + chrono::TimeDelta::days(13));
+}
+
+/// The login page tells "wait a minute" from "wrong password" by this status.
+#[tokio::test]
+async fn too_many_wrong_passwords_answer_429() {
+    let db = common::database().await;
+    let app = TestApp::anonymous(db.pool()).await;
+    for _ in 0..10 {
+        let refused = app.login("vet", "falsch").await;
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+    }
+    let throttled = app.login("vet", "falsch").await;
+    assert_eq!(throttled.status, StatusCode::TOO_MANY_REQUESTS);
+}

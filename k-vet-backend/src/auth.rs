@@ -22,6 +22,11 @@ use crate::error::{AppError, AppResult};
 
 /// Session key holding the logged-in user name.
 const SESSION_USER_KEY: &str = "username";
+/// Session key holding when the session was last prolonged, in Unix seconds.
+const SESSION_RENEWED_KEY: &str = "renewed_at";
+/// How often a session in use is prolonged: its two weeks count from the last use, to the day,
+/// without a write to the database for every request.
+const SESSION_RENEWAL_SECONDS: i64 = 24 * 60 * 60;
 /// Failed logins allowed inside [`THROTTLE_WINDOW`] before the endpoint answers 429.
 const MAX_FAILED_LOGINS: u32 = 10;
 const THROTTLE_WINDOW: Duration = Duration::from_secs(60);
@@ -154,7 +159,7 @@ pub async fn login(
     match check_login(&state, &body.username, &body.password) {
         Ok(()) => {}
         Err(Refusal::Throttled) => {
-            return Err(AppError::BadRequest(
+            return Err(AppError::TooManyRequests(
                 "too many failed login attempts".to_owned(),
             ));
         }
@@ -166,6 +171,7 @@ pub async fn login(
         .insert(SESSION_USER_KEY, expected_user.to_owned())
         .await
         .map_err(|error| AppError::internal("storing session", error))?;
+    keep_alive(&session).await?;
     session
         .cycle_id()
         .await
@@ -218,9 +224,30 @@ async fn current_user(session: &Session) -> AppResult<Option<String>> {
 /// Rejects unauthenticated requests to `/api/*` (everything except the auth endpoints).
 pub async fn require_auth(session: Session, request: Request, next: Next) -> AppResult<Response> {
     match current_user(&session).await? {
-        Some(_) => Ok(next.run(request).await),
+        Some(_) => {
+            keep_alive(&session).await?;
+            Ok(next.run(request).await)
+        }
         None => Err(AppError::Unauthorized),
     }
+}
+
+/// Prolongs a session in use. The session layer stores a session, and moves its expiry, only
+/// when something in it changed; without this it ended two weeks after the login, however much
+/// the application was used.
+async fn keep_alive(session: &Session) -> AppResult<()> {
+    let now = chrono::Utc::now().timestamp();
+    let renewed: Option<i64> = session
+        .get(SESSION_RENEWED_KEY)
+        .await
+        .map_err(|error| AppError::internal("reading session", error))?;
+    if renewed.is_none_or(|renewed| now - renewed >= SESSION_RENEWAL_SECONDS) {
+        session
+            .insert(SESSION_RENEWED_KEY, now)
+            .await
+            .map_err(|error| AppError::internal("prolonging session", error))?;
+    }
+    Ok(())
 }
 
 /// The three auth endpoints, which are reachable without a session.

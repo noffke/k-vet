@@ -302,3 +302,61 @@ async fn a_draft_in_use_stays() {
         StatusCode::OK
     );
 }
+
+/// The files on the disk go with the animal or the visit they belong to — not only their rows.
+#[tokio::test]
+async fn files_leave_the_disk_with_their_owner() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let store = k_vet_backend::domain::files::AttachmentStore::new(app.attachments.path());
+    let upload = async |name: &str, kind: &str, field: &str, id: i64| {
+        let sent = app
+            .post_multipart(
+                "/api/attachments",
+                name,
+                "application/pdf",
+                name.as_bytes(),
+                &[("kind", kind), (field, &id.to_string())],
+            )
+            .await;
+        assert!(sent.status.is_success(), "{:?}", sent.status);
+        let sha: String = sqlx::query_scalar("SELECT sha256 FROM attachment WHERE id = $1")
+            .bind(sent.id())
+            .fetch_one(&pool)
+            .await
+            .expect("sha");
+        let path = store.content_path(&sha);
+        assert!(path.exists());
+        path
+    };
+
+    let customer_id = common::seed_customer(&pool).await;
+    let draft_animal = app
+        .post("/api/patients", json!({ "customer_id": customer_id }))
+        .await
+        .id();
+    let of_animal = upload("tier.pdf", "patient_file", "patient_id", draft_animal).await;
+    app.delete(&format!("/api/patients/{draft_animal}")).await;
+    assert!(!of_animal.exists(), "the animal's");
+
+    let patient_id = common::seed_patient(&pool, customer_id).await;
+    let appointment_id = common::seed_appointment(&pool, chrono::Utc::now()).await;
+    let treatment_id = common::seed_treatment(&pool, appointment_id, patient_id).await;
+    let record_id: i64 =
+        sqlx::query_scalar("SELECT id FROM patient_treatment WHERE treatment_id = $1")
+            .bind(treatment_id)
+            .fetch_one(&pool)
+            .await
+            .expect("record");
+    let of_visit = upload(
+        "besuch.pdf",
+        "treatment_file",
+        "patient_treatment_id",
+        record_id,
+    )
+    .await;
+    app.delete(&format!("/api/appointments/{appointment_id}"))
+        .await;
+    assert!(!of_visit.exists(), "the visit's");
+}

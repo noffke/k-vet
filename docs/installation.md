@@ -392,13 +392,15 @@ its contacts; nothing goes to Google or anyone else.
 - **What the phone may change.** An entry made on the phone becomes an appointment; its customer
   is chosen in k-vet, where customers named in its title are suggested. Moving an entry moves its
   appointment, unless its invoice is already written. Deleting one deletes an empty appointment,
-  and only hides one with something recorded on it ("Wieder im Kalender zeigen" brings it back).
+  and only hides one with something recorded on it — a customer or a note from k-vet is enough
+  ("Wieder im Kalender zeigen" brings it back).
   The texts of k-vet's entries are generated and not read back. All-day and recurring entries
   cannot be appointments; they are kept as they are.
 - **The contacts.** Every customer with a name, as "Erika Mustermann (Bello, Minka)" — what an
   incoming call shows — with the numbers, e-mail addresses, the address, and a note with the
   animals' species and a link back to k-vet. A contact made on the phone becomes a customer
-  marked "Vom Handy" until it is completed in k-vet; an edit changes name, numbers, e-mail
+  marked "Vom Handy" until it is completed in k-vet, and what it holds beyond k-vet's fields (a
+  note, a third number) is kept in the Warnhinweis; an edit changes name, numbers, e-mail
   addresses and address. A contact deleted on the phone comes back at the next sync: archive the
   customer in k-vet instead — or, while it is still incomplete ("Vom Handy"), delete it there,
   and it disappears from the phone too.
@@ -467,7 +469,8 @@ answer). A staging instance needs no alarm; leave its `KVET_HEALTHCHECK_URL` emp
 Nightly at 03:00 the service refreshes the picker's usage weights and deletes abandoned drafts
 (opened, never filled in, older than a day). An appointment without a date stays as soon as
 anything was written on it — a note, a customer, something to bring: it is a to-do. On the first of each month it also removes uploaded
-files nothing references any more.
+files nothing references any more, and stored files the database does not know — never while the
+database knows none at all, which is a new or wrong database rather than an empty practice.
 
 ## Backups
 
@@ -476,14 +479,32 @@ time.** Either one alone is incomplete: the database holds the metadata and ever
 content, the directory holds the bytes of the PDFs and patient files they point at. The mounted
 `config.toml` and `templates/` are worth keeping too — they are small and hold your setup.
 
+The practice's Pi does this with its borgmatic: the `postgresql_databases:` hook dumps `kvet`
+(`format: custom`, so a restore can be selective) into the same archive as the instance's
+`KVET_DATA_DIR`, off the Pi, and borgmatic's `healthchecks:` reports a night without a backup. A new
+instance or a moved `KVET_DATA_DIR` has to be added there; k-vet itself backs up nothing.
+
+By hand, before something risky:
+
 ```bash
 sudo -u postgres pg_dump --format=custom kvet > kvet-$(date +%F).dump
 sudo tar -czf kvet-files-$(date +%F).tar.gz -C /srv/k-vet/prod attachments templates config.toml  # KVET_DATA_DIR
 ```
 
-Restoring: stop the instance (`sudo systemctl stop k-vet@prod`), `pg_restore` into the database,
-unpack the files into its `KVET_DATA_DIR`, then start it again. Verify a restore before you need
-it — open an old invoice's PDF and check a patient file opens.
+Restoring: stop the instance, restore the dump into a **new, empty** database as
+[releasing.md](releasing.md#rolling-back) shows, unpack the files into its `KVET_DATA_DIR`, then
+start it again. Verify a restore before you need it — open an old invoice's PDF and check a
+patient file opens.
+
+Whether every file the database names is really there, for a restore or the running instance (it
+prints the missing ones, and nothing when all is well):
+
+```bash
+sudo -u postgres psql -d kvet -At -c 'SELECT DISTINCT sha256 FROM attachment' |
+  while read -r sha; do
+    sudo test -f "/srv/k-vet/prod/attachments/${sha:0:2}/${sha:2:2}/$sha" || echo "missing: $sha"
+  done
+```
 
 ### Restoring into another instance
 

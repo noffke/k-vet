@@ -844,3 +844,32 @@ async fn a_document_of_another_appointment_is_refused() {
     assert_eq!(invoice(&app, invoice_id).await["status"], "created");
     assert_eq!(queued(&pool).await, 0);
 }
+
+/// One mail the database will not let through does not keep the others waiting behind it.
+#[tokio::test]
+async fn one_broken_mail_does_not_hold_up_the_rest() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let mail = MailServer::start();
+    let app = TestApp::with_config(pool.clone(), |config| config.mail.smtp_port = mail.port).await;
+    let broken = released_invoice(&app, &pool, &["erste@example.com"]).await;
+    let healthy = released_invoice(&app, &pool, &["zweite@example.com"]).await;
+    for statement in [
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS
+             $$ BEGIN RAISE EXCEPTION 'broken row'; END $$"
+            .to_owned(),
+        format!(
+            "CREATE TRIGGER refuse BEFORE UPDATE ON invoice
+                 FOR EACH ROW WHEN (OLD.id = {broken}) EXECUTE FUNCTION refuse()"
+        ),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(statement))
+            .execute(&pool)
+            .await
+            .expect("break one invoice");
+    }
+
+    let run = run(&app).await;
+    assert_eq!((run.sent, run.failed), (1, 1));
+    assert_eq!(invoice(&app, healthy).await["status"], "sent");
+}

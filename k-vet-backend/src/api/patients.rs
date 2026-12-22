@@ -11,6 +11,7 @@ use sqlx::types::Json as Jsonb;
 use utoipa::ToSchema;
 
 use crate::AppState;
+use crate::api::attachments;
 use crate::api::common::{ListQuery, double_option, ensure_deletable, in_use};
 use crate::api::treatments;
 use crate::domain::draft::{missing_fields, recompute_draft};
@@ -668,11 +669,20 @@ pub async fn delete(State(state): State<AppState>, Path(id): Path<i64>) -> AppRe
         .fetch_optional(&mut *transaction)
         .await?;
     ensure_deletable(draft)?;
+    // Their rows go with the record (ON DELETE CASCADE); the bytes on the disk do not.
+    let files = sqlx::query_scalar!(
+        "SELECT sha256 FROM attachment
+          WHERE patient_id = $1",
+        id,
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
     sqlx::query!("DELETE FROM patient WHERE id = $1", id)
         .execute(&mut *transaction)
         .await
         .map_err(in_use)?;
     transaction.commit().await.map_err(in_use)?;
+    attachments::remove_unused_files(&state.pool, &state.files, &files).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

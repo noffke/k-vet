@@ -449,9 +449,9 @@ pub async fn put(
                 .join("\n");
             let id: i64 = sqlx::query_scalar!(
                 "INSERT INTO appointment
-                     (starts_at, note, draft, calendar_uid, calendar_href, calendar_origin,
-                      calendar_title)
-                 VALUES ($1, NULLIF($2, ''), false, $3, $4, 'phone', $5)
+                     (starts_at, note, calendar_note, draft, calendar_uid, calendar_href,
+                      calendar_origin, calendar_title)
+                 VALUES ($1, NULLIF($2, ''), NULLIF($2, ''), false, $3, $4, 'phone', $5)
                  RETURNING id",
                 starts_at,
                 note,
@@ -464,7 +464,16 @@ pub async fn put(
             sqlx::query!("INSERT INTO treatment (appointment_id) VALUES ($1)", id)
                 .execute(&mut *transaction)
                 .await?;
-            Written::Created
+            // It may have been an all-day or recurring entry until now; that one is replaced.
+            let replaced = sqlx::query!("DELETE FROM calendar_extra_event WHERE href = $1", name)
+                .execute(&mut *transaction)
+                .await?
+                .rows_affected();
+            if replaced > 0 {
+                Written::Updated
+            } else {
+                Written::Created
+            }
         }
         (None, Incoming::Kept { uid }) => {
             let created = sqlx::query_scalar!(
@@ -489,8 +498,9 @@ pub async fn put(
     Ok(written)
 }
 
-/// Takes a deletion on the phone. An appointment with nothing recorded on it goes; one with
-/// animals, lines, reminders or an invoice stays and is only hidden from the calendar.
+/// Takes a deletion on the phone. An appointment with nothing recorded on it goes; one with a
+/// customer, animals, lines, reminders, an invoice or a note written in k-vet stays and is only
+/// hidden from the calendar.
 pub async fn delete(
     state: &AppState,
     name: &str,
@@ -506,8 +516,11 @@ pub async fn delete(
     }
     let appointment = sqlx::query!(
         r#"SELECT appointment.id,
-                  (EXISTS (SELECT 1 FROM patient_treatment
-                            WHERE patient_treatment.treatment_id = treatment.id)
+                  (appointment.customer_id IS NOT NULL
+                   OR (btrim(COALESCE(appointment.note, '')) <> ''
+                       AND appointment.note IS DISTINCT FROM appointment.calendar_note)
+                   OR EXISTS (SELECT 1 FROM patient_treatment
+                               WHERE patient_treatment.treatment_id = treatment.id)
                    OR EXISTS (SELECT 1 FROM treatment_item
                                WHERE treatment_item.treatment_id = treatment.id)
                    OR EXISTS (SELECT 1 FROM appointment_reminder

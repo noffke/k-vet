@@ -5,6 +5,7 @@
 //! derived from the source hash and live under `attachments/thumbnails/ab/cd/<sha256>.jpg`.
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use image::ImageReader;
 use sha2::{Digest, Sha256};
@@ -157,6 +158,34 @@ impl AttachmentStore {
         }
     }
 
+    /// The hashes of the files stored before `before`, for the sweep to compare with the rows. What
+    /// an upload that broke off left in `tmp` that long ago is removed on the way.
+    pub async fn stored_before(&self, before: SystemTime) -> AppResult<Vec<String>> {
+        let root = self.root.clone();
+        tokio::task::spawn_blocking(move || {
+            for abandoned in files_before(&root.join("tmp"), before)? {
+                std::fs::remove_file(abandoned)?;
+            }
+            let mut hashes = Vec::new();
+            for first in subdirectories(&root)? {
+                for second in subdirectories(&first)? {
+                    hashes.extend(
+                        files_before(&second, before)?
+                            .iter()
+                            .filter_map(|path| path.file_name()?.to_str().map(str::to_owned))
+                            .filter(|name| {
+                                name.len() == 64 && name.bytes().all(|b| b.is_ascii_hexdigit())
+                            }),
+                    );
+                }
+            }
+            Ok::<_, std::io::Error>(hashes)
+        })
+        .await
+        .map_err(|error| AppError::internal("joining the listing of stored files", error))?
+        .map_err(AppError::from)
+    }
+
     /// Deletes content and thumbnail of a hash — used by the monthly orphan sweep.
     pub async fn remove(&self, sha256: &str) -> AppResult<()> {
         let _ = tokio::fs::remove_file(self.content_path(sha256)).await;
@@ -167,6 +196,36 @@ impl AttachmentStore {
     pub fn root(&self) -> &Path {
         &self.root
     }
+}
+
+/// The shard directories in `directory` — two characters, unlike `tmp` and `thumbnails`.
+fn subdirectories(directory: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(directory)? {
+        let entry = entry?;
+        if entry.file_type()?.is_dir() && entry.file_name().len() == 2 {
+            found.push(entry.path());
+        }
+    }
+    Ok(found)
+}
+
+/// The files in `directory` last written before `before`; none when it does not exist.
+fn files_before(directory: &Path, before: SystemTime) -> std::io::Result<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(error),
+    };
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let metadata = entry.metadata()?;
+        if metadata.is_file() && metadata.modified()? < before {
+            found.push(entry.path());
+        }
+    }
+    Ok(found)
 }
 
 fn write_thumbnail(source: &Path, target: &Path) -> Result<(), String> {

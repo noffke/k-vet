@@ -199,15 +199,24 @@ async fn todays_unbilled_work_is_work_in_hand_and_not_yet_at_risk() {
     // Written up during the visit: positions, no invoice yet. A dashboard that shouts about
     // this teaches the vet to ignore it.
     worked_treatment(&app, &pool, Utc::now()).await;
+    // Today begins at the practice's midnight, not at UTC's.
+    let midnight = chrono::Local::now()
+        .with_time(chrono::NaiveTime::MIN)
+        .earliest()
+        .expect("a midnight");
+    worked_treatment(&app, &pool, midnight.to_utc()).await;
     assert_eq!(
         app.get("/api/dashboard").await.json()["unbilled"]["count"],
         0
     );
 
-    worked_treatment(&app, &pool, Utc::now() - Days::new(1)).await;
+    let last_night = midnight.to_utc() - chrono::TimeDelta::minutes(1);
+    worked_treatment(&app, &pool, last_night).await;
+    let unbilled = &app.get("/api/dashboard").await.json()["unbilled"];
+    assert_eq!(unbilled["count"], 1);
     assert_eq!(
-        app.get("/api/dashboard").await.json()["unbilled"]["count"],
-        1
+        unbilled["entries"][0]["date"],
+        json!(last_night.with_timezone(&chrono::Local).date_naive())
     );
 }
 

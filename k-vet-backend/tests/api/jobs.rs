@@ -478,3 +478,75 @@ async fn a_customer_taken_out_of_the_archive_by_hand_is_left_alone() {
         .expect("job");
     assert!(!customer_archived(&pool, customer).await);
 }
+
+/// Files whose row is gone are swept once they are a day old; everything else on the disk — a
+/// fresh file, one with a row, something that is not an attachment — stays. And nothing at all
+/// goes while the database knows no attachment.
+#[tokio::test]
+async fn files_without_a_row_are_swept() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let store = AttachmentStore::new(app.attachments.path());
+    let put = |name: &str, old: bool| {
+        let path = store.content_path(name);
+        std::fs::create_dir_all(path.parent().expect("a shard")).expect("shard");
+        std::fs::write(&path, b"x").expect("write");
+        if old {
+            let file = std::fs::File::options()
+                .write(true)
+                .open(&path)
+                .expect("open");
+            let then = std::time::SystemTime::now() - std::time::Duration::from_secs(2 * 86_400);
+            file.set_modified(then).expect("age");
+        }
+        path
+    };
+    let stray = put(&"ab".repeat(32), true);
+    let fresh = put(&"cd".repeat(32), false);
+    let other = put("ef-readme.txt", true);
+
+    let sweep = || async { jobs::sweep_stray_files(&pool, &store).await.expect("sweep") };
+    assert_eq!(sweep().await, 0, "an empty database is no reason to delete");
+    assert!(stray.exists());
+
+    let kept = app
+        .post_multipart("/api/attachments", "logo.png", "image/png", &png(), &[])
+        .await;
+    let sha: String = sqlx::query_scalar("SELECT sha256 FROM attachment WHERE id = $1")
+        .bind(kept.id())
+        .fetch_one(&pool)
+        .await
+        .expect("sha");
+    let known = put(&sha, true);
+    assert_eq!(sweep().await, 1);
+    assert!(!stray.exists());
+    assert!(fresh.exists() && other.exists() && known.exists());
+}
+
+/// A draft customer nobody filled in, but with an appointment: it stays, and does not keep the
+/// night's other drafts from being removed.
+#[tokio::test]
+async fn a_draft_customer_with_an_appointment_does_not_stop_the_cleanup() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let booked = app.post_empty("/api/customers").await.id();
+    let empty = app.post_empty("/api/customers").await.id();
+    let appointment_id = common::seed_appointment(&pool, chrono::Utc::now()).await;
+    sqlx::query("UPDATE appointment SET customer_id = $2 WHERE id = $1")
+        .bind(appointment_id)
+        .bind(booked)
+        .execute(&pool)
+        .await
+        .expect("booked");
+    age(&pool, "customer", booked, 48).await;
+    age(&pool, "customer", empty, 48).await;
+
+    let removed = jobs::cleanup_abandoned_drafts(&pool)
+        .await
+        .expect("cleanup");
+    assert_eq!(removed.customers, 1);
+    assert!(exists(&pool, "customer", booked).await);
+    assert!(!exists(&pool, "customer", empty).await);
+}
