@@ -35,12 +35,12 @@ import type {
 } from '@/api/generated/model'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ItemPicker } from '@/components/ItemPicker'
-import { NumberInput } from '@/components/NumberInput'
 import { PositionList, PositionRow } from '@/components/PositionRow'
+import { SavedNumberInput, SavedValueCell } from '@/components/SavedNumber'
 import { Button } from '@/components/ui/button'
 import { CheckboxField } from '@/components/ui/field'
-import { ValueCell } from '@/components/ValueCell'
 import { ApplyQuote } from '@/features/quote/ApplyQuoteDialog'
+import { isTemporary } from '@/lib/autosave'
 import { useOperatorConfig } from '@/lib/config'
 import { dispenseBreakdown, dispenseRuleText, refusalText } from '@/lib/dispense'
 import { useLocaleFormat } from '@/lib/locale'
@@ -152,8 +152,10 @@ export function PositionGroup({
         const line = items.find((item) => item.id === variables.id)
         toast.error(
           refusalText(refusalKey(error), line?.dispense?.rule, line?.unit, t, formatQuantity),
+          // One toast per line: a save that does not get through is tried again by itself.
+          { id: `position-${variables.id}` },
         )
-        void invalidate()
+        if (!isTemporary(error)) void invalidate()
       },
     },
   })
@@ -319,10 +321,10 @@ export function PositionGroup({
               )
             const open = (cell: Cell) => () => setEditing({ id: item.id, cell })
             const quantityCell = item.travel_expenses ? (
-              <ValueCell
+              <SavedValueCell
                 label={t('field.km')}
-                display={
-                  item.km != null ? `${formatQuantity(item.km)} km` : t('treatments.kmMissingShort')
+                display={(km) =>
+                  km != null ? `${formatQuantity(km)} km` : t('treatments.kmMissingShort')
                 }
                 missing={item.km == null}
                 value={item.km ?? null}
@@ -332,9 +334,7 @@ export function PositionGroup({
                 onClose={close('km')}
                 autoFocus={typed}
                 onEnter={typed ? onReturnToSearch : undefined}
-                onChange={(value) =>
-                  value && patchItem.mutate({ id: item.id, data: { km: value } })
-                }
+                onSave={(km) => patchItem.mutateAsync({ id: item.id, data: { km } })}
                 action={
                   mapsEnabled
                     ? {
@@ -364,12 +364,10 @@ export function PositionGroup({
                 }
               />
             ) : (
-              <ValueCell
+              <SavedValueCell
                 label={t('field.quantity')}
-                display={
-                  item.dispense
-                    ? amount(item.quantity, item.unit)
-                    : `${formatQuantity(item.quantity)} ×`
+                display={(quantity) =>
+                  item.dispense ? amount(quantity, item.unit) : `${formatQuantity(quantity)} ×`
                 }
                 value={item.quantity}
                 unit={item.dispense ? unitName(item.unit, item.quantity) : undefined}
@@ -378,16 +376,14 @@ export function PositionGroup({
                 onClose={close('quantity')}
                 autoFocus={typed}
                 onEnter={typed ? onReturnToSearch : undefined}
-                onChange={(value) =>
-                  value && patchItem.mutate({ id: item.id, data: { quantity: value } })
-                }
+                onSave={(quantity) => patchItem.mutateAsync({ id: item.id, data: { quantity } })}
               />
             )
             const factorCell =
               item.kind === 'service' ? (
-                <ValueCell
+                <SavedValueCell
                   label={t('field.factor')}
-                  display={percent(item.factor)}
+                  display={percent}
                   value={item.factor ?? null}
                   decimals={3}
                   unit="%"
@@ -395,9 +391,7 @@ export function PositionGroup({
                   onOpen={open('factor')}
                   onClose={close('factor')}
                   onEnter={typed ? onReturnToSearch : undefined}
-                  onChange={(value) =>
-                    value && patchItem.mutate({ id: item.id, data: { factor: value } })
-                  }
+                  onSave={(factor) => patchItem.mutateAsync({ id: item.id, data: { factor } })}
                 />
               ) : null
             const breakdown = item.dispense
@@ -472,7 +466,7 @@ export function PositionGroup({
                     treatment={treatment}
                     breakdown={breakdown}
                     meta={typing ? null : meta}
-                    onPatch={(data) => patchItem.mutate({ id: item.id, data })}
+                    onPatch={(data) => patchItem.mutateAsync({ id: item.id, data })}
                     onMove={(direction) => move(item.id, direction)}
                   />
                 }
@@ -518,7 +512,8 @@ interface LineDetailsProps {
   breakdown: string | null
   /** "GOT 25 · 19 % USt." — `null` while the row's subline already says it, with the breakdown. */
   meta: string | null
-  onPatch: (data: PatchTreatmentItem) => void
+  /** Rejects when it was not stored, which is said already. */
+  onPatch: (data: PatchTreatmentItem) => Promise<unknown>
   onMove: (direction: MoveDirection) => void
 }
 
@@ -535,6 +530,8 @@ function LineDetails({
 }: LineDetailsProps) {
   const { t } = useTranslation()
   const { money, currencySymbol, amount, unitName } = useLocaleFormat()
+  /** A choice made in one step, with nothing left to do here when it is refused. */
+  const change = (data: PatchTreatmentItem) => void onPatch(data).catch(() => undefined)
 
   return (
     <div className="flex flex-col gap-3">
@@ -544,17 +541,17 @@ function LineDetails({
           <input
             defaultValue={item.name}
             onBlur={(event) => {
-              if (event.target.value !== item.name) onPatch({ name: event.target.value })
+              if (event.target.value !== item.name) change({ name: event.target.value })
             }}
             className="min-h-11 rounded-control border border-line-strong bg-surface px-3 py-2 text-ink disabled:bg-sunken disabled:text-ink-faint sm:min-h-9"
           />
         </label>
         {/* A Wegegeld line shows its kilometres in the row; its count is here. */}
         {item.travel_expenses ? (
-          <NumberInput
+          <SavedNumberInput
             label={t('field.quantity')}
             value={item.quantity}
-            onChange={(value) => value && onPatch({ quantity: value })}
+            onSave={(quantity) => onPatch({ quantity })}
           />
         ) : null}
         {/* A GOT position costs what the schedule says, net as the GOT publishes it; the
@@ -575,32 +572,32 @@ function LineDetails({
         ) : (
           // Every other position is priced as the customer sees it: gross, after the factor,
           // with the net underneath. The server stores the net that comes closest.
-          <NumberInput
+          <SavedNumberInput
             label={item.dispense ? t('dispense.packPrice') : t('field.priceGross')}
             value={item.price_gross}
             unit={currencySymbol}
             money
             hint={`${t('field.priceNet')}: ${money(item.unit_net)}`}
-            onChange={(value) => value && onPatch({ price_gross: value })}
+            onSave={(price_gross) => onPatch({ price_gross })}
           />
         )}
         {/* The rest's price per unit, when there is a rest: stored for the Teilmenge. */}
         {item.dispense?.remainder ? (
-          <NumberInput
+          <SavedNumberInput
             label={t('dispense.subsetPrice', { unit: unitName(item.unit, 1) })}
             value={item.dispense.remainder.price_gross}
             unit={currencySymbol}
             decimals={4}
-            onChange={(value) => value && onPatch({ subset_price_gross: value })}
+            onSave={(subset_price_gross) => onPatch({ subset_price_gross })}
           />
         ) : null}
         {item.travel_expenses ? (
-          <NumberInput
+          <SavedNumberInput
             label={t('field.kmMultiplier')}
             value={item.km_multiplier ?? null}
             decimals={3}
             hint={t('treatments.kmHint')}
-            onChange={(value) => value && onPatch({ km_multiplier: value })}
+            onSave={(km_multiplier) => onPatch({ km_multiplier })}
           />
         ) : null}
         {/* Moving a line to the animal it belongs to, when it was entered under the wrong
@@ -610,7 +607,7 @@ function LineDetails({
             <span className="text-xs font-semibold text-ink-soft">{t('field.patient')}</span>
             <select
               value={item.patient_treatment_id}
-              onChange={(event) => onPatch({ patient_treatment_id: Number(event.target.value) })}
+              onChange={(event) => change({ patient_treatment_id: Number(event.target.value) })}
               className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 sm:min-h-9"
             >
               {treatment.patients.map((patient) => (
@@ -630,7 +627,7 @@ function LineDetails({
           <CheckboxField
             label={t('treatments.redesignation')}
             defaultChecked={item.redesignation}
-            onChange={(event) => onPatch({ redesignation: event.target.checked })}
+            onChange={(event) => change({ redesignation: event.target.checked })}
           />
           <p className="text-xs text-ink-faint">{t('treatments.redesignationHint')}</p>
         </div>

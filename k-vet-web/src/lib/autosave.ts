@@ -54,7 +54,7 @@ export interface AutoSave<T extends object> {
 }
 
 /** Whether the same patch may get through later: nothing was said about its content. */
-function isTemporary(error: unknown): boolean {
+export function isTemporary(error: unknown): boolean {
   if (!(error instanceof ApiError)) return true
   return error.status >= 500 || [401, 408, 429].includes(error.status)
 }

@@ -37,13 +37,13 @@ import { DataList, type DataListColumn } from '@/components/DataList'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
 import { ItemPicker } from '@/components/ItemPicker'
 import { LoadMore } from '@/components/LoadMore'
-import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { SavedNumberInput } from '@/components/SavedNumber'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { useAutoSave } from '@/lib/autosave'
+import { isTemporary, useAutoSave } from '@/lib/autosave'
 import { dispenseRuleText, refusalText } from '@/lib/dispense'
 import { useLocaleFormat } from '@/lib/locale'
 import { usePagedList } from '@/lib/paging'
@@ -156,8 +156,10 @@ export function TemplateDetailPage() {
       onSuccess: afterItemChange,
       onError: (error, variables) => {
         const line = items.data?.find((item) => item.id === variables.id)
-        toast.error(refusalText(refusalKey(error), line?.rule, line?.unit, t, formatQuantity))
-        void refreshItems()
+        toast.error(refusalText(refusalKey(error), line?.rule, line?.unit, t, formatQuantity), {
+          id: `group-line-${variables.id}`,
+        })
+        if (!isTemporary(error)) void refreshItems()
       },
     },
   })
@@ -264,7 +266,7 @@ export function TemplateDetailPage() {
               {/* At least this wide, and wider for a long unit: a fixed width once let "Tablette"
                   push the field out of the row on a phone. Typed, never stepped. */}
               <span className="min-w-36">
-                <NumberInput
+                <SavedNumberInput
                   label={t('field.quantity')}
                   value={item.quantity}
                   unit={unitName(item.unit, item.quantity)}
@@ -273,9 +275,7 @@ export function TemplateDetailPage() {
                       ? dispenseRuleText(item.rule, item.unit, t, formatQuantity)
                       : undefined
                   }
-                  onChange={(value) =>
-                    value && patchItem.mutate({ id: item.id, data: { quantity: value } })
-                  }
+                  onSave={(quantity) => patchItem.mutateAsync({ id: item.id, data: { quantity } })}
                 />
               </span>
               <span className="flex gap-1">

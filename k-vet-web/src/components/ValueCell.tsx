@@ -6,7 +6,7 @@ import { NumberInput } from '@/components/NumberInput'
 import { closeWhenReleased } from '@/lib/pointer'
 import { cn } from '@/lib/utils'
 
-interface ValueCellProps {
+export interface ValueCellProps {
   /** What the value is — "Menge", "Faktor", "Kilometer": the field's label, said not shown. */
   label: string
   /** The value as it reads in the row: "2 ×", "150 ml", "230 %", "km fehlt". */

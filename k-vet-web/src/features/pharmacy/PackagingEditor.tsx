@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Boxes, Package, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   deletePackaging,
   getListLotsQueryKey,
@@ -12,12 +13,14 @@ import {
 import { type AddressBookEntry, type Drug, DrugUnit, type Packaging } from '@/api/generated/model'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
-import { NumberInput } from '@/components/NumberInput'
 import { IncompleteBadge } from '@/components/RecordBadges'
+import { SavedNumberInput } from '@/components/SavedNumber'
 import { Button } from '@/components/ui/button'
 import { SelectField } from '@/components/ui/field'
 import { NEW_ENTRY, NewEntryDialog } from '@/features/masterdata/NewEntryDialog'
+import { isTemporary } from '@/lib/autosave'
 import { useLocaleFormat } from '@/lib/locale'
+import { refusalKey } from '@/lib/refusal'
 
 interface PackagingEditorProps {
   drug: Drug
@@ -46,7 +49,16 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
     await client.invalidateQueries({ queryKey: getListPackagingsQueryKey(drug.id) })
     await client.invalidateQueries({ queryKey: getListLotsQueryKey() })
   }
-  const patchPackaging = usePatchPackaging({ mutation: { onSuccess: refresh } })
+  const patchPackaging = usePatchPackaging({
+    mutation: {
+      onSuccess: refresh,
+      onError: (error, { id }) => {
+        // One toast per packaging: a save that does not get through is tried again by itself.
+        toast.error(t(refusalKey(error)), { id: `packaging-${id}` })
+        if (!isTemporary(error)) void refresh()
+      },
+    },
+  })
   const createPackaging = useCreatePackaging({ mutation: { onSuccess: refresh } })
 
   const hasOriginal = packagings.some((packaging) => packaging.kind === 'original')
@@ -96,6 +108,8 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
           const isOriginal = packaging.kind === 'original'
           const patch = (data: Parameters<typeof patchPackaging.mutate>[0]['data']) =>
             patchPackaging.mutate({ id: packaging.id, data })
+          const store = (data: Parameters<typeof patchPackaging.mutate>[0]['data']) =>
+            patchPackaging.mutateAsync({ id: packaging.id, data })
 
           return (
             <li key={packaging.id} className="rounded-card border border-line bg-surface p-3">
@@ -177,13 +191,13 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
                 </SelectField>
                 {/* The packaging's own unit: this quantity is in base units (100 ml), unlike a
                     line quantity, which counts whole packagings. */}
-                <NumberInput
+                <SavedNumberInput
                   label={t('field.quantity')}
                   value={packaging.quantity ?? null}
                   unit={unitName(packaging.unit, packaging.quantity)}
-                  onChange={(value) => value && patch({ quantity: value })}
+                  onSave={(quantity) => store({ quantity })}
                 />
-                <NumberInput
+                <SavedNumberInput
                   label={t('field.listPrice')}
                   value={packaging.list_price_net ?? null}
                   unit={currencySymbol}
@@ -197,17 +211,17 @@ export function PackagingEditor({ drug, packagings, suppliers }: PackagingEditor
                         ? t('field.listPriceHint')
                         : t('pharmacy.subsetPriceDerived')
                   }
-                  onChange={(value) => value && isOriginal && patch({ list_price_net: value })}
+                  onSave={(list_price_net) => store({ list_price_net })}
                 />
                 {/* The vet edits the net price the AMPreisV computes — or, for a product that is
                     no medicine, sets it; the gross it comes to is on this box's headline, so
                     there is no hidden conversion either way. */}
-                <NumberInput
+                <SavedNumberInput
                   label={t('field.salesPriceNet')}
                   value={packaging.sales_price_net ?? null}
                   unit={currencySymbol}
                   money
-                  onChange={(value) => value && patch({ sales_price_net: value })}
+                  onSave={(sales_price_net) => store({ sales_price_net })}
                 />
 
                 {isOriginal ? (

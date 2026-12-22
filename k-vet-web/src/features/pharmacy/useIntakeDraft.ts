@@ -95,16 +95,22 @@ export function useIntakeDraft(
   )
 
   const done = useCallback(async () => {
+    // Nothing of this intake may follow it: a save tried again would make a new one.
+    autosave.reset()
     id.current = null
     creating.current = null
     if (drugId !== undefined) {
       await client.invalidateQueries({ queryKey: getListIntakeDraftsQueryKey(drugId) })
     }
-  }, [client, drugId])
+  }, [client, drugId, autosave.reset])
 
-  /** Books the kept intake; `null` when nothing was ever kept — the caller books directly. */
+  /**
+   * Books the kept intake; `null` when nothing was ever kept — the caller books directly.
+   * Rejects when what the page shows could not be stored: booking the draft then would put
+   * the last stored amount on the shelf instead.
+   */
   const book = useCallback(async (): Promise<Lot | null> => {
-    await autosave.flush()
+    if (!(await autosave.flush())) throw new Error('the intake is not stored as entered')
     if (id.current === null) return null
     try {
       const lot = await bookIntakeDraft(id.current)
@@ -121,7 +127,11 @@ export function useIntakeDraft(
 
   /** Deletes the kept intake, if there is one. */
   const discard = useCallback(async () => {
+    // Nothing more is worth storing; a save under way is waited for, since it may be the one
+    // that makes the draft.
+    autosave.reset()
     await autosave.flush()
+    autosave.reset()
     if (id.current !== null) {
       try {
         await deleteIntakeDraft(id.current)
@@ -131,11 +141,14 @@ export function useIntakeDraft(
       }
     }
     await done()
-  }, [autosave.flush, done])
+  }, [autosave.flush, autosave.reset, done])
 
-  /** Lets go of the kept intake without deleting it: it waits on its drug's page. */
+  /**
+   * Lets go of the kept intake without deleting it: it waits on its drug's page. Rejects when
+   * the last change is not stored.
+   */
   const release = useCallback(async () => {
-    await autosave.flush()
+    if (!(await autosave.flush())) throw new Error('the intake is not stored as entered')
     await done()
   }, [autosave.flush, done])
 
@@ -147,5 +160,6 @@ export function useIntakeDraft(
     state: autosave.state,
     fieldErrors: autosave.fieldErrors,
     error: autosave.error,
+    retry: autosave.retry,
   }
 }

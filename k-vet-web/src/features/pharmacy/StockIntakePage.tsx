@@ -192,7 +192,7 @@ export function StockIntakePage() {
         }
         eyebrow={record.name ?? undefined}
         title={t('pharmacy.intake')}
-        actions={<SaveIndicator state={intake.state} error={intake.error} />}
+        actions={<SaveIndicator state={intake.state} error={intake.error} onRetry={intake.retry} />}
       />
 
       <section className="mt-5 flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
