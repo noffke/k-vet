@@ -254,7 +254,7 @@ async fn only_a_sent_invoice_can_be_submitted() {
 }
 
 #[tokio::test]
-async fn bulk_submit_hands_over_every_pending_invoice_at_once() {
+async fn bulk_submit_hands_over_the_invoices_the_page_showed() {
     let db = common::database().await;
     let pool = db.pool();
     let app = TestApp::new(pool.clone()).await;
@@ -262,7 +262,19 @@ async fn bulk_submit_hands_over_every_pending_invoice_at_once() {
     let second = sent_invoice(&app, &pool).await;
     let untouched = invoice(&app, &pool).await;
 
-    let result = app.post_empty("/api/invoices/bulk-submit").await;
+    // Sent by the queue after the page was loaded, and one that lost its PDF.
+    let unseen = sent_invoice(&app, &pool).await;
+    let without_pdf = sent_invoice(&app, &pool).await;
+    sqlx::query("UPDATE invoice SET pdf_attachment_id = NULL WHERE id = $1")
+        .bind(without_pdf["id"].as_i64())
+        .execute(&pool)
+        .await
+        .expect("lose the PDF");
+    let shown = json!({
+        "invoice_ids": [first["id"], second["id"], untouched["id"], without_pdf["id"]]
+    });
+
+    let result = app.post("/api/invoices/bulk-submit", shown.clone()).await;
     assert_eq!(
         result.status,
         StatusCode::OK,
@@ -283,11 +295,18 @@ async fn bulk_submit_hands_over_every_pending_invoice_at_once() {
     assert!(handed_over.contains(&number_of(&first)));
     assert!(handed_over.contains(&number_of(&second)));
 
-    // Nothing is left pending, and the created invoice was not swept along.
-    assert_eq!(
-        app.get("/api/invoices?pending=true").await.json(),
-        json!([])
-    );
+    assert_eq!(result["without_pdf"], json!([number_of(&without_pdf)]));
+
+    // What the page did not show, or the bookkeeper did not get, goes on waiting; and the
+    // created invoice was not swept along.
+    let waiting = app.get("/api/invoices?pending=true").await.json();
+    let waiting: Vec<&Value> = waiting
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|invoice| &invoice["id"])
+        .collect();
+    assert_eq!(waiting, vec![&without_pdf["id"], &unseen["id"]]);
     let created_again = app
         .get(&format!(
             "/api/invoices/{}",
@@ -298,7 +317,7 @@ async fn bulk_submit_hands_over_every_pending_invoice_at_once() {
     assert_eq!(created_again["status"], "created");
 
     // A second run has nothing to do — the monthly chore is safe to repeat.
-    let empty = app.post_empty("/api/invoices/bulk-submit").await.json();
+    let empty = app.post("/api/invoices/bulk-submit", shown).await.json();
     assert_eq!(empty["submitted"], 0);
 }
 
@@ -335,6 +354,22 @@ async fn the_pending_bundle_zips_one_pdf_per_waiting_invoice() {
     assert_eq!(entries.len(), 2, "only the pending ones: {entries:?}");
     assert!(entries.contains(&format!("Rechnung-{}.pdf", number_of(&first))));
     assert!(entries.contains(&format!("Rechnung-{}.pdf", number_of(&second))));
+
+    // The page asks for the ones it shows; one whose file is gone is named, not dropped.
+    sqlx::query("UPDATE invoice SET pdf_attachment_id = NULL WHERE id = $1")
+        .bind(second["id"].as_i64())
+        .execute(&pool)
+        .await
+        .expect("lose the PDF");
+    let bundle = app
+        .get(&format!("/api/invoices/pending-pdfs?ids={}", first["id"]))
+        .await;
+    assert_eq!(
+        zip_entries(&bundle),
+        vec![format!("Rechnung-{}.pdf", number_of(&first))]
+    );
+    let bundle = app.get("/api/invoices/pending-pdfs").await;
+    assert!(zip_entries(&bundle).contains(&"FEHLENDE-RECHNUNGEN.txt".to_owned()));
 
     // Downloading does not hand anything over — that is the separate, explicit step.
     let still_pending = app.get("/api/invoices?pending=true").await.json();

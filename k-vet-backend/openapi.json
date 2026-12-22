@@ -1753,6 +1753,16 @@
           "invoices"
         ],
         "operationId": "bulkSubmitInvoices",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSubmit"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK",
@@ -1773,9 +1783,20 @@
           "invoices"
         ],
         "operationId": "pendingInvoicePdfs",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "description": "Invoice ids, separated by commas; absent, every waiting one.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "ZIP of every pending invoice PDF"
+            "description": "ZIP of the waiting invoices' PDFs; one that is missing is named in a text file beside them"
           },
           "409": {
             "description": "No invoice is waiting for the bookkeeper"
@@ -1859,7 +1880,7 @@
             "description": "Only a created invoice can be accepted"
           },
           "422": {
-            "description": "A Wegegeld line has no kilometres, or the lots no longer hold what a Storno gave back"
+            "description": "The PDF is missing or no longer shows the treatment, a Wegegeld line has no kilometres, or the lots no longer hold what a Storno gave back"
           }
         }
       }
@@ -6222,11 +6243,28 @@
           }
         }
       },
+      "BulkSubmit": {
+        "type": "object",
+        "description": "Which invoices are handed over: the ones the page showed. The mail queue moves invoices on by\nitself, so \"all that are waiting\" can be more than the vet saw, and downloaded.",
+        "required": [
+          "invoice_ids"
+        ],
+        "properties": {
+          "invoice_ids": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        }
+      },
       "BulkSubmitResult": {
         "type": "object",
         "required": [
           "submitted",
-          "invoice_numbers"
+          "invoice_numbers",
+          "without_pdf"
         ],
         "properties": {
           "submitted": {
@@ -6240,6 +6278,13 @@
               "type": "string"
             },
             "description": "Their numbers, so the vet can tick them off against the bookkeeper's list."
+          },
+          "without_pdf": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Asked for, and left waiting: without a PDF the bookkeeper got nothing for them."
           }
         }
       },

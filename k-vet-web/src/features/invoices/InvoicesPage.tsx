@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Ban, Download, FileText, PackageCheck, Send } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   getInvoicePdfUrl,
   getListInvoicesQueryKey,
@@ -64,14 +65,22 @@ export function InvoicesPage() {
   })
   const bulkSubmit = useBulkSubmitInvoices({
     mutation: {
-      onSuccess: async () => {
+      onSuccess: async (result) => {
         setHandOverOpen(false)
+        if (result.without_pdf.length > 0) {
+          toast.error(t('invoices.bulkWithoutPdf', { numbers: result.without_pdf.join(', ') }))
+        }
         await refresh()
       },
     },
   })
 
-  const pendingCount = pending.data?.length ?? 0
+  const waiting = pending.data ?? []
+  const pendingCount = waiting.length
+  // The mail queue moves invoices on while this page is open: what was downloaded and what is
+  // handed over are the invoices shown here, and one that came in between is pointed out.
+  const [downloaded, setDownloaded] = useState<number[] | null>(null)
+  const notDownloaded = downloaded ? waiting.filter((row) => !downloaded.includes(row.id)) : []
 
   const columns: DataListColumn<Invoice>[] = [
     {
@@ -193,7 +202,8 @@ export function InvoicesPage() {
         actions={
           <>
             <a
-              href={getPendingInvoicePdfsUrl()}
+              href={getPendingInvoicePdfsUrl({ ids: waiting.map((row) => row.id).join(',') })}
+              onClick={() => setDownloaded(waiting.map((row) => row.id))}
               aria-disabled={pendingCount === 0}
               className={
                 pendingCount === 0
@@ -269,9 +279,16 @@ export function InvoicesPage() {
         confirmLabel={t('invoices.bulkSubmit')}
         variant="primary"
         busy={bulkSubmit.isPending}
-        onConfirm={() => bulkSubmit.mutate()}
+        onConfirm={() => bulkSubmit.mutate({ data: { invoice_ids: waiting.map((row) => row.id) } })}
       >
-        {t('invoices.bulkSubmitConfirm', { count: pendingCount })}
+        <p>{t('invoices.bulkSubmitConfirm', { count: pendingCount })}</p>
+        {notDownloaded.length > 0 ? (
+          <p className="mt-2 font-medium text-danger">
+            {t('invoices.bulkNotDownloaded', {
+              numbers: notDownloaded.map((row) => row.invoice_number).join(', '),
+            })}
+          </p>
+        ) : null}
       </ConfirmDialog>
 
       <ConfirmDialog

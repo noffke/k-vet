@@ -141,7 +141,9 @@ can be repeated any number of times. The animals of a released visit stay fixed 
 A Storno is different: it cancels the invoice and gives its drugs back to the shelf, while the positions stay. A new
 invoice for those positions bills the same drugs, so accepting it takes them off the shelf again (decided 2026-11-22);
 when the lots no longer hold them, accepting is refused until the goods receipt or a stocktake is entered, or the
-quantity changed. Lines that never held stock (a drug without lots) are not booked by it.
+quantity changed. Lines that never held stock (a drug without lots) are not booked by it. A drug added after the
+release is given back and booked again like the rest. Cancelling the correction of a released invoice before it is
+released itself leaves no invoice, so it gives the stock back too (decided 2026-12-22).
 
 A cancelled invoice the customer got by e-mail reaches them once more, stamped "Storniert" across every page
 (2026-12-20), so that a customer holding several invoice mails can tell which one counts. The stamped copy is made
@@ -158,6 +160,12 @@ The PDF is made once, with the invoice; the treatment can change after. When wha
 a line new, changed, removed or moved, an animal's report changed (the finding only when it is printed) — the treatment
 says so first on its page ("PDF veraltet", with what changed and "Rechnung aktualisieren"), the changed lines and
 reports are marked, and the appointment carries a "PDF veraltet" chip in the lists. A change taken back is no change.
+An invoice whose PDF is out of date or missing cannot be released (decided 2026-12-22): the PDF is what goes out, and
+what is on the lines but not on it would leave the shelf unbilled. An invoice's total is the one on its PDF, whatever
+becomes of the lines afterwards.
+
+The hand-over to the bookkeeper takes the invoices the page shows, not whatever is waiting by then: the mail queue may
+have sent another one since. One without a PDF stays waiting, and is named.
 
 Where the invoice stands is on the appointment too (2026-12-15), in the lists and on its page: **"Freigegeben"**
 (outlined) once it is released but has not gone out yet — its mail waiting or failed, or still to be posted — and

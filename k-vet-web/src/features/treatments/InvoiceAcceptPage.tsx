@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -11,6 +11,7 @@ import {
   useGetTreatment,
   useListTreatmentItems,
 } from '@/api/generated/endpoints'
+import { Button } from '@/components/ui/button'
 import { InvoiceMailForm, useQueuedToast } from '@/features/treatments/InvoiceMailForm'
 import { linesWithoutKm } from '@/features/treatments/travelKm'
 import { useLocaleFormat } from '@/lib/locale'
@@ -27,10 +28,14 @@ export function InvoiceAcceptPage() {
   const { id } = useParams({ from: '/app/treatments/$id/invoice/accept' })
   const treatmentId = Number(id)
   const client = useQueryClient()
+  const navigate = useNavigate()
   const announce = useQueuedToast()
   const treatment = useGetTreatment(treatmentId)
   // A Wegegeld line may have come after the invoice was created; the release waits for its km.
   const withoutKm = linesWithoutKm(useListTreatmentItems(treatmentId).data)
+
+  // What goes out is the PDF: it has to show the treatment as it is, or the server refuses.
+  const outdated = treatment.data?.pdf_stale ?? false
 
   // Back where the vet came from — the appointment with its animal's tab — rather than piling
   // another entry onto the history.
@@ -81,9 +86,19 @@ export function InvoiceAcceptPage() {
       }}
       notice={<EuthanasiaNotice treatmentId={treatmentId} />}
       blocked={
-        withoutKm.length > 0
-          ? t('invoices.travelWithoutKm', { names: withoutKm.map((item) => item.name).join(', ') })
-          : null
+        withoutKm.length > 0 ? (
+          t('invoices.travelWithoutKm', { names: withoutKm.map((item) => item.name).join(', ') })
+        ) : outdated ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p>{t('invoice.pdfStale')}</p>
+            <Button
+              size="small"
+              onClick={() => void navigate({ to: '/treatments/$id/invoice', params: { id } })}
+            >
+              {t('invoices.update')}
+            </Button>
+          </div>
+        ) : null
       }
       // Why the server refused, where it says (the stock a Storno gave back is gone); else the
       // generic failure.

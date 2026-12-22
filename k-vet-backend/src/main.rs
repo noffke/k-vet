@@ -105,6 +105,14 @@ async fn run() -> Result<(), String> {
 
     let socket = config.listen_socket().map_err(|error| error.to_string())?;
     let state = AppState::new(pool, Arc::clone(&config)).map_err(|error| error.to_string())?;
+    let totals = state.pool.clone();
+    tokio::spawn(async move {
+        match k_vet_backend::api::invoices::fill_totals(&totals).await {
+            Ok(0) => {}
+            Ok(filled) => tracing::info!(filled, "invoice totals filled in"),
+            Err(error) => tracing::error!(%error, "filling in invoice totals failed"),
+        }
+    });
     // Nightly maintenance runs inside the same process; there is no cron on the appliance.
     let maintenance = jobs::spawn(state.clone());
     // The invoice mail goes out from here, never from a request (migration 0026).

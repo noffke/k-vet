@@ -1910,3 +1910,47 @@ async fn a_released_invoice_keeps_its_animals() {
         [visit.bello, visit.minka]
     );
 }
+
+/// Copied verbatim, a Wegegeld keeps the price it was billed at, like every other line; it used
+/// to be priced anew at today's rate.
+#[tokio::test]
+async fn a_verbatim_duplicate_keeps_the_wegegeld() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let (treatment_id, _) = treatment(&pool).await;
+    let service_id = common::seed_travel_service(&pool).await;
+    let line = app
+        .post(
+            &format!("/api/treatments/{treatment_id}/items"),
+            json!({ "kind": "service", "service_id": service_id, "quantity": "1", "km": "20" }),
+        )
+        .await
+        .json();
+    let treatment = app
+        .get(&format!("/api/treatments/{treatment_id}"))
+        .await
+        .json();
+
+    let later = TestApp::with_config(pool.clone(), |config| {
+        config.travel_expenses.rate_per_double_km *= Decimal::from(2);
+    })
+    .await;
+    for (mode, same) in [("verbatim", true), ("refresh", false)] {
+        let copy = later
+            .post(
+                &format!(
+                    "/api/appointments/{}/duplicate",
+                    treatment["appointment_id"]
+                ),
+                json!({ "price_mode": mode }),
+            )
+            .await
+            .json();
+        let items = later
+            .get(&format!("/api/treatments/{}/items", copy["treatment_id"]))
+            .await
+            .json();
+        assert_eq!(items[0]["price_net"] == line["price_net"], same, "{mode}");
+    }
+}

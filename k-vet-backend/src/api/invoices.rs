@@ -208,7 +208,8 @@ pub async fn create_or_update(
         .map_err(|error| AppError::internal("invoice number pattern", error))?;
 
     let mut transaction = state.pool.begin().await?;
-    // Before either branch: updating a created invoice prints the lines as they are now.
+    // Before every branch: an update prints the lines as they are now, and there may be none left.
+    ensure_billable(&mut transaction, treatment_id).await?;
     ensure_travel_has_km(&mut transaction, treatment_id).await?;
 
     let existing = sqlx::query!(
@@ -223,8 +224,11 @@ pub async fn create_or_update(
     let invoice_id = match existing {
         // A `created` invoice keeps its number and date (FR-032).
         Some(current) if current.status == InvoiceStatus::Created => {
+            // Without its PDF until the new one is there: the old one says something else now.
             sqlx::query!(
-                "UPDATE invoice SET includes_finding = $2, note = $3, paid = $4, due_date = $5
+                "UPDATE invoice SET includes_finding = $2, note = $3, paid = $4, due_date = $5,
+                                    pdf_attachment_id = NULL, pdf_snapshot = NULL,
+                                    total_gross = NULL
                  WHERE id = $1",
                 current.id,
                 body.includes_finding,
@@ -285,26 +289,56 @@ pub async fn create_or_update(
     .execute(&mut *transaction)
     .await?;
 
-    let document = build_document(&mut transaction, &state, invoice_id).await?;
+    let (document, total) = build_document(&mut transaction, &state, invoice_id).await?;
     // What the PDF will show, taken from the same reads as the document (migration 0034): the
     // treatment page compares it with the treatment as it is now.
-    sqlx::query!(
-        "UPDATE invoice SET pdf_snapshot = print_snapshot(treatment_id, includes_finding)
-         WHERE id = $1",
+    let snapshot = sqlx::query_scalar!(
+        r#"SELECT print_snapshot(treatment_id, includes_finding) AS "snapshot!"
+             FROM invoice WHERE id = $1"#,
         invoice_id,
     )
-    .execute(&mut *transaction)
+    .fetch_one(&mut *transaction)
     .await?;
     transaction.commit().await?;
 
     // Rendering and storing the PDF happens outside the transaction: it touches the
-    // filesystem, and a failed render must not roll back a legitimate invoice number.
-    attach_pdf(&state, invoice_id, document).await?;
+    // filesystem, and a failed render must not roll back a legitimate invoice number. The invoice
+    // is then without a PDF, cannot be released, and updating it tries again.
+    attach_pdf(&state, invoice_id, document, total, snapshot).await?;
     if let Some(cancelled) = cancelled {
         stamp_after_cancelling(&state, cancelled).await;
     }
 
     load(&state.pool, invoice_id).await.map(Json)
+}
+
+/// Refuses a treatment there is nothing to bill for, or nobody to bill.
+async fn ensure_billable(
+    transaction: &mut Transaction<'_, Postgres>,
+    treatment_id: i64,
+) -> AppResult<()> {
+    // Billing needs at least one line and a patient (the invoice's customer).
+    let lines: i64 = sqlx::query_scalar!(
+        "SELECT count(*) FROM treatment_item WHERE treatment_id = $1",
+        treatment_id
+    )
+    .fetch_one(&mut **transaction)
+    .await?
+    .unwrap_or(0);
+    if lines == 0 {
+        return Err(AppError::field("items", "invoice.noLines"));
+    }
+    let patients: i64 = sqlx::query_scalar!(
+        "SELECT count(*) FROM patient_treatment WHERE treatment_id = $1",
+        treatment_id
+    )
+    .fetch_one(&mut **transaction)
+    .await?
+    .unwrap_or(0);
+    if patients == 0 {
+        return Err(AppError::field("patients", "invoice.noPatient"));
+    }
+    Ok(())
 }
 
 /// A Wegegeld line is priced from its kilometres; without them it would bill the bare catalogue
@@ -351,28 +385,6 @@ async fn insert_invoice(
     body: &CreateInvoice,
     payment_terms_days: i64,
 ) -> AppResult<i64> {
-    // Billing needs at least one line and a patient (the invoice's customer).
-    let lines: i64 = sqlx::query_scalar!(
-        "SELECT count(*) FROM treatment_item WHERE treatment_id = $1",
-        treatment_id
-    )
-    .fetch_one(&mut **transaction)
-    .await?
-    .unwrap_or(0);
-    if lines == 0 {
-        return Err(AppError::field("items", "invoice.noLines"));
-    }
-    let patients: i64 = sqlx::query_scalar!(
-        "SELECT count(*) FROM patient_treatment WHERE treatment_id = $1",
-        treatment_id
-    )
-    .fetch_one(&mut **transaction)
-    .await?
-    .unwrap_or(0);
-    if patients == 0 {
-        return Err(AppError::field("patients", "invoice.noPatient"));
-    }
-
     // The invoice date is set now, and anew on every replacement invoice (FR-030).
     let invoice_date = Local::now().date_naive();
     let due_date = due_date(invoice_date, payment_terms_days, body.paid);
@@ -588,7 +600,7 @@ async fn stamp_after_cancelling(state: &AppState, invoice_id: i64) {
     responses(
         (status = 200, description = "Accepted; a mail to the recipients is queued", body = Invoice),
         (status = 409, description = "Only a created invoice can be accepted"),
-        (status = 422, description = "A Wegegeld line has no kilometres, or the lots no longer hold what a Storno gave back")
+        (status = 422, description = "The PDF is missing or no longer shows the treatment, a Wegegeld line has no kilometres, or the lots no longer hold what a Storno gave back")
     )
 )]
 pub async fn accept(
@@ -618,6 +630,14 @@ pub async fn accept(
     }
     // Lines stay editable until here, so a Wegegeld line may have come after the invoice.
     ensure_travel_has_km(&mut transaction, current.treatment_id).await?;
+    // The PDF is what goes out: a position added since would leave the shelf without being on
+    // any invoice. NULL is an invoice without a PDF.
+    let outdated = sqlx::query_scalar!("SELECT invoice_pdf_out_of_date($1)", id)
+        .fetch_one(&mut *transaction)
+        .await?;
+    if outdated != Some(false) {
+        return Err(AppError::field("pdf", "invoice.pdfStale"));
+    }
 
     // After a Storno the positions bill drugs the shelf got back: they leave it again now.
     stock::book_given_back(&mut transaction, current.treatment_id).await?;
@@ -1010,12 +1030,13 @@ async fn cancel_in_transaction(
     // A cancelled invoice must not reach the customer — not even from the queue.
     mail_queue::drop_for_invoice(transaction, invoice_id).await?;
 
-    // Only a released invoice froze dispenses — a created one's were never booked.
+    // A created invoice booked nothing — unless it corrects a released one: that one's dispenses
+    // stood when it was replaced, and with this one gone no invoice is left to hold them.
     if stock == Stock::GiveBack
-        && matches!(
+        && (matches!(
             status,
             InvoiceStatus::Accepted | InvoiceStatus::Sent | InvoiceStatus::Submitted
-        )
+        ) || stock::holds_booked_stock(transaction, treatment_id).await?)
     {
         let reversed = stock::reverse_treatment_dispenses(transaction, treatment_id).await?;
         tracing::info!(
@@ -1339,11 +1360,14 @@ pub async fn deliver(
     Ok(Ok(()))
 }
 
-/// Renders the PDF and links it to the invoice as a content-addressed attachment.
+/// Renders the PDF and links it to the invoice as a content-addressed attachment — together with
+/// what it shows (`snapshot`) and what it asks for (`total`), which are true of this PDF only.
 async fn attach_pdf(
     state: &AppState,
     invoice_id: i64,
     mut document: InvoiceDocument,
+    total: Decimal,
+    snapshot: serde_json::Value,
 ) -> AppResult<()> {
     let logo = load_logo(state).await?;
     // The flag comes off the settings row, but the bytes come off the disk, and those can
@@ -1384,9 +1408,12 @@ async fn attach_pdf(
     .await?;
 
     sqlx::query!(
-        "UPDATE invoice SET pdf_attachment_id = $2 WHERE id = $1",
+        "UPDATE invoice SET pdf_attachment_id = $2, total_gross = $3, pdf_snapshot = $4
+          WHERE id = $1",
         invoice_id,
-        attachment_id
+        attachment_id,
+        total,
+        snapshot,
     )
     .execute(&state.pool)
     .await?;
@@ -1414,12 +1441,12 @@ async fn load_logo(state: &AppState) -> AppResult<Option<Vec<u8>>> {
     }
 }
 
-/// Assembles everything the invoice template prints, formatted German.
+/// Assembles everything the invoice template prints, formatted German, and the sum it asks for.
 async fn build_document(
     connection: &mut PgConnection,
     state: &AppState,
     invoice_id: i64,
-) -> AppResult<InvoiceDocument> {
+) -> AppResult<(InvoiceDocument, Decimal)> {
     let currency = state.config.invoice.currency.clone();
 
     let invoice = sqlx::query!(
@@ -1589,7 +1616,7 @@ async fn build_document(
         )
     };
 
-    Ok(InvoiceDocument {
+    let document = InvoiceDocument {
         practice: PracticeBlock {
             name: settings.practice_name.clone(),
             address: address_lines.join("\n"),
@@ -1663,7 +1690,8 @@ async fn build_document(
             qr_present: qr_payload.is_some(),
             qr_payload,
         },
-    })
+    };
+    Ok((document, total))
 }
 
 /// Renders the GiroCode payload to an SVG for the template.
@@ -2038,16 +2066,51 @@ async fn recipient_lines(connection: &mut PgConnection, customer_id: i64) -> App
     Ok(Recipient { lines, greeting })
 }
 
-/// Invoice total from the pinned line values.
-pub async fn invoice_total(pool: &PgPool, invoice_id: i64) -> AppResult<Decimal> {
-    let treatment_id: i64 =
-        sqlx::query_scalar!("SELECT treatment_id FROM invoice WHERE id = $1", invoice_id)
-            .fetch_optional(pool)
-            .await?
-            .ok_or(AppError::NotFound)?;
-
+/// What the invoice asks for: the sum on its PDF. One without — not rendered yet, or from before
+/// the sum was kept and changed since — is worked out from the treatment's lines.
+async fn invoice_total(pool: &PgPool, invoice_id: i64) -> AppResult<Decimal> {
+    let invoice = sqlx::query!(
+        "SELECT treatment_id, total_gross FROM invoice WHERE id = $1",
+        invoice_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if let Some(total) = invoice.total_gross {
+        return Ok(total);
+    }
     let mut connection = pool.acquire().await?;
-    treatment_items::treatment_total_gross(&mut connection, treatment_id).await
+    treatment_items::treatment_total_gross(&mut connection, invoice.treatment_id).await
+}
+
+/// Fills in the total of invoices made before it was kept (migration 0056), where the PDF still
+/// shows the treatment as it is and the lines therefore give its sum. Run at the start; how many
+/// it filled.
+pub async fn fill_totals(pool: &PgPool) -> AppResult<u64> {
+    let invoices = sqlx::query!(
+        "SELECT id, treatment_id FROM invoice
+          WHERE total_gross IS NULL AND invoice_pdf_out_of_date(id) = false
+          ORDER BY id",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut filled = 0;
+    for invoice in invoices {
+        let mut transaction = pool.begin().await?;
+        let total =
+            treatment_items::treatment_total_gross(&mut transaction, invoice.treatment_id).await?;
+        filled += sqlx::query!(
+            "UPDATE invoice SET total_gross = $2
+              WHERE id = $1 AND total_gross IS NULL AND invoice_pdf_out_of_date(id) = false",
+            invoice.id,
+            total,
+        )
+        .execute(&mut *transaction)
+        .await?
+        .rows_affected();
+        transaction.commit().await?;
+    }
+    Ok(filled)
 }
 
 /// Loads one invoice with the display data lists and detail views need.
@@ -2139,12 +2202,29 @@ pub struct InvoiceQuery {
     pub offset: Option<i64>,
 }
 
+/// Which invoices are handed over: the ones the page showed. The mail queue moves invoices on by
+/// itself, so "all that are waiting" can be more than the vet saw, and downloaded.
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct BulkSubmit {
+    pub invoice_ids: Vec<i64>,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct BulkSubmitResult {
     /// How many invoices were handed over.
     pub submitted: i64,
     /// Their numbers, so the vet can tick them off against the bookkeeper's list.
     pub invoice_numbers: Vec<String>,
+    /// Asked for, and left waiting: without a PDF the bookkeeper got nothing for them.
+    pub without_pdf: Vec<String>,
+}
+
+/// Which waiting invoices the ZIP holds.
+#[derive(Debug, Default, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct PendingPdfsQuery {
+    /// Invoice ids, separated by commas; absent, every waiting one.
+    pub ids: Option<String>,
 }
 
 #[utoipa::path(
@@ -2191,8 +2271,6 @@ pub async fn list(
     .fetch_all(&state.pool)
     .await?;
 
-    // Loading row by row keeps the listed total identical to the detail view and the PDF,
-    // which compute it from the pinned lines per VAT group. Lists here are a page long.
     let mut invoices = Vec::with_capacity(ids.len());
     for id in ids {
         invoices.push(load(&state.pool, id).await?);
@@ -2241,23 +2319,38 @@ pub async fn submit(
     operation_id = "bulkSubmitInvoices",
     path = "/api/invoices/bulk-submit",
     tag = "invoices",
+    request_body = BulkSubmit,
     responses((status = 200, body = BulkSubmitResult))
 )]
-pub async fn bulk_submit(State(state): State<AppState>) -> AppResult<Json<BulkSubmitResult>> {
-    // One statement, one timestamp: the whole month is handed over as a single act.
-    let invoice_numbers = sqlx::query_scalar!(
-        "UPDATE invoice SET status = 'submitted', ts_submitted = now()
-         WHERE status = 'sent'
-         RETURNING invoice_number",
+pub async fn bulk_submit(
+    State(state): State<AppState>,
+    Json(body): Json<BulkSubmit>,
+) -> AppResult<Json<BulkSubmitResult>> {
+    let mut transaction = state.pool.begin().await?;
+    let without_pdf = sqlx::query_scalar!(
+        "SELECT invoice_number FROM invoice
+          WHERE id = ANY($1) AND status = 'sent' AND pdf_attachment_id IS NULL
+          ORDER BY invoice_number",
+        &body.invoice_ids,
     )
-    .fetch_all(&state.pool)
+    .fetch_all(&mut *transaction)
     .await?;
+    // One statement, one timestamp: the whole month is handed over as a single act.
+    let mut invoice_numbers = sqlx::query_scalar!(
+        "UPDATE invoice SET status = 'submitted', ts_submitted = now()
+         WHERE id = ANY($1) AND status = 'sent' AND pdf_attachment_id IS NOT NULL
+         RETURNING invoice_number",
+        &body.invoice_ids,
+    )
+    .fetch_all(&mut *transaction)
+    .await?;
+    transaction.commit().await?;
 
-    let mut invoice_numbers = invoice_numbers;
     invoice_numbers.sort();
     Ok(Json(BulkSubmitResult {
         submitted: i64::try_from(invoice_numbers.len()).unwrap_or(i64::MAX),
         invoice_numbers,
+        without_pdf,
     }))
 }
 
@@ -2266,18 +2359,32 @@ pub async fn bulk_submit(State(state): State<AppState>) -> AppResult<Json<BulkSu
     operation_id = "pendingInvoicePdfs",
     path = "/api/invoices/pending-pdfs",
     tag = "invoices",
+    params(PendingPdfsQuery),
     responses(
-        (status = 200, description = "ZIP of every pending invoice PDF"),
+        (status = 200, description = "ZIP of the waiting invoices' PDFs; one that is missing is named in a text file beside them"),
         (status = 409, description = "No invoice is waiting for the bookkeeper")
     )
 )]
-pub async fn pending_pdfs(State(state): State<AppState>) -> AppResult<Response> {
+pub async fn pending_pdfs(
+    State(state): State<AppState>,
+    Query(query): Query<PendingPdfsQuery>,
+) -> AppResult<Response> {
+    let ids = query
+        .ids
+        .map(|ids| {
+            ids.split(',')
+                .map(|id| id.trim().parse::<i64>())
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()
+        .map_err(|_| AppError::BadRequest("ids are numbers separated by commas".to_owned()))?;
     let rows = sqlx::query!(
         r#"SELECT invoice.invoice_number, attachment.sha256 AS "sha256?"
            FROM invoice
            LEFT JOIN attachment ON attachment.id = invoice.pdf_attachment_id
-           WHERE invoice.status = 'sent'
+           WHERE invoice.status = 'sent' AND ($1::bigint[] IS NULL OR invoice.id = ANY($1))
            ORDER BY invoice.invoice_number"#,
+        ids.as_deref(),
     )
     .fetch_all(&state.pool)
     .await?;
@@ -2289,14 +2396,29 @@ pub async fn pending_pdfs(State(state): State<AppState>) -> AppResult<Response> 
     }
 
     let mut files = Vec::with_capacity(rows.len());
+    let mut missing = Vec::new();
     for row in rows {
-        // A released invoice always has its PDF; a missing one must not fail the bundle.
-        let Some(sha256) = row.sha256 else {
-            tracing::error!(invoice_number = %row.invoice_number, "pending invoice without a PDF");
-            continue;
+        // One missing PDF must not cost the bookkeeper all the others — but it is said.
+        let bytes = match &row.sha256 {
+            Some(sha256) => tokio::fs::read(state.files.content_path(sha256))
+                .await
+                .map_err(|error| error.to_string()),
+            None => Err("the invoice has none".to_owned()),
         };
-        let bytes = tokio::fs::read(state.files.content_path(&sha256)).await?;
-        files.push((format!("Rechnung-{}.pdf", row.invoice_number), bytes));
+        match bytes {
+            Ok(bytes) => files.push((format!("Rechnung-{}.pdf", row.invoice_number), bytes)),
+            Err(error) => {
+                tracing::error!(invoice_number = %row.invoice_number, error, "pending invoice without a PDF");
+                missing.push(row.invoice_number);
+            }
+        }
+    }
+    if !missing.is_empty() {
+        let text = format!(
+            "Zu diesen Rechnungen fehlt das PDF:\r\n\r\n{}\r\n",
+            missing.join("\r\n")
+        );
+        files.push(("FEHLENDE-RECHNUNGEN.txt".to_owned(), text.into_bytes()));
     }
 
     let archive = tokio::task::spawn_blocking(move || zip_files(files))

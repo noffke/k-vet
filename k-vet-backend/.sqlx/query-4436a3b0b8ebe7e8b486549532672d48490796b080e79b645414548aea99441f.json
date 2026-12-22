@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoice SET total_gross = $2\n              WHERE id = $1 AND total_gross IS NULL AND invoice_pdf_out_of_date(id) = false",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Numeric"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4436a3b0b8ebe7e8b486549532672d48490796b080e79b645414548aea99441f"
+}

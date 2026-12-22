@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT invoice.invoice_number, attachment.sha256 AS \"sha256?\"\n           FROM invoice\n           LEFT JOIN attachment ON attachment.id = invoice.pdf_attachment_id\n           WHERE invoice.status = 'sent'\n           ORDER BY invoice.invoice_number",
+  "query": "SELECT invoice.invoice_number, attachment.sha256 AS \"sha256?\"\n           FROM invoice\n           LEFT JOIN attachment ON attachment.id = invoice.pdf_attachment_id\n           WHERE invoice.status = 'sent' AND ($1::bigint[] IS NULL OR invoice.id = ANY($1))\n           ORDER BY invoice.invoice_number",
   "describe": {
     "columns": [
       {
@@ -27,12 +27,14 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Int8Array"
+      ]
     },
     "nullable": [
       false,
       false
     ]
   },
-  "hash": "d62bd37a1cf264c44141e0ffc82d722cf8c28b52afdf17d83a2c93628705e61a"
+  "hash": "c8345c0b86086d35d8d80e6feed52b1c1b77d41f6d50dc9fcbcff67f99f21d98"
 }

@@ -1005,6 +1005,12 @@ pub async fn set_lots(
 
     // Lot quantities are base units (ml, pieces), as a line counts them since migration 0039.
     let needed = Dispensed::of_line(current.quantity, current.pack_size).base_units(&target);
+    if selections
+        .iter()
+        .any(|selection| selection.quantity <= Decimal::ZERO)
+    {
+        return Err(AppError::field("quantity", "value.mustBePositive"));
+    }
     let selected: Decimal = selections.iter().map(|selection| selection.quantity).sum();
     if selected != needed {
         return Err(AppError::Validation(vec![FieldError::new(

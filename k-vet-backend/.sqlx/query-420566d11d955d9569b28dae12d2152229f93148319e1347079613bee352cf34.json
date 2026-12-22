@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE invoice SET pdf_attachment_id = $2, total_gross = $3, pdf_snapshot = $4\n          WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8",
+        "Numeric",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "420566d11d955d9569b28dae12d2152229f93148319e1347079613bee352cf34"
+}

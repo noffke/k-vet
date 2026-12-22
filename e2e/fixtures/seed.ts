@@ -305,7 +305,8 @@ export async function clearPendingInvoices(request: APIRequestContext): Promise<
   for (const invoice of invoices.filter((entry) => entry.status === 'accepted')) {
     await post(request, `/api/invoices/${invoice.id}/mark-posted`)
   }
-  await post(request, '/api/invoices/bulk-submit')
+  const sent: { id: number }[] = await (await request.get('/api/invoices?pending=true')).json()
+  await post(request, '/api/invoices/bulk-submit', { invoice_ids: sent.map(({ id }) => id) })
 }
 
 /**

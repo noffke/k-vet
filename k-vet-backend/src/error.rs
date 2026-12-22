@@ -192,6 +192,7 @@ fn constraint_field_message(constraint: &str) -> Option<(&'static str, &'static 
         "patient_sex_values" => ("sex", "patient.sex.invalid"),
         "drug_complete" => ("draft", "record.incomplete"),
         "drug_packaging_complete" => ("draft", "record.incomplete"),
+        "treatment_item_factor_positive" => ("factor", "value.mustBePositive"),
         "drug_packaging_quantity_positive" => ("quantity", "value.mustBePositive"),
         "drug_packaging_supplier_kind" => ("supplier_id", "packaging.supplierOnOriginalOnly"),
         "drug_packaging_one_original_idx" => ("kind", "packaging.originalAlreadyExists"),

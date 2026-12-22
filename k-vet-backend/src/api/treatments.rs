@@ -698,7 +698,8 @@ pub async fn copy_treatment(
                     unit: item.unit,
                     factor: item.factor,
                     got_number: item.got_number,
-                    travel_expenses: item.km.is_some(),
+                    // The price as it was billed, not today's for the same kilometres.
+                    travel_expenses: false,
                     per_visit: item.per_visit,
                     dispense: pricing.map(|pricing| PinnedDispense {
                         original_id: reference_id,
@@ -837,7 +838,8 @@ pub async fn load(connection: &mut PgConnection, id: i64) -> AppResult<Treatment
     )
     .fetch_optional(&mut *connection)
     .await?;
-    let pdf_stale = pdf.as_ref().and_then(|pdf| pdf.stale).unwrap_or(false);
+    // A live invoice whose PDF could not be made needs the same remedy: updating it.
+    let pdf_stale = pdf.as_ref().is_some_and(|pdf| pdf.stale.unwrap_or(true));
     let pdf_changes = pdf.filter(|_| pdf_stale).and_then(|pdf| {
         pdf.then
             .map(|then| PdfChanges::between(&then.0, &pdf.now.0))

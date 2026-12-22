@@ -321,6 +321,8 @@
     "additionalEmail": "Additional e-mail address",
     "all": "All invoices",
     "bulkDownload": "Download all PDFs",
+    "bulkNotDownloaded": "Added since the download, so not in the ZIP file: {{numbers}}. Please download again before handing them over.",
+    "bulkWithoutPdf": "Not handed over because the PDF is missing: {{numbers}}",
     "bulkSubmit": "Mark all as submitted",
     "bulkSubmitConfirm": "Mark {{count}} invoices as handed over to bookkeeping? The time is recorded.",
     "bulkSubmitConfirm_one": "Mark {{count}} invoice as handed over to bookkeeping? The time is recorded.",
@@ -644,6 +646,7 @@
     "templateMissing": "The file of this template is missing from the templates folder.",
     "unknownTemplate": "This template is not configured.",
     "unknownDocument": "This document does not belong to this appointment.",
+    "pdfStale": "The treatment has changed since the PDF was made, or the PDF is missing. Please update the invoice first.",
     "travelWithoutKm": "A Wegegeld line has no kilometres yet"
   },
   "patient": {

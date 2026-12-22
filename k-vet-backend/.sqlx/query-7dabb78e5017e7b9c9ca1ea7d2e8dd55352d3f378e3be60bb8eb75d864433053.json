@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n               SELECT 1 FROM drug_stock_movement movement\n                 JOIN treatment_item item ON item.id = movement.treatment_item_id\n                WHERE item.treatment_id = $1\n                  AND movement.kind = 'dispense'\n                  AND movement.frozen_at IS NOT NULL\n                  AND NOT EXISTS (SELECT 1 FROM drug_stock_movement reversal\n                                   WHERE reversal.reverses_movement_id = movement.id)\n           ) AS \"holds!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "holds!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "7dabb78e5017e7b9c9ca1ea7d2e8dd55352d3f378e3be60bb8eb75d864433053"
+}

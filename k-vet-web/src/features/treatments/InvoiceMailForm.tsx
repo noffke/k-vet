@@ -132,7 +132,7 @@ interface InvoiceMailFormProps {
   /** Shown above the buttons: what the action does beyond the mail. */
   notice?: ReactNode
   /** Why the button cannot be used yet; it stays disabled while this is set. */
-  blocked?: string | null | undefined
+  blocked?: ReactNode
   failedText: string
   pending: boolean
   failed: boolean
@@ -538,12 +538,12 @@ export function InvoiceMailForm({
       {notice}
 
       {blocked ? (
-        <p
+        <div
           className="mt-3 rounded-card border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger"
           role="alert"
         >
           {blocked}
-        </p>
+        </div>
       ) : null}
 
       {/* The mail server is never asked from here (migration 0026): what can fail on this

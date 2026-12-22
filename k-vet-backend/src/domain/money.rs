@@ -446,12 +446,12 @@ fn price_from(basis: Decimal, surcharge: Decimal, vat_percent: Decimal) -> DrugP
     }
     // Rounding happens once, on the net price the law computes and the catalogue stores; the
     // gross follows from it and is what the customer is shown.
-    let net = basis + surcharge;
+    let net = round_money(basis + surcharge);
     DrugPrice {
         basis_net: round_money(basis),
         surcharge: round_money(surcharge),
-        net: round_money(net),
-        gross: round_money(net * (Decimal::ONE + vat_percent / hundred())),
+        net,
+        gross: add_vat(net, vat_percent).gross,
     }
 }
 
@@ -990,10 +990,10 @@ mod tests {
     #[test]
     fn expensive_drugs_fall_under_the_reduced_rates_of_ampreisv_10_2() {
         // § 10(2): 30 % on the first 51.13 (§ 3(3) band) plus 25 % of the excess up to
-        // 127.82. 15.339 + 12.2175 = 27.5565 → net 127.5565 → gross 151.79.
+        // 127.82. 15.339 + 12.2175 = 27.5565 → net 127.56 → VAT 24.24 → gross 151.80.
         let hundred = drug_price_original(dec("100.00"), dec("19"), PricingPolicy::veterinary());
         assert_eq!(hundred.surcharge, dec("27.56"));
-        assert_eq!(hundred.gross, dec("151.79"));
+        assert_eq!(hundred.gross, dec("151.80"));
 
         // § 10(2): plus 20 % of the part above 127.82.
         // 15.339 + 19.1725 + 14.436 = 48.9475 → net 248.9475 → gross 296.25.

@@ -425,13 +425,42 @@ async fn write_dispenses(
     Ok(())
 }
 
+/// Whether the treatment holds stock a released invoice booked: frozen dispenses not given back.
+/// Also while the live invoice is only `created` — it may correct a released one, whose
+/// dispenses it took over.
+pub async fn holds_booked_stock(
+    connection: &mut PgConnection,
+    treatment_id: i64,
+) -> AppResult<bool> {
+    let holds = sqlx::query_scalar!(
+        r#"SELECT EXISTS (
+               SELECT 1 FROM drug_stock_movement movement
+                 JOIN treatment_item item ON item.id = movement.treatment_item_id
+                WHERE item.treatment_id = $1
+                  AND movement.kind = 'dispense'
+                  AND movement.frozen_at IS NOT NULL
+                  AND NOT EXISTS (SELECT 1 FROM drug_stock_movement reversal
+                                   WHERE reversal.reverses_movement_id = movement.id)
+           ) AS "holds!""#,
+        treatment_id,
+    )
+    .fetch_one(connection)
+    .await?;
+    Ok(holds)
+}
+
 /// A cancelled invoice (Storno) gives the treatment's stock back: compensating corrections for
-/// every frozen dispense, each linked to the movement it reverses, and its drafts deleted.
+/// every dispense, each linked to the movement it reverses.
 /// Idempotent: an already reversed movement is skipped.
+///
+/// Drafts — a drug added or changed since the release — are frozen and given back like the rest
+/// rather than deleted: [`book_given_back`] knows by the reversal which lines to book again.
+/// Deleted without a trace, such a drug was billed by the next invoice and never left the shelf.
 pub async fn reverse_treatment_dispenses(
     connection: &mut PgConnection,
     treatment_id: i64,
 ) -> AppResult<u64> {
+    freeze_treatment(&mut *connection, treatment_id).await?;
     let movements = sqlx::query!(
         r#"SELECT movement.id, movement.lot_id, movement.quantity
            FROM drug_stock_movement movement
@@ -447,19 +476,6 @@ pub async fn reverse_treatment_dispenses(
     )
     .fetch_all(&mut *connection)
     .await?;
-    // Drafts — a change made after the release, not yet invoiced — were never booked.
-    sqlx::query!(
-        "DELETE FROM drug_stock_movement movement
-          USING treatment_item item
-          WHERE item.id = movement.treatment_item_id
-            AND item.treatment_id = $1
-            AND movement.kind = 'dispense'
-            AND movement.frozen_at IS NULL",
-        treatment_id,
-    )
-    .execute(&mut *connection)
-    .await?;
-
     let mut written = 0u64;
     for movement in movements {
         sqlx::query!(

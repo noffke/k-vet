@@ -1632,11 +1632,20 @@ export const ListInvoicesResponseItem = zod.object({
 export const ListInvoicesResponse = zod.array(ListInvoicesResponseItem)
 
 
+export const BulkSubmitInvoicesBody = zod.object({
+  "invoice_ids": zod.array(zod.int())
+}).describe('Which invoices are handed over: the ones the page showed. The mail queue moves invoices on by\nitself, so "all that are waiting" can be more than the vet saw, and downloaded.')
+
 export const BulkSubmitInvoicesResponse = zod.object({
   "submitted": zod.int().describe('How many invoices were handed over.'),
-  "invoice_numbers": zod.array(zod.string()).describe('Their numbers, so the vet can tick them off against the bookkeeper\'s list.')
+  "invoice_numbers": zod.array(zod.string()).describe('Their numbers, so the vet can tick them off against the bookkeeper\'s list.'),
+  "without_pdf": zod.array(zod.string()).describe('Asked for, and left waiting: without a PDF the bookkeeper got nothing for them.')
 })
 
+
+export const PendingInvoicePdfsQueryParams = zod.object({
+  "ids": zod.string().optional().describe('Invoice ids, separated by commas; absent, every waiting one.')
+})
 
 export const PendingInvoicePdfsResponse = zod.unknown()
 

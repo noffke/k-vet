@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT treatment_id, total_gross FROM invoice WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "treatment_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "invoice",
+            "name": "treatment_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "total_gross",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "invoice",
+            "name": "total_gross"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "2368d9c5c82c4a26c86121b9d4335f08cc8c953f3501760cba417290de47ee3a"
+}

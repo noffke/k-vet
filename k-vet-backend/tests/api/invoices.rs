@@ -523,6 +523,7 @@ async fn a_line_changed_after_a_storno_is_not_booked_twice() {
     assert_eq!(changed.status, StatusCode::OK);
     assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("80"));
 
+    create_invoice(&app, billed.treatment_id).await;
     assert_eq!(accept(&app, invoice_id).await.status, StatusCode::OK);
     assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("80"));
 }
@@ -1371,6 +1372,7 @@ async fn a_wegegeld_line_without_kilometres_holds_the_invoice_back() {
         json!({ "km": "5" }),
     )
     .await;
+    create_invoice(&app, treatment_id).await;
     assert_eq!(accept().await.status, StatusCode::OK);
 }
 
@@ -1832,4 +1834,244 @@ async fn a_released_invoice_can_be_corrected_any_number_of_times() {
     assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("90"));
     let fourth = create_invoice(&app, billed.treatment_id).await;
     assert!(!numbers.contains(&fourth["invoice_number"]));
+}
+
+/// Adds a drug line to the treatment, dispensing `quantity` ml.
+async fn add_drug_line(app: &TestApp, billed: &Billed, quantity: &str) {
+    let added = app
+        .post(
+            &format!("/api/treatments/{}/items", billed.treatment_id),
+            json!({
+                "kind": "drug_packaging",
+                "drug_packaging_id": billed.packaging_id,
+                "quantity": quantity
+            }),
+        )
+        .await;
+    assert!(added.status.is_success(), "{:?}", added.status);
+}
+
+async fn cancel(app: &TestApp, invoice: &Value) {
+    let cancelled = app
+        .post_empty(&format!("/api/invoices/{}/cancel", invoice["id"]))
+        .await;
+    assert_eq!(cancelled.status, StatusCode::OK);
+}
+
+/// A drug added after the release is given back by the Storno like the rest, so the invoice
+/// issued after it takes both off the shelf. It used to bill the second one without.
+#[tokio::test]
+async fn a_drug_added_after_the_release_leaves_the_shelf_with_the_next_invoice() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    let released = release(&app, billed.treatment_id).await;
+    add_drug_line(&app, &billed, "20").await;
+    assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("70"));
+
+    cancel(&app, &released).await;
+    assert_eq!(
+        common::lot_remaining(&pool, billed.lot_id).await,
+        dec("100")
+    );
+
+    release(&app, billed.treatment_id).await;
+    assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("70"));
+}
+
+/// Cancelling the correction of a released invoice leaves no invoice at all: the stock comes
+/// back, though the cancelled one had not been released itself.
+#[tokio::test]
+async fn cancelling_an_unreleased_correction_returns_the_stock() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    release(&app, billed.treatment_id).await;
+    let correction = create_invoice(&app, billed.treatment_id).await;
+    assert_eq!(correction["status"], "created");
+    assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("90"));
+
+    cancel(&app, &correction).await;
+    assert_eq!(
+        common::lot_remaining(&pool, billed.lot_id).await,
+        dec("100")
+    );
+
+    release(&app, billed.treatment_id).await;
+    assert_eq!(common::lot_remaining(&pool, billed.lot_id).await, dec("90"));
+}
+
+/// An invoice's total is what its PDF asks for, whatever becomes of the positions.
+#[tokio::test]
+async fn an_invoice_keeps_the_total_it_was_written_with() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    let first = release(&app, billed.treatment_id).await;
+    let total_of = async |id: &Value| {
+        app.get(&format!("/api/invoices/{id}")).await.json()["total_gross"].clone()
+    };
+    add_drug_line(&app, &billed, "20").await;
+    assert_eq!(total_of(&first["id"]).await, first["total_gross"]);
+
+    let second = create_invoice(&app, billed.treatment_id).await;
+    assert_ne!(second["total_gross"], first["total_gross"]);
+    let listed = app.get("/api/invoices?cancelled=true").await.json();
+    let totals: Vec<&Value> = listed
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|invoice| &invoice["total_gross"])
+        .collect();
+    assert_eq!(totals, vec![&second["total_gross"], &first["total_gross"]]);
+}
+
+/// Invoices from before the total was kept: filled in where the PDF still shows the treatment.
+#[tokio::test]
+async fn totals_are_filled_in_only_where_the_pdf_is_current() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let current = billable_treatment(&app, &pool).await;
+    let changed = billable_treatment(&app, &pool).await;
+    let current_invoice = release(&app, current.treatment_id).await;
+    release(&app, changed.treatment_id).await;
+    add_drug_line(&app, &changed, "20").await;
+    sqlx::query("UPDATE invoice SET total_gross = NULL")
+        .execute(&pool)
+        .await
+        .expect("as before migration 0056");
+
+    let filled = k_vet_backend::api::invoices::fill_totals(&pool)
+        .await
+        .expect("fill");
+    assert_eq!(filled, 1);
+    let kept: Option<Decimal> =
+        sqlx::query_scalar("SELECT total_gross FROM invoice WHERE treatment_id = $1")
+            .bind(current.treatment_id)
+            .fetch_one(&pool)
+            .await
+            .expect("total");
+    assert_eq!(
+        kept.map(|total| total.to_string()).as_deref(),
+        current_invoice["total_gross"].as_str()
+    );
+    let unknown: Option<Decimal> =
+        sqlx::query_scalar("SELECT total_gross FROM invoice WHERE treatment_id = $1")
+            .bind(changed.treatment_id)
+            .fetch_one(&pool)
+            .await
+            .expect("total");
+    assert_eq!(unknown, None, "what it asked for is only on its PDF");
+}
+
+/// The PDF is what goes out, so an invoice is released only while it shows the treatment.
+#[tokio::test]
+async fn an_outdated_or_missing_pdf_is_not_released() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    let invoice = create_invoice(&app, billed.treatment_id).await;
+    let id = invoice["id"].as_i64().unwrap_or_default();
+    add_drug_line(&app, &billed, "20").await;
+
+    let refused = accept(&app, id).await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused.json()["errors"][0]["message"], "invoice.pdfStale");
+
+    create_invoice(&app, billed.treatment_id).await;
+    sqlx::query("UPDATE invoice SET pdf_attachment_id = NULL WHERE id = $1")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .expect("a render that failed");
+    let refused = accept(&app, id).await;
+    assert_eq!(refused.json()["errors"][0]["message"], "invoice.pdfStale");
+
+    create_invoice(&app, billed.treatment_id).await;
+    assert_eq!(accept(&app, id).await.status, StatusCode::OK);
+}
+
+/// A PDF that cannot be made leaves the invoice without one, not with the old one looking
+/// current; and an update with nothing left to bill is refused before anything is cancelled.
+#[tokio::test]
+async fn a_failed_render_and_an_emptied_treatment_leave_no_wrong_invoice() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    let invoice = create_invoice(&app, billed.treatment_id).await;
+    let broken = TestApp::with_config(pool.clone(), |config| {
+        config.invoice.typst_template = Some("/nowhere/invoice.typ".into());
+    })
+    .await;
+    let failed = broken
+        .post(
+            &format!("/api/treatments/{}/invoice", billed.treatment_id),
+            json!({ "note": "neu" }),
+        )
+        .await;
+    assert_eq!(failed.status, StatusCode::INTERNAL_SERVER_ERROR);
+    let after = app
+        .get(&format!("/api/invoices/{}", invoice["id"]))
+        .await
+        .json();
+    assert_eq!(after["note"], "neu");
+    assert!(after["pdf_attachment_id"].is_null());
+
+    let released = release(&app, billed.treatment_id).await;
+    for line in line_ids(&app, billed.treatment_id).await {
+        app.delete(&format!("/api/treatment-items/{line}")).await;
+    }
+    let refused = app
+        .post(
+            &format!("/api/treatments/{}/invoice", billed.treatment_id),
+            json!({}),
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused.json()["errors"][0]["message"], "invoice.noLines");
+    let kept = app
+        .get(&format!("/api/invoices/{}", released["id"]))
+        .await
+        .json();
+    assert_eq!(kept["status"], "accepted");
+}
+
+/// Neither a free nor a negative position, and no lot that gives back what another takes twice.
+#[tokio::test]
+async fn factors_and_lot_quantities_are_positive() {
+    let db = common::database().await;
+    let pool = db.pool();
+    let app = TestApp::new(pool.clone()).await;
+    let billed = billable_treatment(&app, &pool).await;
+    let lines = line_ids(&app, billed.treatment_id).await;
+    let refused = app
+        .patch(
+            &format!("/api/treatment-items/{}", lines[0]),
+            json!({ "factor": "0" }),
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(refused.json()["errors"][0]["field"], "factor");
+
+    let other = common::seed_lot(&pool, billed.packaging_id, 1, dec("100"), None).await;
+    let refused = app
+        .post(
+            &format!("/api/treatment-items/{}/lots", lines[1]),
+            json!([
+                { "lot_id": billed.lot_id, "quantity": "15" },
+                { "lot_id": other, "quantity": "-5" }
+            ]),
+        )
+        .await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        refused.json()["errors"][0]["message"],
+        "value.mustBePositive"
+    );
 }

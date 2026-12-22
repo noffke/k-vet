@@ -35,6 +35,7 @@ import type {
   Appointment,
   Attachment,
   BulkDeleteItems,
+  BulkSubmit,
   BulkSubmitResult,
   CheckAddress,
   CreateAppointment,
@@ -100,6 +101,7 @@ import type {
   PatientFile,
   PatientTreatment,
   PatientTreatmentSummary,
+  PendingInvoicePdfsParams,
   PickerItem,
   PickerItemsParams,
   PricePreview,
@@ -4161,14 +4163,14 @@ export const getBulkSubmitInvoicesUrl = () => {
   return `/api/invoices/bulk-submit`
 }
 
-export const bulkSubmitInvoices = async ( options?: Parameters<typeof apiFetch>[1]): Promise<BulkSubmitResult> => {
+export const bulkSubmitInvoices = async (bulkSubmit: BulkSubmit, options?: Parameters<typeof apiFetch>[1]): Promise<BulkSubmitResult> => {
 
   return apiFetch<BulkSubmitResult>(getBulkSubmitInvoicesUrl(),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(bulkSubmit)
   }
 );}
 
@@ -4179,8 +4181,8 @@ export const bulkSubmitInvoices = async ( options?: Parameters<typeof apiFetch>[
 export const getBulkSubmitInvoicesMutationKey = () => ['bulkSubmitInvoices'] as const;
 
 export const getBulkSubmitInvoicesMutationOptions = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkSubmitInvoices>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof bulkSubmitInvoices>>, TError,void, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkSubmitInvoices>>, TError,BulkSubmitInvoicesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bulkSubmitInvoices>>, TError,BulkSubmitInvoicesMutationVariables, TContext> => {
 
 const mutationKey = getBulkSubmitInvoicesMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -4192,10 +4194,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkSubmitInvoices>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bulkSubmitInvoices>>, BulkSubmitInvoicesMutationVariables> = (props) => {
+          const {data} = props ?? {};
 
-
-          return  bulkSubmitInvoices(requestOptions)
+          return  bulkSubmitInvoices(data,requestOptions)
         }
 
 
@@ -4206,32 +4208,39 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type BulkSubmitInvoicesMutationResult = NonNullable<Awaited<ReturnType<typeof bulkSubmitInvoices>>>
-
+    export type BulkSubmitInvoicesMutationBody = BulkSubmit
     export type BulkSubmitInvoicesMutationError = unknown
-
+    export type BulkSubmitInvoicesMutationVariables = {data: BulkSubmit}
 
     export const useBulkSubmitInvoices = <TError = unknown,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkSubmitInvoices>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bulkSubmitInvoices>>, TError,BulkSubmitInvoicesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof bulkSubmitInvoices>>,
         TError,
-        void,
+        BulkSubmitInvoicesMutationVariables,
         TContext
       > => {
       return useMutation(getBulkSubmitInvoicesMutationOptions(options), queryClient);
     }
 
-export const getPendingInvoicePdfsUrl = () => {
+export const getPendingInvoicePdfsUrl = (params?: PendingInvoicePdfsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/invoices/pending-pdfs`
+  return stringifiedParams.length > 0 ? `/api/invoices/pending-pdfs?${stringifiedParams}` : `/api/invoices/pending-pdfs`
 }
 
-export const pendingInvoicePdfs = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+export const pendingInvoicePdfs = async (params?: PendingInvoicePdfsParams, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
 
-  return apiFetch<void>(getPendingInvoicePdfsUrl(),
+  return apiFetch<void>(getPendingInvoicePdfsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -4244,24 +4253,24 @@ export const pendingInvoicePdfs = async ( options?: Parameters<typeof apiFetch>[
 
 
 
-export const getPendingInvoicePdfsQueryKey = () => {
+export const getPendingInvoicePdfsQueryKey = (params?: PendingInvoicePdfsParams,) => {
     const queryKey = [
-    `/api/invoices/pending-pdfs`
+    `/api/invoices/pending-pdfs`, ...(params ? [params] : [])
     ] as const;
     return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof pendingInvoicePdfs>>, void>;
     }
 
 
-export const getPendingInvoicePdfsQueryOptions = <TData = Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError = void>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getPendingInvoicePdfsQueryOptions = <TData = Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError = void>(params?: PendingInvoicePdfsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getPendingInvoicePdfsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getPendingInvoicePdfsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof pendingInvoicePdfs>>> = ({ signal }) => pendingInvoicePdfs({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof pendingInvoicePdfs>>> = ({ signal }) => pendingInvoicePdfs(params, { signal, ...requestOptions });
 
 
 
@@ -4275,7 +4284,7 @@ export type PendingInvoicePdfsQueryError = void
 
 
 export function usePendingInvoicePdfs<TData = Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError = void>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>> & Pick<
+ params: undefined |  PendingInvoicePdfsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof pendingInvoicePdfs>>,
           TError,
@@ -4285,7 +4294,7 @@ export function usePendingInvoicePdfs<TData = Awaited<ReturnType<typeof pendingI
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError> }
 export function usePendingInvoicePdfs<TData = Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>> & Pick<
+ params?: PendingInvoicePdfsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof pendingInvoicePdfs>>,
           TError,
@@ -4295,15 +4304,15 @@ export function usePendingInvoicePdfs<TData = Awaited<ReturnType<typeof pendingI
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError> }
 export function usePendingInvoicePdfs<TData = Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: PendingInvoicePdfsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError> }
 export function usePendingInvoicePdfs<TData = Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError = void>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ params?: PendingInvoicePdfsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError> } {
 
-  const queryOptions = getPendingInvoicePdfsQueryOptions(options)
+  const queryOptions = getPendingInvoicePdfsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof pendingInvoicePdfs>>, TError> };
 

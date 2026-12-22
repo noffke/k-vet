@@ -11,4 +11,6 @@ export interface BulkSubmitResult {
   submitted: number;
   /** Their numbers, so the vet can tick them off against the bookkeeper's list. */
   invoice_numbers: string[];
+  /** Asked for, and left waiting: without a PDF the bookkeeper got nothing for them. */
+  without_pdf: string[];
 }

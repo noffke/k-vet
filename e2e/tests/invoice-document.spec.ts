@@ -207,4 +207,33 @@ test.describe('the invoice document', () => {
     // The footer keeps the bank details, as on every invoice.
     expect(text).toContain('IBAN: DE')
   })
+
+  test('an invoice changed since its PDF is updated before it can be released', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    const patientId = await seedPatient(request, customerId)
+    const { treatmentId } = await seedTreatment(request, patientId)
+    const { serviceId } = await seedService(request)
+    const addLine = () =>
+      request.post(`/api/treatments/${treatmentId}/items`, {
+        data: { kind: 'service', service_id: serviceId, quantity: '1' },
+      })
+    await addLine()
+    await request.post(`/api/treatments/${treatmentId}/invoice`, { data: {} })
+    await addLine()
+
+    await signIn(page, `/treatments/${treatmentId}/invoice/accept`)
+    await expect(page.getByText('Bitte zuerst die Rechnung aktualisieren')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Rechnung freigeben' }).last()).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Rechnung aktualisieren' }).click()
+    await expect(page).toHaveURL(new RegExp(`/treatments/${treatmentId}/invoice$`))
+    await page.getByRole('button', { name: 'Rechnung aktualisieren' }).last().click()
+    await expect(page).not.toHaveURL(/invoice$/)
+
+    await page.goto(`/treatments/${treatmentId}/invoice/accept`)
+    await expect(page.getByRole('button', { name: 'Rechnung freigeben' }).last()).toBeEnabled()
+  })
 })

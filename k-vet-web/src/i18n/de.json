@@ -321,6 +321,8 @@
     "additionalEmail": "Weitere E-Mail-Adresse",
     "all": "Alle Rechnungen",
     "bulkDownload": "Alle PDFs herunterladen",
+    "bulkNotDownloaded": "Seit dem Herunterladen dazugekommen, also nicht in der ZIP-Datei: {{numbers}}. Bitte noch einmal herunterladen, bevor Sie sie übergeben.",
+    "bulkWithoutPdf": "Nicht übergeben, weil das PDF fehlt: {{numbers}}",
     "bulkSubmit": "Alle als übergeben markieren",
     "bulkSubmitConfirm": "{{count}} Rechnungen als an die Buchhaltung übergeben markieren? Der Zeitpunkt wird festgehalten.",
     "bulkSubmitConfirm_one": "{{count}} Rechnung als an die Buchhaltung übergeben markieren? Der Zeitpunkt wird festgehalten.",
@@ -644,6 +646,7 @@
     "templateMissing": "Die Datei dieser Vorlage fehlt im Vorlagenordner.",
     "unknownTemplate": "Diese Vorlage ist nicht eingerichtet.",
     "unknownDocument": "Dieses Dokument gehört nicht zu diesem Termin.",
+    "pdfStale": "Die Behandlung hat sich geändert, seit das PDF erstellt wurde, oder es fehlt. Bitte zuerst die Rechnung aktualisieren.",
     "travelWithoutKm": "Eine Wegegeld-Position hat noch keine Kilometer"
   },
   "patient": {
