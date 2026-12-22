@@ -11,6 +11,10 @@ here: one container image, one database, no cloud services, no registry, no buil
 time. The vet works on a laptop in the practice and on a Pixel 9a during house calls, so both
 layouts are first-class — not one design squeezed onto a phone.
 
+**k-vet is built for one user.** There is one login, and the app assumes that one person works
+with it at a time — on whichever device is at hand. It is not made for several people entering
+data at the same moment: such overlapping changes are neither coordinated nor tested for.
+
 ## What it does
 
 - **Appointments and treatments** — an appointment holds one or more treatments; each animal's

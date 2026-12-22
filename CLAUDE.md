@@ -9,6 +9,11 @@ image plus PostgreSQL** on a Raspberry Pi (the image is built on the Pi itself; 
 Single user, no multi-tenancy, no runtime services beyond Postgres. The vet works on a laptop
 *and* on a Pixel 9a during house calls — both viewports are first-class.
 
+**One person, one thing at a time** (decided 2026-12-22): k-vet is not built for several users
+working at once. Races between two requests of different people are not a defect here — no locks
+and no concurrency tests for them. What one person can cause alone still counts: a double click, a
+slow request overtaken by the next, the mail job running while they work.
+
 Three documents outrank your judgement and each other in this order:
 
 1. `.specify/memory/constitution.md` — hard rules (no `unwrap`/`expect` in Rust library code,
