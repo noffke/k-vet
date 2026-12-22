@@ -65,6 +65,10 @@ updates:
     groups:
       web-minor-and-patch:
         patterns: ["*"]
+        # orval on its own: a new version usually writes a different API client, which is
+        # committed, so its pull request fails the drift check until `npm run generate:api` is
+        # run on the branch. In the group it held every other update back with it.
+        exclude-patterns: ["orval"]
         update-types: ["minor", "patch"]
     ignore:
       # @types/node describes the Node the project runs on — the Dockerfile's LTS line — so it

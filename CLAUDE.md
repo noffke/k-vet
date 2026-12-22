@@ -353,7 +353,8 @@ overflow sheet).
 
 Dependency bumps arrive as Dependabot pull requests (`.github/dependabot.yml`: cargo, both npm
 directories, actions, Docker base images, compose images — patch/minor grouped, majors on their
-own). Pins stay exact; the one Dependabot cannot reach is the `sqlx-cli` version above. Node is
+own). orval also comes on its own: when its output changes, run `npm run generate:api` on the pull
+request's branch and commit the client, or the drift check keeps it from merging. Pins stay exact; the one Dependabot cannot reach is the `sqlx-cli` version above. Node is
 the `node:` tag in the `Dockerfile` — the LTS line, which Dependabot moves within its major only —
 and CI reads its version from there. `@types/node` (both npm directories) and `.nvmrc` follow the
 same major; moving to the next LTS changes all three together. `engines` in both `package.json`
