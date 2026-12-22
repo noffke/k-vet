@@ -1,8 +1,8 @@
 import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { writesSettled } from '@/api/fetcher'
 import { Button } from '@/components/ui/button'
+import { reloadSaved } from '@/lib/reload'
 import { useNewVersion } from '@/lib/version'
 
 /**
@@ -22,10 +22,7 @@ export function UpdateBanner() {
 
   const reload = async () => {
     setReloading(true)
-    // Leaving a field is what saves it; Safari does not move the focus to a clicked button.
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-    await writesSettled()
-    window.location.reload()
+    await reloadSaved()
   }
 
   return (

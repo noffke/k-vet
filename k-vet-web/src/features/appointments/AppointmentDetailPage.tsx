@@ -31,6 +31,7 @@ import {
   NotBilledBadge,
   PdfStaleBadge,
 } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { TimeInput } from '@/components/TimeInput'
 import { Button } from '@/components/ui/button'
@@ -124,8 +125,7 @@ export function AppointmentDetailPage() {
     },
   })
 
-  if (appointment.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!appointment.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!appointment.data) return <RecordState query={appointment} />
 
   const record = appointment.data
   const startsAt = record.starts_at ? new Date(record.starts_at) : null

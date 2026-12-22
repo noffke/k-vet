@@ -97,6 +97,11 @@ pub async fn handler(State(state): State<AppState>, uri: Uri) -> Response {
             bytes,
         )
             .into_response(),
+        // A script of the release before, asked for by a page still open: no page of ours, and
+        // answering with one would be read as a broken script.
+        Err(_) if relative.starts_with("assets") => {
+            (StatusCode::NOT_FOUND, "not found").into_response()
+        }
         // An unknown path is a client-side route: hand the SPA its entry document.
         Err(_) if relative != Path::new(INDEX) => serve_index(web_dir).await,
         Err(_) => missing_frontend(web_dir),

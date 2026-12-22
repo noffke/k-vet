@@ -3,16 +3,11 @@ import { Link } from '@tanstack/react-router'
 import { MailX, RotateCcw, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import {
-  getGetDashboardQueryKey,
-  getGetInvoiceQueryKey,
-  getGetTreatmentQueryKey,
-  useRemoveQueuedMail,
-  useRetryQueuedMail,
-} from '@/api/generated/endpoints'
+import { useRemoveQueuedMail, useRetryQueuedMail } from '@/api/generated/endpoints'
 import type { FailedMail } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { useLocaleFormat } from '@/lib/locale'
+import { invoiceChanged } from '@/lib/refresh'
 
 /**
  * Every invoice mail that failed on the way out (migration 0026): still being retried, or given
@@ -50,11 +45,8 @@ function FailedMailRow({ entry }: { entry: FailedMail }) {
   const { mail } = entry
 
   // The card, the invoice and the appointment it belongs to all show the queued mail.
-  const refresh = async () => {
-    await client.invalidateQueries({ queryKey: getGetDashboardQueryKey() })
-    await client.invalidateQueries({ queryKey: getGetInvoiceQueryKey(mail.invoice_id) })
-    await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(entry.treatment_id) })
-  }
+  const refresh = () =>
+    invoiceChanged(client, { treatmentId: entry.treatment_id, invoiceId: mail.invoice_id })
   const retry = useRetryQueuedMail({
     mutation: {
       onSuccess: async () => {

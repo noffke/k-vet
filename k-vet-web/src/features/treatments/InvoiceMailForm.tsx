@@ -20,6 +20,7 @@ import type {
 import { BackLink } from '@/components/BackLink'
 import { DateInput } from '@/components/DateInput'
 import { PageHeader } from '@/components/PageHeader'
+import { RecordState } from '@/components/RecordState'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { CheckboxField, TextField } from '@/components/ui/field'
@@ -204,8 +205,7 @@ export function InvoiceMailForm({
   // Back where the vet came from — the appointment with its animal's tab.
   const back = useGoBack({ to: '/treatments/$id', params: { id: String(treatmentId) } })
 
-  if (treatment.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!treatment.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!treatment.data) return <RecordState query={treatment} />
   const record = treatment.data
   const current = record.invoice
 

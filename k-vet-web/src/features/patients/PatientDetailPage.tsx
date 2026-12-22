@@ -29,6 +29,7 @@ import { NoteField } from '@/components/NoteField'
 import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
@@ -95,8 +96,7 @@ export function PatientDetailPage() {
       : { to: '/customers' },
   )
 
-  if (patient.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!patient.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!patient.data) return <RecordState query={patient} />
   const record = patient.data
 
   const field = (key: keyof Patient & string, label: string) => (

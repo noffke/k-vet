@@ -599,6 +599,7 @@
   "error": {
     "generic": "Etwas ist schiefgelaufen.",
     "notFound": "Nicht gefunden.",
+    "page": "Diese Seite konnte nicht geladen werden.",
     "unauthorized": "Bitte erneut anmelden."
   },
   "item": {

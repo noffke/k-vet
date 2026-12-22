@@ -26,6 +26,7 @@ import { ItemPicker } from '@/components/ItemPicker'
 import { MapsLink } from '@/components/MapsLink'
 import { PageHeader } from '@/components/PageHeader'
 import { PositionList } from '@/components/PositionRow'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
@@ -289,13 +290,10 @@ function QuoteEditor({ id, onMade }: { id: number | undefined; onMade: (id: numb
 
   // Nothing to type into before the stored quote is there: it would replace what was typed.
   if (!quote.loaded) {
-    return quote.loadFailed ? (
-      <div className="flex flex-col items-start gap-3" role="alert">
-        <p className="text-sm text-danger">{t('list.error')}</p>
-        <Button onClick={quote.reload}>{t('save.retry')}</Button>
-      </div>
-    ) : (
-      <p className="text-sm text-ink-faint">{t('list.loading')}</p>
+    return (
+      <RecordState
+        query={{ isPending: !quote.loadFailed, error: quote.loadError, refetch: quote.reload }}
+      />
     )
   }
 

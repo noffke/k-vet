@@ -2,14 +2,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import {
-  getGetInvoiceQueryKey,
-  getGetTreatmentQueryKey,
   useGetCancellationEmailTemplate,
   useGetInvoice,
   useGetTreatment,
   useSendInvoiceCancellation,
 } from '@/api/generated/endpoints'
 import { InvoiceMailForm, useQueuedToast } from '@/features/treatments/InvoiceMailForm'
+import { invoiceChanged } from '@/lib/refresh'
 import { useGoBack } from '@/lib/trail'
 
 /**
@@ -35,8 +34,7 @@ export function InvoiceCancellationPage() {
     mutation: {
       onSuccess: async (queued) => {
         announce(queued.email_queue)
-        await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(treatmentId) })
-        await client.invalidateQueries({ queryKey: getGetInvoiceQueryKey(queued.id) })
+        await invoiceChanged(client, { treatmentId, invoiceId: queued.id })
         await back()
       },
     },

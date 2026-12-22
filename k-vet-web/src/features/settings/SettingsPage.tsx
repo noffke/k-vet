@@ -6,6 +6,7 @@ import { getGetSettingsQueryKey, useGetSettings, usePatchSettings } from '@/api/
 import type { Settings } from '@/api/generated/model'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PageHeader } from '@/components/PageHeader'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
@@ -45,8 +46,7 @@ export function SettingsPage() {
   })
 
   const upload = useUpload()
-  if (settings.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!settings.data) return <p className="text-sm text-danger">{t('list.error')}</p>
+  if (!settings.data) return <RecordState query={settings} />
   const record = settings.data
 
   const errorFor = (field: keyof Settings & string) =>

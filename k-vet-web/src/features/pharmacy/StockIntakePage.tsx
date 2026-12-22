@@ -17,6 +17,7 @@ import {
 import { BackLink } from '@/components/BackLink'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PageHeader } from '@/components/PageHeader'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { ScanField } from '@/components/ScanField'
 import { Button } from '@/components/ui/button'
@@ -167,8 +168,7 @@ export function StockIntakePage() {
     }
   }
 
-  if (drug.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!drug.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!drug.data) return <RecordState query={drug} />
   const record = drug.data
   if (form === null || gone) {
     // A kept intake that is gone — booked or deleted meanwhile — is not shown as a new one.

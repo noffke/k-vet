@@ -1,6 +1,6 @@
 import { Navigate, useParams } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
 import { useGetTreatment } from '@/api/generated/endpoints'
+import { RecordState } from '@/components/RecordState'
 
 /**
  * Where `/treatments/$id` leads now: the appointment it belongs to.
@@ -11,7 +11,6 @@ import { useGetTreatment } from '@/api/generated/endpoints'
  * history, so the back button does not bounce off it.
  */
 export function TreatmentPage() {
-  const { t } = useTranslation()
   const { id } = useParams({ from: '/app/treatments/$id' })
   const treatment = useGetTreatment(Number(id))
 
@@ -24,6 +23,5 @@ export function TreatmentPage() {
       />
     )
   }
-  if (treatment.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  return <RecordState query={treatment} />
 }

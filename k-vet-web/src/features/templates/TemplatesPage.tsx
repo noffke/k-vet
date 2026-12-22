@@ -39,6 +39,7 @@ import { ItemPicker } from '@/components/ItemPicker'
 import { LoadMore } from '@/components/LoadMore'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SavedNumberInput } from '@/components/SavedNumber'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
@@ -183,8 +184,7 @@ export function TemplateDetailPage() {
   // Where a deleted draft leaves to: back the way the vet came, else the template list.
   const leave = useGoBack({ to: '/templates' })
 
-  if (template.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!template.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!template.data) return <RecordState query={template} />
   const record = template.data
   const lines = items.data ?? []
 

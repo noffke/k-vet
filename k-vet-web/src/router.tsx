@@ -2,44 +2,34 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   Outlet,
   redirect,
 } from '@tanstack/react-router'
 import { AppLayout } from '@/components/AppLayout'
-import { AppointmentDetailPage } from '@/features/appointments/AppointmentDetailPage'
-import { AppointmentsPage } from '@/features/appointments/AppointmentsPage'
-import { PackingListPage } from '@/features/appointments/PackingListPage'
+import { PageError } from '@/components/PageError'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { sessionQueryOptions } from '@/features/auth/session'
-import { CustomerDetailPage } from '@/features/customers/CustomerDetailPage'
-import { CustomersPage } from '@/features/customers/CustomersPage'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
-import { InvoicesPage } from '@/features/invoices/InvoicesPage'
-import {
-  ManufacturerDetailPage,
-  SupplierDetailPage,
-} from '@/features/masterdata/AddressBookDetailPage'
-import { MasterDataPage } from '@/features/masterdata/MasterDataPage'
-import { PatientDetailPage } from '@/features/patients/PatientDetailPage'
-import { DeliveryPage } from '@/features/pharmacy/DeliveryPage'
-import { DrugDetailPage } from '@/features/pharmacy/DrugDetailPage'
-import { LotDetailPage } from '@/features/pharmacy/LotDetailPage'
-import { PharmacyPage } from '@/features/pharmacy/PharmacyPage'
-import { StockCorrectionPage } from '@/features/pharmacy/StockCorrectionPage'
-import { StockIntakePage } from '@/features/pharmacy/StockIntakePage'
-import { QuotePage } from '@/features/quote/QuotePage'
-import { ServiceDetailPage, ServicesPage } from '@/features/services/ServicesPage'
-import { SettingsPage } from '@/features/settings/SettingsPage'
 import { NotFoundPage } from '@/features/shell/NotFoundPage'
-import { TemplateDetailPage, TemplatesPage } from '@/features/templates/TemplatesPage'
-import { TextBlockDetailPage } from '@/features/textblocks/TextBlockDetailPage'
-import { TextBlocksPage } from '@/features/textblocks/TextBlocksPage'
-import { InvoiceAcceptPage } from '@/features/treatments/InvoiceAcceptPage'
-import { InvoiceCancellationPage } from '@/features/treatments/InvoiceCancellationPage'
-import { InvoiceCreatePage } from '@/features/treatments/InvoiceCreatePage'
-import { InvoiceSendPage } from '@/features/treatments/InvoiceSendPage'
-import { TreatmentPage } from '@/features/treatments/TreatmentPage'
 import { queryClient } from '@/lib/query'
+
+/**
+ * A page whose script is loaded when it is first gone to — or pointed at (`defaultPreload`). The
+ * Übersicht and the login come with the app, being what it opens on.
+ *
+ * The router would reload the browser by itself when a script is missing, and cut off what the
+ * page just left is still saving; it recognises that by the browser's message, so the error is
+ * passed on as another one, and `PageError` offers the reload.
+ */
+const page: typeof lazyRouteComponent = (load, name) =>
+  lazyRouteComponent(
+    () =>
+      load().catch((cause: unknown) => {
+        throw new Error('a page could not be loaded', { cause })
+      }),
+    name,
+  )
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -73,13 +63,13 @@ const appRoute = createRoute({
 const invoicesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/invoices',
-  component: InvoicesPage,
+  component: page(() => import('@/features/invoices/InvoicesPage'), 'InvoicesPage'),
 })
 
 const settingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/settings',
-  component: SettingsPage,
+  component: page(() => import('@/features/settings/SettingsPage'), 'SettingsPage'),
 })
 
 const dashboardRoute = createRoute({
@@ -94,7 +84,7 @@ const appointmentsRoute = createRoute({
   // `when=past` is the "Vergangen" tab; absent means "Anstehend".
   validateSearch: (search: Record<string, unknown>): { when?: 'past' } =>
     search.when === 'past' ? { when: 'past' } : {},
-  component: AppointmentsPage,
+  component: page(() => import('@/features/appointments/AppointmentsPage'), 'AppointmentsPage'),
 })
 
 const packingListRoute = createRoute({
@@ -105,7 +95,7 @@ const packingListRoute = createRoute({
     typeof search.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(search.date)
       ? { date: search.date }
       : {},
-  component: PackingListPage,
+  component: page(() => import('@/features/appointments/PackingListPage'), 'PackingListPage'),
 })
 
 const appointmentDetailRoute = createRoute({
@@ -116,44 +106,47 @@ const appointmentDetailRoute = createRoute({
     const tier = Number(search.tier)
     return Number.isInteger(tier) && tier > 0 ? { tier } : {}
   },
-  component: AppointmentDetailPage,
+  component: page(
+    () => import('@/features/appointments/AppointmentDetailPage'),
+    'AppointmentDetailPage',
+  ),
 })
 
 const customersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/customers',
-  component: CustomersPage,
+  component: page(() => import('@/features/customers/CustomersPage'), 'CustomersPage'),
 })
 
 const customerDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/customers/$id',
-  component: CustomerDetailPage,
+  component: page(() => import('@/features/customers/CustomerDetailPage'), 'CustomerDetailPage'),
 })
 
 const patientDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/patients/$id',
-  component: PatientDetailPage,
+  component: page(() => import('@/features/patients/PatientDetailPage'), 'PatientDetailPage'),
 })
 
 const pharmacyRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pharmacy',
-  component: PharmacyPage,
+  component: page(() => import('@/features/pharmacy/PharmacyPage'), 'PharmacyPage'),
 })
 
 // A static segment, so it wins over `/pharmacy/$id`.
 const deliveryRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pharmacy/delivery',
-  component: DeliveryPage,
+  component: page(() => import('@/features/pharmacy/DeliveryPage'), 'DeliveryPage'),
 })
 
 const drugDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/pharmacy/$id',
-  component: DrugDetailPage,
+  component: page(() => import('@/features/pharmacy/DrugDetailPage'), 'DrugDetailPage'),
 })
 
 const stockIntakeRoute = createRoute({
@@ -164,49 +157,55 @@ const stockIntakeRoute = createRoute({
     const draft = Number(search.draft)
     return Number.isInteger(draft) && draft > 0 ? { draft } : {}
   },
-  component: StockIntakePage,
+  component: page(() => import('@/features/pharmacy/StockIntakePage'), 'StockIntakePage'),
 })
 
 const lotDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/lots/$id',
-  component: LotDetailPage,
+  component: page(() => import('@/features/pharmacy/LotDetailPage'), 'LotDetailPage'),
 })
 
 const masterDataRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/masterdata',
-  component: MasterDataPage,
+  component: page(() => import('@/features/masterdata/MasterDataPage'), 'MasterDataPage'),
 })
 
 const manufacturerDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/masterdata/manufacturers/$id',
-  component: ManufacturerDetailPage,
+  component: page(
+    () => import('@/features/masterdata/AddressBookDetailPage'),
+    'ManufacturerDetailPage',
+  ),
 })
 
 const supplierDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/masterdata/suppliers/$id',
-  component: SupplierDetailPage,
+  component: page(
+    () => import('@/features/masterdata/AddressBookDetailPage'),
+    'SupplierDetailPage',
+  ),
 })
 
 const stockCorrectionRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/lots/$id/correction',
-  component: StockCorrectionPage,
+  component: page(() => import('@/features/pharmacy/StockCorrectionPage'), 'StockCorrectionPage'),
 })
 
 const servicesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/services',
-  component: ServicesPage,
+  component: page(() => import('@/features/services/ServicesPage'), 'ServicesPage'),
 })
 
 const serviceDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/services/$id',
-  component: ServiceDetailPage,
+  component: page(() => import('@/features/services/ServicesPage'), 'ServiceDetailPage'),
 })
 
 // Preisauskunft: positions priced for a caller, kept with the customer.
@@ -218,61 +217,64 @@ const quoteRoute = createRoute({
     const id = Number(search.id)
     return Number.isInteger(id) && id > 0 ? { id } : {}
   },
-  component: QuotePage,
+  component: page(() => import('@/features/quote/QuotePage'), 'QuotePage'),
 })
 
 const templatesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/templates',
-  component: TemplatesPage,
+  component: page(() => import('@/features/templates/TemplatesPage'), 'TemplatesPage'),
 })
 
 const templateDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/templates/$id',
-  component: TemplateDetailPage,
+  component: page(() => import('@/features/templates/TemplatesPage'), 'TemplateDetailPage'),
 })
 
 const textBlocksRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/text-blocks',
-  component: TextBlocksPage,
+  component: page(() => import('@/features/textblocks/TextBlocksPage'), 'TextBlocksPage'),
 })
 
 const textBlockDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/text-blocks/$id',
-  component: TextBlockDetailPage,
+  component: page(() => import('@/features/textblocks/TextBlockDetailPage'), 'TextBlockDetailPage'),
 })
 
 const treatmentRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/treatments/$id',
-  component: TreatmentPage,
+  component: page(() => import('@/features/treatments/TreatmentPage'), 'TreatmentPage'),
 })
 
 const invoiceCreateRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/treatments/$id/invoice',
-  component: InvoiceCreatePage,
+  component: page(() => import('@/features/treatments/InvoiceCreatePage'), 'InvoiceCreatePage'),
 })
 
 const invoiceAcceptRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/treatments/$id/invoice/accept',
-  component: InvoiceAcceptPage,
+  component: page(() => import('@/features/treatments/InvoiceAcceptPage'), 'InvoiceAcceptPage'),
 })
 
 const invoiceSendRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/treatments/$id/invoice/send',
-  component: InvoiceSendPage,
+  component: page(() => import('@/features/treatments/InvoiceSendPage'), 'InvoiceSendPage'),
 })
 
 const invoiceCancellationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: '/treatments/$id/invoice/cancellation',
-  component: InvoiceCancellationPage,
+  component: page(
+    () => import('@/features/treatments/InvoiceCancellationPage'),
+    'InvoiceCancellationPage',
+  ),
 })
 
 const routeTree = rootRoute.addChildren([
@@ -314,6 +316,7 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
+  defaultErrorComponent: PageError,
   // Another record is another page: from an appointment to its duplicate, what was typed and
   // what is still being saved belong to the first one.
   defaultRemountDeps: ({ params }) => params,

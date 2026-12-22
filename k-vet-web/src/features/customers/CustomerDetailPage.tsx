@@ -1,65 +1,41 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
-import { CalendarPlus, Plus, Trash2 } from 'lucide-react'
+import { useParams } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
 import { type FocusEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   deleteCustomer,
   getGetCustomerQueryKey,
-  getListAppointmentsQueryKey,
   getListCustomersQueryKey,
-  getListPatientsQueryKey,
-  listAppointments,
-  useAddCustomerEmail,
   useArchiveCustomer,
-  useCreatePatient,
-  useDeleteCustomerEmail,
   useGetCustomer,
-  useListPatients,
   usePatchCustomer,
-  usePatchCustomerEmail,
   useUnarchiveCustomer,
 } from '@/api/generated/endpoints'
-import type {
-  AddressSuggestion,
-  Customer,
-  CustomerEmail,
-  EmailType,
-  Salutation,
-} from '@/api/generated/model'
+import type { AddressSuggestion, Customer, Salutation } from '@/api/generated/model'
 import { AddressCheck } from '@/components/AddressCheck'
 import { ArchiveButton } from '@/components/ArchiveButton'
 import { BackLink } from '@/components/BackLink'
-import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
-import { LoadMore } from '@/components/LoadMore'
 import { MapsLink } from '@/components/MapsLink'
 import { NoteField } from '@/components/NoteField'
 import { PageHeader } from '@/components/PageHeader'
-import {
-  ArchivedBadge,
-  CalendarBadges,
-  FromPhoneBadge,
-  IncompleteBadge,
-  InvoiceStateBadge,
-  NotBilledBadge,
-  PdfStaleBadge,
-} from '@/components/RecordBadges'
+import { ArchivedBadge, FromPhoneBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { SelectField, TextField } from '@/components/ui/field'
 import { WarningBanner } from '@/components/WarningBanner'
 import { useAutoSave } from '@/lib/autosave'
 import { useOperatorConfig } from '@/lib/config'
-import { useLocaleFormat } from '@/lib/locale'
-import { usePagedList } from '@/lib/paging'
 import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
-import { useNewAppointment } from '../appointments/newAppointment'
 import { CustomerQuotes } from '../quote/CustomerQuotes'
+import { CustomerAppointments } from './CustomerAppointments'
+import { CustomerEmails } from './CustomerEmails'
+import { CustomerPatients } from './CustomerPatients'
 
 const SALUTATIONS: Salutation[] = ['frau', 'herr', 'familie']
-const EMAIL_TYPES: EmailType[] = ['private', 'work', 'other']
 
 /** The customer's two addresses, each checked on its own once typed. */
 type AddressGroup = 'home' | 'invoice'
@@ -83,34 +59,12 @@ export function CustomerDetailPage() {
   const { id } = useParams({ from: '/app/customers/$id' })
   const customerId = Number(id)
   const client = useQueryClient()
-  const navigate = useNavigate()
 
   const { default_country } = useOperatorConfig()
   const customer = useGetCustomer(customerId)
-  const patients = useListPatients({ customer_id: customerId })
   const patchCustomer = usePatchCustomer()
-  const addEmail = useAddCustomerEmail()
-  const patchEmail = usePatchCustomerEmail()
-  const deleteEmail = useDeleteCustomerEmail()
-  /**
-   * Per-row validation message, keyed by the address's id. The server is authoritative about
-   * what an address may look like, and with several rows on screen its answer has to land on
-   * the one it was about.
-   */
-  const [emailErrors, setEmailErrors] = useState<Record<number, string>>({})
   const archive = useArchiveCustomer()
   const unarchive = useUnarchiveCustomer()
-  const createPatient = useCreatePatient()
-  const newAppointment = useNewAppointment()
-  /**
-   * Addresses typed but not yet stored. A `customer_email` row cannot exist empty — the column
-   * is NOT NULL and the table has no draft flag — so a new address lives here until it has a
-   * value to save, and "E-Mail hinzufügen" adds one of these rather than storing anything.
-   */
-  const [draftEmails, setDraftEmails] = useState<{ email: string; email_type: EmailType }[]>([])
-  const [draftError, setDraftError] = useState<string | null>(null)
-  /** The stored address a removal is being confirmed for; its bin sits right beside its fields. */
-  const [pendingEmailRemoval, setPendingEmailRemoval] = useState<CustomerEmail | null>(null)
   const [showInvoiceAddress, setShowInvoiceAddress] = useState(false)
   /** Addresses the vet changed on this visit to the page — the only ones worth checking. */
   const [edited, setEdited] = useState<Record<AddressGroup, boolean>>({
@@ -142,60 +96,9 @@ export function CustomerDetailPage() {
   // Where a deleted draft leaves to: back the way the vet came, else the customer list.
   const leave = useGoBack({ to: '/customers' })
 
-  if (customer.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!customer.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!customer.data) return <RecordState query={customer} />
   const record = customer.data
   const invoiceAddressVisible = showInvoiceAddress || record.has_invoice_address
-
-  /**
-   * Saves one stored address. `unchanged` short-circuits the blur that follows every focus,
-   * so tabbing through the list does not fire a write per row.
-   *
-   * The server owns the validation, so its rejection is what the row shows — and it is cleared
-   * on the next attempt rather than left to linger once the address is fixed.
-   */
-  const saveEmail = (
-    id: number,
-    data: { email?: string; email_type?: EmailType },
-    unchanged?: string,
-  ) => {
-    if (data.email !== undefined && data.email === unchanged) return
-    patchEmail.mutate(
-      { id, data },
-      {
-        onSuccess: (updated) => {
-          setEmailErrors((current) => {
-            const { [id]: _removed, ...rest } = current
-            return rest
-          })
-          store(updated)
-        },
-        onError: () => setEmailErrors((current) => ({ ...current, [id]: t('value.invalidEmail') })),
-      },
-    )
-  }
-
-  /**
-   * Turns a typed draft row into a stored address, on blur — the same moment the rows above it
-   * save. An empty row is left alone: the vet may have opened it and thought better of it, and
-   * it costs nothing to leave sitting there.
-   */
-  const storeDraftEmail = (index: number) => {
-    const draft = draftEmails[index]
-    if (!draft || draft.email.trim() === '') return
-    addEmail.mutate(
-      { id: customerId, data: { email: draft.email, email_type: draft.email_type } },
-      {
-        onSuccess: (updated) => {
-          setDraftError(null)
-          // The address is one of the stored rows now, so its draft goes.
-          setDraftEmails((rows) => rows.filter((_, i) => i !== index))
-          store(updated)
-        },
-        onError: () => setDraftError(t('value.invalidEmail')),
-      },
-    )
-  }
 
   /**
    * Text field bound to auto-save; the field error comes from the server.
@@ -450,275 +353,10 @@ export function CustomerDetailPage() {
         )}
       </section>
 
-      <section className="mt-6">
-        <h2 className="text-base">{t('customers.emails')}</h2>
-        <ul className="mt-2 flex flex-col gap-2">
-          {record.emails.map((email) => (
-            <li
-              key={email.id}
-              className="flex flex-wrap items-end gap-2 rounded-card border border-line bg-surface px-3 py-2"
-            >
-              {/*
-                Editable in place, and saved the way every other field on this page is: a typo
-                in an address used to mean deleting the row and typing the whole thing again.
-              */}
-              <TextField
-                label={t('field.email')}
-                type="email"
-                inputMode="email"
-                defaultValue={email.email}
-                wrapperClassName="min-w-48 flex-1"
-                error={emailErrors[email.id]}
-                onBlur={(event) => saveEmail(email.id, { email: event.target.value }, email.email)}
-              />
-              <SelectField
-                label={t('field.emailType')}
-                value={email.email_type}
-                wrapperClassName="w-36"
-                onChange={(event) =>
-                  saveEmail(email.id, { email_type: event.target.value as EmailType })
-                }
-              >
-                {EMAIL_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`emailType.${type}`)}
-                  </option>
-                ))}
-              </SelectField>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={t('action.delete')}
-                onClick={() => setPendingEmailRemoval(email)}
-              >
-                <Trash2 className="size-4 text-danger" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-
-        {draftEmails.map((draft, index) => (
-          <div
-            // Position is the only identity a row without an id has; the list is append-only
-            // until the row is stored, so it is a stable one.
-            // biome-ignore lint/suspicious/noArrayIndexKey: an unsaved row has no id yet
-            key={index}
-            className="mt-2 flex flex-wrap items-end gap-2 rounded-card border border-dashed border-line-strong bg-surface px-3 py-2"
-          >
-            <TextField
-              label={t('field.email')}
-              type="email"
-              inputMode="email"
-              // The row appears because the vet clicked "add", so it is where the cursor goes.
-              autoFocus
-              value={draft.email}
-              wrapperClassName="min-w-48 flex-1"
-              error={draftError ?? undefined}
-              onChange={(event) =>
-                setDraftEmails((rows) =>
-                  rows.map((row, i) => (i === index ? { ...row, email: event.target.value } : row)),
-                )
-              }
-              onBlur={() => storeDraftEmail(index)}
-            />
-            <SelectField
-              label={t('field.emailType')}
-              value={draft.email_type}
-              wrapperClassName="w-36"
-              onChange={(event) =>
-                setDraftEmails((rows) =>
-                  rows.map((row, i) =>
-                    i === index ? { ...row, email_type: event.target.value as EmailType } : row,
-                  ),
-                )
-              }
-            >
-              {EMAIL_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {t(`emailType.${type}`)}
-                </option>
-              ))}
-            </SelectField>
-            <Button
-              size="icon"
-              variant="ghost"
-              aria-label={t('action.delete')}
-              onClick={() => {
-                setDraftError(null)
-                setDraftEmails((rows) => rows.filter((_, i) => i !== index))
-              }}
-            >
-              <Trash2 className="size-4 text-danger" />
-            </Button>
-          </div>
-        ))}
-
-        <Button
-          className="mt-3"
-          // Nothing to gain from two blank rows at once.
-          disabled={draftEmails.some((row) => row.email.trim() === '')}
-          onClick={() => setDraftEmails((rows) => [...rows, { email: '', email_type: 'private' }])}
-        >
-          <Plus className="size-4" />
-          {t('customers.addEmail')}
-        </Button>
-
-        <ConfirmDialog
-          open={pendingEmailRemoval !== null}
-          onOpenChange={(open) => {
-            if (!open) setPendingEmailRemoval(null)
-          }}
-          title={t('customers.removeEmail')}
-          confirmLabel={t('action.delete')}
-          busy={deleteEmail.isPending}
-          onConfirm={() => {
-            if (pendingEmailRemoval) {
-              deleteEmail.mutate(
-                { id: pendingEmailRemoval.id },
-                {
-                  onSuccess: () =>
-                    client.invalidateQueries({ queryKey: getGetCustomerQueryKey(customerId) }),
-                },
-              )
-            }
-          }}
-        >
-          <p>{t('customers.removeEmailConfirm', { email: pendingEmailRemoval?.email ?? '' })}</p>
-        </ConfirmDialog>
-      </section>
-
-      <section className="mt-6">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base">{t('customers.patients')}</h2>
-          <Button
-            variant="accent"
-            size="small"
-            disabled={record.draft}
-            onClick={() =>
-              createPatient.mutate(
-                { data: { customer_id: customerId } },
-                {
-                  onSuccess: async (patient) => {
-                    await client.invalidateQueries({ queryKey: getListPatientsQueryKey() })
-                    await navigate({
-                      to: '/patients/$id',
-                      params: { id: String(patient.id) },
-                    })
-                  },
-                },
-              )
-            }
-          >
-            <Plus className="size-4" />
-            {t('patients.new')}
-          </Button>
-        </div>
-        <ul className="mt-2 flex flex-col gap-2">
-          {(patients.data ?? []).map((patient) => (
-            <li key={patient.id} className="flex items-stretch gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  void navigate({ to: '/patients/$id', params: { id: String(patient.id) } })
-                }
-                className="min-w-0 flex-1 rounded-card border border-line bg-surface px-3 py-2 text-left hover:bg-cream-soft"
-              >
-                <span className="font-medium text-ink">{patient.name ?? t('patients.new')}</span>
-                <span className="ml-2 text-sm text-ink-soft">{patient.species ?? ''}</span>
-              </button>
-              {/* A visit for this animal alone — beside the row, not inside its button. An
-                  incomplete animal cannot go on a visit yet. */}
-              {patient.draft || record.draft || record.archived ? null : (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="self-center"
-                  aria-label={t('appointments.newFor', { name: patient.name ?? '' })}
-                  title={t('appointments.newFor', { name: patient.name ?? '' })}
-                  disabled={newAppointment.pending}
-                  onClick={() => newAppointment.open({ customerId, patientId: patient.id })}
-                >
-                  <CalendarPlus className="size-4" />
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
+      <CustomerEmails customer={record} onStored={store} />
+      <CustomerPatients customer={record} />
       <CustomerAppointments customerId={customerId} canCreate={!record.draft && !record.archived} />
       <CustomerQuotes customerId={customerId} />
     </div>
-  )
-}
-
-/**
- * Every appointment of this customer, newest first (issues.md) — what the vet reads before a
- * visit, and the way into one from the customer rather than from the day list.
- */
-function CustomerAppointments({
-  customerId,
-  canCreate,
-}: {
-  customerId: number
-  /** An incomplete or archived customer gets no new visit. */
-  canCreate: boolean
-}) {
-  const { t } = useTranslation()
-  const { dateTime } = useLocaleFormat()
-  const params = { customer_id: customerId }
-  const appointments = usePagedList(getListAppointmentsQueryKey(params), listAppointments, params)
-  const newAppointment = useNewAppointment()
-
-  return (
-    <section className="mt-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base">{t('appointments.title')}</h2>
-        {/* The customer's visit; their only animal comes along, with more the vet picks. */}
-        <Button
-          variant="accent"
-          size="small"
-          disabled={!canCreate || newAppointment.pending}
-          onClick={() => newAppointment.open({ customerId })}
-        >
-          <Plus className="size-4" />
-          {t('appointments.new')}
-        </Button>
-      </div>
-      <ul className="mt-2 flex flex-col gap-2">
-        {appointments.rows.map((appointment) => (
-          <li key={appointment.id}>
-            <Link
-              to="/appointments/$id"
-              params={{ id: String(appointment.id) }}
-              className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-card border border-line bg-surface px-3 py-2 hover:bg-cream-soft"
-            >
-              <span className="numeric text-sm font-medium text-ink">
-                {appointment.starts_at ? dateTime(appointment.starts_at) : '—'}
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm text-ink-soft">
-                {appointment.patient_names.join(', ')}
-              </span>
-              <span className="inline-flex flex-wrap items-center gap-1">
-                <IncompleteBadge missing={appointment.missing_fields} />
-                <NotBilledBadge count={appointment.unbilled ? 1 : 0} />
-                <PdfStaleBadge stale={appointment.pdf_stale} />
-                <InvoiceStateBadge
-                  status={appointment.invoice_status}
-                  stale={appointment.pdf_stale}
-                />
-                <CalendarBadges appointment={appointment} />
-              </span>
-            </Link>
-          </li>
-        ))}
-        {!appointments.isPending && appointments.rows.length === 0 ? (
-          <li className="rounded-card border border-dashed border-line-strong px-4 py-6 text-center text-sm text-ink-faint">
-            {t('list.empty')}
-          </li>
-        ) : null}
-      </ul>
-      <LoadMore list={appointments} />
-    </section>
   )
 }

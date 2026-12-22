@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useGetLot } from '@/api/generated/endpoints'
 import { BackLink } from '@/components/BackLink'
 import { PageHeader } from '@/components/PageHeader'
+import { RecordState } from '@/components/RecordState'
 import { Button } from '@/components/ui/button'
 import { useLocaleFormat } from '@/lib/locale'
 
@@ -22,8 +23,7 @@ export function LotDetailPage() {
 
   const lot = useGetLot(lotId)
 
-  if (lot.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!lot.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!lot.data) return <RecordState query={lot} />
   const record = lot.data
 
   return (

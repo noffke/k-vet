@@ -275,15 +275,19 @@ Code-based TanStack Router (`src/router.tsx`): routes hang off an `app` layout r
 `beforeLoad` resolves the session once and redirects to `/login`. TanStack Query is the only
 server-state store — no Redux, no context for server data. Adding a page means a route in
 `router.tsx` and an entry in `NAV` in `components/AppLayout.tsx` (desktop rail, phone tab bar,
-overflow sheet).
+overflow sheet). Pages load on demand (`page(() => import(…), 'Name')` in `router.tsx`), all but the
+Übersicht and the login; one whose script is missing shows `PageError`. A page without its record
+shows `RecordState` (loading / not found / not loaded, with a retry). After a write,
+`lib/refresh.ts` (`treatmentChanged`, `invoiceChanged`) and `lib/stock.ts` (`stockChanged`) say
+which queries to read again.
 
 - `components/ui/richtext.tsx` + `lib/richText.ts` — the formatted texts (reason, finding, text
   blocks): TipTap with exactly the schema `domain/rich_text.rs` accepts (bold/italic/underline,
   one level of list), German typography input rules, `null` for an emptied editor. Stored as
   JSONB documents (migration `0030`); the PDF gets them as `*_blocks` plus a plain-text copy for
   older templates.
-- `features/quote/` — the Preisauskunft edits a local copy (`quoteState.ts`) that is saved,
-  debounced, through `PATCH /api/quotes/{id}`, and only displays the amounts the server returns.
+- `features/quote/` — the Preisauskunft edits a local copy (`quoteState.ts`) that `useQuoteDraft`
+  saves with `useAutoSave` through `PATCH /api/quotes/{id}`, and only displays the amounts the server returns.
   Leaving an open quote is guarded with `useBlocker` (keep / discard / cancel).
 - `components/PositionRow.tsx` + `ValueCell.tsx` — the positions of an appointment and a
   Preisauskunft as one ruled list (`PositionList`, a `subgrid` so columns line up and a long
@@ -299,6 +303,11 @@ overflow sheet).
   e2e: `positions`, `position`, `openPosition`, `editValue` in `tests/helpers.ts`.
 - `lib/autosave.ts` — `useAutoSave` debounces 600 ms and flushes on blur, `visibilitychange`,
   `pagehide` and unmount; it surfaces per-field server errors. Use it for every editable record.
+  One save runs at a time; what failed stays queued under newer edits and is retried (network,
+  5xx), a field refused with 422 keeps its error while the others are sent again, and `flush()`
+  says whether everything is stored — ask it before acting on what was typed. A single number in a
+  list is a `SavedNumberInput` / `SavedValueCell` (`components/SavedNumber.tsx`), which saves once
+  typed, never per keystroke.
 - `lib/version.ts` + `components/UpdateBanner.tsx` — the update notice. The page takes the first
   `x-kvet-version` it hears (`apiFetch` notes it on every answer) as its own release; a different
   one later shows the banner. An idle tab asks `HEAD /healthz` when shown again and every five
@@ -307,7 +316,8 @@ overflow sheet).
   does not go through `apiFetch` is invisible to it.
 - `components/DataList.tsx` — one column definition renders a real table on desktop and cards on
   a phone. The card *is* a `<button>`, so per-row buttons/links go through `rowActions`, never
-  into a `cell`. Row clicks ignore events from interactive elements. Lists read through
+  into a `cell`. Row clicks ignore events from interactive elements; Enter opens a focused row.
+  An `error` with rows on screen is said under them, the rows stay. Lists read through
   `lib/paging.ts::usePagedList` (fifty rows a page) with `LoadMore` under them — never a bare
   list hook, whose server default silently ends at 100.
 - `components/BackLink.tsx` + `lib/trail.ts` — "Zurück" goes back through the history to the

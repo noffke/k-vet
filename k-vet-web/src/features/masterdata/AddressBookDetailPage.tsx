@@ -23,6 +23,7 @@ import { BackLink } from '@/components/BackLink'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { TextField } from '@/components/ui/field'
 import { useAutoSave } from '@/lib/autosave'
@@ -90,8 +91,7 @@ function AddressBookDetail({
   // Where a deleted draft leaves to: back the way the vet came, else Stammdaten.
   const leave = useGoBack({ to: '/masterdata' })
 
-  if (entry.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!entry.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!entry.data) return <RecordState query={entry} />
   const record = entry.data
 
   const archive = isManufacturer ? archiveManufacturer : archiveSupplier

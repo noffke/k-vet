@@ -16,6 +16,7 @@ import {
 } from '@/api/generated/endpoints'
 import type { PatientTreatment, TextBlock } from '@/api/generated/model'
 import { FileDeleteButton } from '@/components/FileDeleteButton'
+import { RecordState } from '@/components/RecordState'
 import { TextBlockPicker } from '@/components/TextBlockPicker'
 import { Button } from '@/components/ui/button'
 import { RichTextField, type RichTextHandle } from '@/components/ui/richtext'
@@ -88,8 +89,7 @@ export function AnimalRecord({
   }, [autoSave, onSaveState])
 
   const uploadFile = useUpload()
-  if (record.isPending) return <p className="mt-4 text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!record.data) return <p className="mt-4 text-sm text-danger">{t('error.notFound')}</p>
+  if (!record.data) return <RecordState query={record} className="mt-4" />
   const current = record.data
 
   /**

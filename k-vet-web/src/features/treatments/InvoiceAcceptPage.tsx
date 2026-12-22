@@ -3,9 +3,7 @@ import { useNavigate, useParams } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  getGetInvoiceQueryKey,
   getGetPatientQueryKey,
-  getGetTreatmentQueryKey,
   getListPatientsQueryKey,
   useAcceptInvoice,
   useGetTreatment,
@@ -15,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { InvoiceMailForm, useQueuedToast } from '@/features/treatments/InvoiceMailForm'
 import { linesWithoutKm } from '@/features/treatments/travelKm'
 import { useLocaleFormat } from '@/lib/locale'
+import { invoiceChanged } from '@/lib/refresh'
 import { refusalKey } from '@/lib/refusal'
 import { scheduleOf } from '@/lib/schedule'
 import { useGoBack } from '@/lib/trail'
@@ -45,14 +44,13 @@ export function InvoiceAcceptPage() {
       onSuccess: async (released) => {
         // Released now; the mail goes out with the queue's next run, or at the time chosen.
         announce(released.email_queue)
-        await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(treatmentId) })
         // A euthanasia line has just ended an animal's record: its page and every list of
         // animals (the next visit's picker among them) must not show it alive.
         await client.invalidateQueries({ queryKey: getListPatientsQueryKey() })
         for (const patient of treatment.data?.patients ?? []) {
           await client.invalidateQueries({ queryKey: getGetPatientQueryKey(patient.patient_id) })
         }
-        await client.invalidateQueries({ queryKey: getGetInvoiceQueryKey(released.id) })
+        await invoiceChanged(client, { treatmentId, invoiceId: released.id })
         await back()
       },
     },

@@ -149,7 +149,8 @@ test.describe('booking a delivery by scanner', () => {
     await expect(unbooked).toContainText('CH-OFFEN')
 
     // "Verwerfen" in the delivery deletes it again.
-    await openDelivery(page)
+    // Not signed in again: that ends the session the page's last requests still run under.
+    await page.goto('/pharmacy/delivery')
     await expect(page.getByRole('heading', { name: drugName })).toBeVisible()
     await page.getByRole('button', { name: 'Verwerfen' }).click()
     await expect(page.getByRole('heading', { name: drugName })).toHaveCount(0)

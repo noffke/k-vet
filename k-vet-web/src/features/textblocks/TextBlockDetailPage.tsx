@@ -16,6 +16,7 @@ import { BackLink } from '@/components/BackLink'
 import { DeleteDraftButton } from '@/components/DeleteDraftButton'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { TextField } from '@/components/ui/field'
 import { RichTextField } from '@/components/ui/richtext'
@@ -52,8 +53,7 @@ export function TextBlockDetailPage() {
   // Where a deleted draft leaves to: back the way the vet came, else the text block list.
   const leave = useGoBack({ to: '/text-blocks' })
 
-  if (block.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!block.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!block.data) return <RecordState query={block} />
   const record = block.data
 
   return (

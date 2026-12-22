@@ -122,6 +122,7 @@ export function useQuoteDraft(id: number | undefined, onCreated: (id: number) =>
     /** Whether the draft is the stored quote's: not to be edited before. */
     loaded,
     loadFailed: !loaded && quote.isError,
+    loadError: quote.error,
     reload: () => void quote.refetch(),
     /** A change that is only the page's, not the record's. */
     setDraft,

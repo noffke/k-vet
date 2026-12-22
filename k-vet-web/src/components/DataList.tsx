@@ -7,7 +7,7 @@ import {
   useTable,
 } from '@tanstack/react-table'
 
-import type { MouseEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
@@ -111,7 +111,9 @@ export function DataList<T extends RowData>({
   if (isLoading) {
     return <p className={cn('px-1 py-6 text-sm text-ink-faint', className)}>{t('list.loading')}</p>
   }
-  if (error) {
+  // With rows on screen a failure is about the next page, or a refresh: they stay, and it is
+  // said under them.
+  if (error && data.length === 0) {
     return (
       <p className={cn('px-1 py-6 text-sm text-danger', className)} role="alert">
         {error}
@@ -135,6 +137,16 @@ export function DataList<T extends RowData>({
   const handleRowClick = (row: T) => (event: MouseEvent<HTMLTableRowElement>) => {
     const target = event.target
     if (target instanceof Element && target.closest('a, button, input, select, label')) return
+    onRowClick?.(row)
+  }
+
+  /**
+   * Enter on the focused row opens it. A card on a phone is a button and does that by itself; the
+   * row stays a table row, or a screen reader would no longer read it as columns.
+   */
+  const handleRowKey = (row: T) => (event: KeyboardEvent<HTMLTableRowElement>) => {
+    if (event.key !== 'Enter' || event.target !== event.currentTarget) return
+    event.preventDefault()
     onRowClick?.(row)
   }
 
@@ -208,9 +220,12 @@ export function DataList<T extends RowData>({
               ) : null}
               <tr
                 onClick={onRowClick ? handleRowClick(row.original) : undefined}
+                onKeyDown={onRowClick ? handleRowKey(row.original) : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
                 className={cn(
                   'bg-surface',
-                  onRowClick && 'cursor-pointer group-hover:bg-cream-soft',
+                  onRowClick &&
+                    'cursor-pointer outline-offset-[-2px] outline-rust group-hover:bg-cream-soft focus-visible:outline-2',
                 )}
               >
                 {row.getAllCells().map((cell, index) => {
@@ -327,6 +342,12 @@ export function DataList<T extends RowData>({
           )
         })}
       </ul>
+
+      {error ? (
+        <p className="px-1 pt-3 text-sm text-danger" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

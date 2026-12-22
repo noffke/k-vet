@@ -15,6 +15,7 @@ import {
 import { BackLink } from '@/components/BackLink'
 import { NoteField } from '@/components/NoteField'
 import { PageHeader } from '@/components/PageHeader'
+import { RecordState } from '@/components/RecordState'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { CheckboxField } from '@/components/ui/field'
@@ -77,8 +78,7 @@ export function InvoiceCreatePage() {
     },
   })
 
-  if (treatment.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!treatment.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!treatment.data) return <RecordState query={treatment} />
   const record = treatment.data
   const status = record.invoice?.status
   const isAccepted = status === 'accepted' || status === 'sent' || status === 'submitted'

@@ -144,4 +144,34 @@ describe('DataList', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Konnte nicht geladen werden')
   })
+
+  it('opens a row with Enter, but not from a button inside it', async () => {
+    const open = vi.fn()
+    render(
+      <DataList
+        data={rows}
+        columns={columns}
+        getRowId={(row) => String(row.id)}
+        onRowClick={open}
+        rowActions={(row) => <button type="button">{`PDF ${row.name}`}</button>}
+      />,
+    )
+    const row = screen.getAllByRole('row')[1] as HTMLElement
+    row.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(open).toHaveBeenCalledExactlyOnceWith(rows[0])
+
+    await userEvent.tab()
+    expect(screen.getAllByRole('button', { name: 'PDF Bello' })[0]).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(open).toHaveBeenCalledOnce()
+  })
+
+  it('keeps its rows when the next page fails', () => {
+    render(
+      <DataList data={rows} columns={columns} getRowId={(row) => String(row.id)} error="Fehler" />,
+    )
+    expect(screen.getAllByText('Bello')).toHaveLength(2)
+    expect(screen.getByRole('alert')).toHaveTextContent('Fehler')
+  })
 })

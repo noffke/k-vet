@@ -5,11 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  getGetTreatmentQueryKey,
   getListAppointmentsQueryKey,
   getListRemindersQueryKey,
-  getListTreatmentItemsQueryKey,
-  getPickerItemsQueryKey,
   patchReminder,
   useCreateReminder,
   useDeleteReminder,
@@ -29,6 +26,7 @@ import { useAutoSave } from '@/lib/autosave'
 import { dispenseRuleText, refusalText } from '@/lib/dispense'
 import { todayIso } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
+import { treatmentChanged } from '@/lib/refresh'
 import { refusalKey } from '@/lib/refusal'
 import { saveStatus } from '@/lib/saveState'
 import { scheduleOf } from '@/lib/schedule'
@@ -176,11 +174,7 @@ function ReminderRow({
         setChoosing(false)
         toast(t('reminders.taken', { name: reminder.name }))
         await onChanged()
-        if (treatment) {
-          await client.invalidateQueries({ queryKey: getListTreatmentItemsQueryKey(treatment.id) })
-          await client.invalidateQueries({ queryKey: getGetTreatmentQueryKey(treatment.id) })
-        }
-        await client.invalidateQueries({ queryKey: getPickerItemsQueryKey() })
+        if (treatment) await treatmentChanged(client, treatment.id)
         // Taken, it is a position's dispense: the stock and what Mitbringen counts from it moved.
         await stockChanged(client)
       },

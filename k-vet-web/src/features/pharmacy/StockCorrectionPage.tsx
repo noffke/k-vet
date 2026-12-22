@@ -14,6 +14,7 @@ import {
 import { BackLink } from '@/components/BackLink'
 import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
+import { RecordState } from '@/components/RecordState'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { toWire } from '@/lib/format'
@@ -80,8 +81,7 @@ export function StockCorrectionPage() {
     },
   })
 
-  if (lot.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!lot.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!lot.data) return <RecordState query={lot} />
   const record = lot.data
 
   // The server names the field and the reason; show that under the field it belongs to,

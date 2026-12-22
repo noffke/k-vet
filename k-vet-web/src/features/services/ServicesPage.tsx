@@ -23,6 +23,7 @@ import { LoadMore } from '@/components/LoadMore'
 import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, TextField } from '@/components/ui/field'
@@ -202,8 +203,7 @@ export function ServiceDetailPage() {
   // Where a deleted draft leaves to: back the way the vet came, else the service list.
   const leave = useGoBack({ to: '/services' })
 
-  if (service.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!service.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!service.data) return <RecordState query={service} />
   const record = service.data
   const isGot = record.type === 'got'
   // The stored number decides until the vet touches the box, and what she types wins over

@@ -22,6 +22,7 @@ import { DeleteDraftButton } from '@/components/DeleteDraftButton'
 import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
 import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
+import { RecordState } from '@/components/RecordState'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { VatSelect } from '@/components/VatSelect'
@@ -86,8 +87,7 @@ export function DrugDetailPage() {
   // Where a deleted draft leaves to: back the way the vet came, else the drug list.
   const leave = useGoBack({ to: '/pharmacy' })
 
-  if (drug.isPending) return <p className="text-sm text-ink-faint">{t('list.loading')}</p>
-  if (!drug.data) return <p className="text-sm text-danger">{t('error.notFound')}</p>
+  if (!drug.data) return <RecordState query={drug} />
   const record = drug.data
   const original = (packagings.data ?? []).find((packaging) => packaging.kind === 'original')
   const hasSubsets = (packagings.data ?? []).some((packaging) => packaging.kind === 'subset')
