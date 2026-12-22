@@ -59,6 +59,9 @@ export function isTemporary(error: unknown): boolean {
   return error.status >= 500 || [401, 408, 429].includes(error.status)
 }
 
+/** The patch's field an error is about: `lines.3.quantity` is about `lines`. */
+const rootOf = (field: string): string => field.split('.')[0] ?? field
+
 const isEmpty = (value: object): boolean => Object.keys(value).length === 0
 
 function without<V extends object>(value: V, keys: string[]): V {
@@ -181,7 +184,7 @@ class SaveQueue<T extends object> {
     const kept = Object.keys(this.refused)
     const fieldErrors = Object.fromEntries(
       Object.entries(this.status.fieldErrors).filter(
-        ([field]) => kept.includes(field) && !(field in patch),
+        ([field]) => kept.includes(rootOf(field)) && !(rootOf(field) in patch),
       ),
     )
     const clean = isEmpty(this.refused)
@@ -214,7 +217,7 @@ class SaveQueue<T extends object> {
   /** Refused for its content: the fields named stay with the page, the rest is sent alone. */
   private refuse(patch: Partial<T>, error: unknown): void {
     const named = error instanceof ApiError ? error.fieldErrors : []
-    const fields = named.map((entry) => entry.field).filter((field) => field in patch)
+    const fields = named.map((entry) => rootOf(entry.field)).filter((field) => field in patch)
     const rest = without(patch, fields)
     const separable = fields.length > 0
     const refused = separable ? without(patch, Object.keys(rest)) : patch
@@ -227,7 +230,9 @@ class SaveQueue<T extends object> {
     this.update({
       state: 'error',
       fieldErrors: {
-        ...without(this.status.fieldErrors, Object.keys(patch)),
+        ...Object.fromEntries(
+          Object.entries(this.status.fieldErrors).filter(([field]) => !(rootOf(field) in patch)),
+        ),
         ...Object.fromEntries(named.map((entry) => [entry.field, entry.message])),
       },
       error: named.length > 0 ? null : error instanceof Error ? error.message : String(error),

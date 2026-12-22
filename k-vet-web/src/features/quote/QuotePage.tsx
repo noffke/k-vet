@@ -1,26 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router'
-import { Pill, RefreshCw, Stethoscope, Trash2 } from 'lucide-react'
-import { type FocusEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { type FocusEvent, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ApiError } from '@/api/fetcher'
 import {
   createCustomer,
-  createQuote,
-  deleteQuote,
-  getGetQuoteQueryKey,
   getListCustomerQuotesQueryKey,
-  getListOpenQuotesQueryKey,
   listTemplateItems,
   patchCustomer,
-  patchQuote,
   quoteDistance,
   useGetCustomer,
-  useGetQuote,
 } from '@/api/generated/endpoints'
 import type {
-  PatchQuote,
   PickerItem,
   Quote,
   QuoteDistanceRequest,
@@ -32,46 +24,40 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { CustomerPicker } from '@/components/CustomerPicker'
 import { ItemPicker } from '@/components/ItemPicker'
 import { MapsLink } from '@/components/MapsLink'
-import { NumberInput } from '@/components/NumberInput'
 import { PageHeader } from '@/components/PageHeader'
-import { PositionList, PositionRow } from '@/components/PositionRow'
+import { PositionList } from '@/components/PositionRow'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
-import { ValueCell } from '@/components/ValueCell'
 import { useKmToast } from '@/features/treatments/kmToast'
-import type { SaveState } from '@/lib/autosave'
 import { useOperatorConfig } from '@/lib/config'
-import { dispenseBreakdown, dispenseRuleText, refusalText } from '@/lib/dispense'
+import { refusalText } from '@/lib/dispense'
 import { useLocaleFormat } from '@/lib/locale'
 import { addressLine } from '@/lib/maps'
+import { saveStatus } from '@/lib/saveState'
 import { cn } from '@/lib/utils'
 import { type KeepChoice, KeepQuoteDialog } from './KeepQuoteDialog'
 import { OpenQuotes } from './OpenQuotes'
+import { QuoteLineCard } from './QuoteLineCard'
 import {
   addPositions,
   destinationKey,
   type EditableLine,
-  EMPTY_DRAFT,
-  fromQuote,
   hasContent,
-  type QuoteDraft,
   removeLine,
   setAddress,
   setCustomer,
-  toLineInputs,
   updateLine,
 } from './quoteState'
-
-/** Saved a moment after the last keystroke, as every record is. */
-const SAVE_DEBOUNCE_MS = 400
+import { useQuoteDraft } from './useQuoteDraft'
 
 /** The line a server refusal names: `lines.3.quantity` is the fourth. */
-function refusedLine(error: unknown): { index: number; message: string } | null {
-  if (!(error instanceof ApiError)) return null
-  for (const fieldError of error.fieldErrors) {
-    const match = /^lines\.(\d+)\./.exec(fieldError.field)
-    if (match) return { index: Number(match[1]), message: fieldError.message }
+function refusedLine(
+  fieldErrors: Record<string, string>,
+): { index: number; message: string } | null {
+  for (const [field, message] of Object.entries(fieldErrors)) {
+    const match = /^lines\.(\d+)\./.exec(field)
+    if (match) return { index: Number(match[1]), message }
   }
   return null
 }
@@ -83,125 +69,52 @@ function refusedLine(error: unknown): { index: number; message: string } | null 
  * page; one without stays open, and leaving it asks whether to keep or discard it.
  */
 export function QuotePage() {
+  const { id } = useSearch({ from: '/app/quote' })
+  // One editor per quote, except that a new one goes on when its first save gives it an id.
+  const shown = useRef({ id, key: 0 })
+  const made = useRef<number | undefined>(undefined)
+  if (shown.current.id !== id) {
+    const continues = shown.current.id === undefined && id === made.current
+    shown.current = { id, key: shown.current.key + (continues ? 0 : 1) }
+  }
+  return (
+    <QuoteEditor
+      key={shown.current.key}
+      id={id}
+      onMade={(created) => {
+        made.current = created
+      }}
+    />
+  )
+}
+
+function QuoteEditor({ id, onMade }: { id: number | undefined; onMade: (id: number) => void }) {
   const { t } = useTranslation()
   const { money, quantity: formatQuantity } = useLocaleFormat()
   const { maps_enabled: mapsEnabled, default_country: defaultCountry } = useOperatorConfig()
   const kmToast = useKmToast()
   const client = useQueryClient()
   const navigate = useNavigate()
-  const { id } = useSearch({ from: '/app/quote' })
+  const onPage = useRef(true)
+  useEffect(() => {
+    onPage.current = true
+    return () => {
+      onPage.current = false
+    }
+  }, [])
 
-  const quote = useGetQuote(id ?? 0, { query: { enabled: id !== undefined } })
-  const [draft, setDraft] = useState<QuoteDraft>(EMPTY_DRAFT)
-  const draftRef = useRef(draft)
-  draftRef.current = draft
-  /** The quote the draft was taken from: a save's answer never overwrites what is typed. */
-  const [loadedFor, setLoadedFor] = useState<number | undefined>(undefined)
-  const quoteId = useRef<number | undefined>(id)
-  const dirty = useRef({ fields: false, lines: false })
-  const chain = useRef<Promise<void>>(Promise.resolve())
-  const [saveState, setSaveState] = useState<SaveState>('idle')
-  const [saveError, setSaveError] = useState<unknown>(null)
+  const quote = useQuoteDraft(id, (created) => {
+    onMade(created)
+    // Stored while the vet was leaving: the address is another page's already.
+    if (onPage.current) {
+      void navigate({ to: '/quote', search: { id: created }, replace: true })
+    }
+  })
+  const { draft, draftRef, answer, edit, setDraft, autoSave } = quote
   const [confirmDelete, setConfirmDelete] = useState(false)
   /** Set before a navigation that must not ask — after the quote was just deleted. */
   const skipBlock = useRef(false)
 
-  // A quote opened by its id becomes the page's draft, once; leaving one for "Neue
-  // Preisauskunft" starts afresh. Only the step from an id to none is such a leaving: right
-  // after the first save created the quote, the address does not carry its id yet, and taking
-  // that for a new quote wiped what was just typed and forgot the record it had gone into.
-  const previousId = useRef(id)
-  useEffect(() => {
-    const before = previousId.current
-    previousId.current = id
-    if (id === undefined) {
-      if (before !== undefined) {
-        quoteId.current = undefined
-        setDraft(EMPTY_DRAFT)
-        setLoadedFor(undefined)
-        setSaveState('idle')
-      }
-      return
-    }
-    quoteId.current = id
-    if (loadedFor !== id && quote.data?.id === id) {
-      setDraft(fromQuote(quote.data))
-      setLoadedFor(id)
-    }
-  }, [id, quote.data, loadedFor])
-
-  const edit = (change: (current: QuoteDraft) => QuoteDraft, what: 'fields' | 'lines') => {
-    setDraft(change)
-    dirty.current[what] = true
-  }
-
-  /** Writes what changed; the first save creates the record. Saves run one after another. */
-  const save = useCallback((): Promise<void> => {
-    chain.current = chain.current.then(async () => {
-      const current = draftRef.current
-      const { fields, lines } = dirty.current
-      if (!fields && !lines) return
-      let target = quoteId.current
-      if (target === undefined && !hasContent(current)) return
-      // Taken before anything is awaited: what is edited while this save is under way — a
-      // position picked while the record is still being created — is the next save's, not
-      // marked as written by this one.
-      dirty.current = { fields: false, lines: false }
-      const data: PatchQuote =
-        current.customerId !== null
-          ? { customer_id: current.customerId }
-          : {
-              address_street: current.address.street.trim() || null,
-              address_zip: current.address.zip.trim() || null,
-              address_city: current.address.city.trim() || null,
-            }
-      data.name = current.name.trim() || null
-      data.note = current.note.trim() || null
-      // Lines only when they changed: saving them prices them at today's catalogue, and a
-      // quote reopened just to fix its note keeps what it was quoted at.
-      if (lines) data.lines = toLineInputs(current.lines)
-      setSaveState('saving')
-      try {
-        if (target === undefined) {
-          const created = await createQuote({ customer_id: null })
-          target = created.id
-          quoteId.current = target
-          setLoadedFor(target)
-          void navigate({ to: '/quote', search: { id: target }, replace: true })
-        }
-        const saved = await patchQuote(target, data)
-        client.setQueryData(getGetQuoteQueryKey(target), saved)
-        setSaveError(null)
-        setSaveState('saved')
-      } catch (error) {
-        // Not written, so still to be written by the next save; and a failed create no longer
-        // leaves the chain rejected, which stopped every later save.
-        dirty.current.fields ||= fields
-        dirty.current.lines ||= lines
-        setSaveError(error)
-        setSaveState('error')
-      }
-      void client.invalidateQueries({ queryKey: getListOpenQuotesQueryKey() })
-    })
-    return chain.current
-  }, [client, navigate])
-
-  // Saved a moment after the last change.
-  const fingerprint = JSON.stringify({
-    customerId: draft.customerId,
-    name: draft.name,
-    note: draft.note,
-    address: draft.address,
-    lines: toLineInputs(draft.lines),
-  })
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the timer restarts on every change of the content, which `fingerprint` stands for; the save reads the latest draft itself
-  useEffect(() => {
-    if (!dirty.current.fields && !dirty.current.lines) return
-    const timer = setTimeout(() => void save(), SAVE_DEBOUNCE_MS)
-    return () => clearTimeout(timer)
-  }, [fingerprint, save])
-
-  const answer = id !== undefined && quote.data?.id === id ? quote.data : undefined
   const kept = answer ? !answer.draft : false
   /** Still open — no customer — with positions on it: leaving asks keep or discard. */
   const open = draft.customerId === null && draft.lines.length > 0 && !kept
@@ -211,9 +124,11 @@ export function QuotePage() {
         skipBlock.current = false
         return false
       }
-      if (!open) return false
+      // The session is over: nothing can be kept or discarded before signing in again.
+      if (!open || next.pathname === '/login') return false
       const nextId = (next.search as { id?: number }).id
-      return !(next.pathname === '/quote' && nextId !== undefined && nextId === quoteId.current)
+      const own = quote.quoteId.current
+      return !(next.pathname === '/quote' && nextId !== undefined && nextId === own)
     },
     // Closing the tab loses nothing: the quote is saved and listed as open.
     enableBeforeUnload: false,
@@ -224,7 +139,7 @@ export function QuotePage() {
   const customer = useGetCustomer(draft.customerId ?? 0, {
     query: { enabled: draft.customerId !== null },
   })
-  const refusal = refusedLine(saveError)
+  const refusal = refusedLine(autoSave.fieldErrors)
   /** A line's price, once the answer is about the same position at the same place. */
   const pricedLine = (index: number, line: EditableLine): QuoteLine | undefined => {
     const candidate = answer?.lines[index]
@@ -319,14 +234,19 @@ export function QuotePage() {
     }
   }
 
-  const keep = async (choice: KeepChoice) => {
+  /** The customer made for keeping it, should storing the quote then fail: not made twice. */
+  const madeCustomer = useRef<number | null>(null)
+
+  /** Whether the quote is kept as chosen; said when it is not. */
+  const keep = async (choice: KeepChoice): Promise<boolean> => {
     let customerId = draftRef.current.customerId
     if (choice.customer.kind === 'existing') {
       customerId = choice.customer.id
     } else if (choice.customer.kind === 'new') {
-      const created = await createCustomer()
+      madeCustomer.current ??= (await createCustomer()).id
+      customerId = madeCustomer.current
       const { street, zip, city } = draftRef.current.address
-      await patchCustomer(created.id, {
+      await patchCustomer(customerId, {
         salutation: choice.customer.salutation,
         first_name: choice.customer.firstName.trim() || null,
         last_name: choice.customer.lastName.trim() || null,
@@ -334,27 +254,25 @@ export function QuotePage() {
         home_zip: zip.trim() || null,
         home_city: city.trim() || null,
       })
-      customerId = created.id
     }
-    const next = { ...draftRef.current, customerId, name: choice.name }
-    draftRef.current = next
-    setDraft(next)
-    dirty.current.fields = true
-    await save()
+    const stored = await quote.store({ ...draftRef.current, customerId, name: choice.name })
+    if (!stored) return false
     if (customerId !== null) {
       void client.invalidateQueries({ queryKey: getListCustomerQuotesQueryKey(customerId) })
     }
     toast(t('quote.kept'))
+    return true
   }
 
-  const discard = async () => {
-    const target = quoteId.current
-    if (target !== undefined) {
-      await chain.current
-      await deleteQuote(target)
-      void client.invalidateQueries({ queryKey: getListOpenQuotesQueryKey() })
+  /** Runs what a dialog asked for; `false` — and said — when it did not work out. */
+  const attempt = async (action: () => Promise<boolean | void>): Promise<boolean> => {
+    try {
+      if ((await action()) !== false) return true
+    } catch {
+      // Said below, like a save that was not stored.
     }
-    dirty.current = { fields: false, lines: false }
+    toast.error(t('save.failed'))
+    return false
   }
 
   const home = customer.data
@@ -369,13 +287,25 @@ export function QuotePage() {
     answer?.customer_name ??
     ([customer.data?.first_name, customer.data?.last_name].filter(Boolean).join(' ') || null)
 
+  // Nothing to type into before the stored quote is there: it would replace what was typed.
+  if (!quote.loaded) {
+    return quote.loadFailed ? (
+      <div className="flex flex-col items-start gap-3" role="alert">
+        <p className="text-sm text-danger">{t('list.error')}</p>
+        <Button onClick={quote.reload}>{t('save.retry')}</Button>
+      </div>
+    ) : (
+      <p className="text-sm text-ink-faint">{t('list.loading')}</p>
+    )
+  }
+
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader
         title={t('quote.title')}
         actions={
           <>
-            {id !== undefined ? <SaveIndicator state={saveState} error={null} /> : null}
+            {id !== undefined ? <SaveIndicator {...saveStatus(autoSave)} error={null} /> : null}
             {id !== undefined || hasContent(draft) ? (
               <Button onClick={() => void navigate({ to: '/quote', search: {} })}>
                 {t('quote.new')}
@@ -564,7 +494,7 @@ export function QuotePage() {
             </span>
           </div>
           {answer ? <TotalDetails quote={answer} /> : null}
-          {saveState === 'error' && !refusal ? (
+          {autoSave.state === 'error' && !refusal ? (
             <p className="mt-1 text-xs text-danger" role="alert">
               {t('quote.failed')}
             </p>
@@ -580,12 +510,10 @@ export function QuotePage() {
         customerId={draft.customerId}
         address={draft.address}
         onKeep={async (choice) => {
-          await keep(choice)
-          blocker.proceed?.()
+          if (await attempt(() => keep(choice))) blocker.proceed?.()
         }}
         onDiscard={async () => {
-          await discard()
-          blocker.proceed?.()
+          if (await attempt(quote.discard)) blocker.proceed?.()
         }}
         onCancel={() => blocker.reset?.()}
       />
@@ -595,7 +523,7 @@ export function QuotePage() {
         title={t('quote.deleteTitle')}
         confirmLabel={t('action.delete')}
         onConfirm={async () => {
-          await discard()
+          if (!(await attempt(quote.discard))) return
           setConfirmDelete(false)
           skipBlock.current = true
           await navigate({ to: '/quote', search: {} })
@@ -627,200 +555,5 @@ function TotalDetails({ quote }: { quote: Quote }) {
         </p>
       ) : null}
     </>
-  )
-}
-
-interface QuoteLineCardProps {
-  line: EditableLine
-  /** The server's price for it; absent while it is being asked. */
-  priced: QuoteLine | undefined
-  error: string | undefined
-  canLookUp: boolean
-  /** The line just picked: marked, and a drug's quantity open and focused. */
-  newest: boolean
-  /** Enter in the newest line's value: back to the search. */
-  onReturnToSearch: () => void
-  onChange: (patch: Partial<EditableLine>) => void
-  /** Asks for the kilometres again. */
-  onLookUp: () => void
-  onRemove: () => void
-}
-
-type QuoteCell = 'quantity' | 'factor' | 'km'
-
-/** One position of the quote: one line — what it is, how much, what it costs — the rest behind. */
-function QuoteLineCard({
-  line,
-  priced,
-  error,
-  canLookUp,
-  newest,
-  onReturnToSearch,
-  onChange,
-  onLookUp,
-  onRemove,
-}: QuoteLineCardProps) {
-  const { t } = useTranslation()
-  const { money, percent, unitPrice, quantity, amount, unitName } = useLocaleFormat()
-  const [editing, setEditing] = useState<QuoteCell | null>(null)
-  const Icon = line.kind === 'drug_packaging' ? Pill : Stethoscope
-  const rule = priced?.today_rule ?? priced?.dispense?.rule
-  const travel = priced?.travel_expenses ?? false
-  // The drug just picked opens its quantity and takes the focus; a service mostly stays 1 × at
-  // 100 % (2026-11-22), so the search keeps it for the next position.
-  const typed = newest && line.kind !== 'service'
-  const isOpen = (cell: QuoteCell) => typed || editing === cell
-  const closeCell = (cell: QuoteCell) => () =>
-    setEditing((current) => (current === cell ? null : current))
-  const breakdown = priced?.dispense
-    ? dispenseBreakdown(priced.dispense, priced.unit, t, { quantity, money, unitPrice })
-    : null
-  const factor = line.factor ?? priced?.factor ?? null
-  const typing = isOpen('quantity') || isOpen('factor') || isOpen('km')
-  const meta = priced
-    ? `${priced.got_number ? `GOT ${priced.got_number} · ` : ''}${percent(priced.vat_percent)} ${t('field.vat')}`
-    : null
-
-  return (
-    <PositionRow
-      icon={
-        <Icon
-          className={cn(
-            'size-4 shrink-0',
-            line.kind === 'drug_packaging' ? 'text-rust' : 'text-ink-soft',
-          )}
-          aria-hidden
-        />
-      }
-      name={priced?.name ?? line.name}
-      newest={newest}
-      quantity={
-        travel ? (
-          <ValueCell
-            label={t('field.km')}
-            display={line.km != null ? `${quantity(line.km)} km` : t('treatments.kmMissingShort')}
-            missing={line.km == null}
-            value={line.km}
-            unit="km"
-            open={isOpen('km')}
-            onOpen={() => setEditing('km')}
-            onClose={closeCell('km')}
-            autoFocus={typed}
-            onEnter={typed ? onReturnToSearch : undefined}
-            onChange={(value) => onChange({ km: value, kmTyped: value !== null })}
-            action={
-              canLookUp
-                ? {
-                    label: t('treatments.recomputeKm'),
-                    icon: <RefreshCw className="size-4" />,
-                    onClick: onLookUp,
-                  }
-                : undefined
-            }
-          />
-        ) : (
-          <ValueCell
-            label={t('field.quantity')}
-            display={
-              line.kind === 'service'
-                ? `${quantity(line.quantity)} ×`
-                : amount(line.quantity, priced?.unit)
-            }
-            value={line.quantity}
-            unit={line.kind === 'service' ? undefined : unitName(priced?.unit, line.quantity)}
-            open={isOpen('quantity')}
-            onOpen={() => setEditing('quantity')}
-            onClose={closeCell('quantity')}
-            autoFocus={typed}
-            onEnter={typed ? onReturnToSearch : undefined}
-            onChange={(value) => value && onChange({ quantity: value })}
-          />
-        )
-      }
-      factor={
-        line.kind === 'service' ? (
-          <ValueCell
-            label={t('field.factor')}
-            display={percent(factor)}
-            value={factor}
-            decimals={3}
-            unit="%"
-            open={isOpen('factor')}
-            onOpen={() => setEditing('factor')}
-            onClose={closeCell('factor')}
-            onEnter={typed ? onReturnToSearch : undefined}
-            onChange={(value) => onChange({ factor: value })}
-          />
-        ) : null
-      }
-      amount={priced ? money(priced.line_gross) : '—'}
-      // While a value is typed: the steps, how it bills, and GOT and VAT — said here once.
-      hint={
-        typing && priced ? (
-          <span className="numeric">
-            {[
-              !travel && rule ? dispenseRuleText(rule, priced.unit, t, quantity) : null,
-              breakdown,
-              meta,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        ) : undefined
-      }
-      notice={
-        priced?.price_changed || error || (travel && line.km == null) ? (
-          <>
-            {travel && line.km == null ? (
-              <span className="font-medium text-danger">{t('quote.kmMissing')}</span>
-            ) : null}
-            {priced?.price_changed ? (
-              <span className="numeric font-semibold text-rust">
-                {priced.today_line_gross
-                  ? t('quote.priceChanged', {
-                      today: money(priced.today_line_gross),
-                      quoted: money(priced.line_gross),
-                    })
-                  : t('quote.priceGone')}
-              </span>
-            ) : null}
-            {error ? (
-              <span className="text-danger" role="alert">
-                {error}
-              </span>
-            ) : null}
-          </>
-        ) : undefined
-      }
-      removeLabel={t('quote.removeLine')}
-      onRemove={onRemove}
-      details={
-        <div className="flex flex-col gap-3">
-          {travel ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              <NumberInput
-                label={t('field.quantity')}
-                value={line.quantity}
-                onChange={(value) => value && onChange({ quantity: value })}
-              />
-              <NumberInput
-                label={t('field.kmMultiplier')}
-                value={line.kmMultiplier}
-                decimals={3}
-                hint={t('treatments.kmHint')}
-                onChange={(value) => onChange({ kmMultiplier: value })}
-              />
-            </div>
-          ) : null}
-          {/* GOT, VAT and the breakdown — unless the subline is saying them right now. */}
-          {typing ? null : (
-            <div className="text-xs text-ink-faint">
-              {meta ? <p>{meta}</p> : null}
-              {breakdown ? <p className="numeric text-ink-soft">{breakdown}</p> : null}
-            </div>
-          )}
-        </div>
-      }
-    />
   )
 }
