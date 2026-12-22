@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT patient.name, patient.customer_id, customer.first_name, customer.last_name\n           FROM patient_treatment\n           JOIN patient ON patient.id = patient_treatment.patient_id\n           LEFT JOIN customer ON customer.id = patient.customer_id\n           WHERE patient_treatment.treatment_id = $1\n           ORDER BY patient.name",
+  "query": "SELECT patient_treatment.treatment_id AS \"treatment_id!\", patient.name, patient.customer_id,\n                  customer.first_name AS \"first_name?\", customer.last_name AS \"last_name?\"\n           FROM patient_treatment\n           JOIN patient ON patient.id = patient_treatment.patient_id\n           LEFT JOIN customer ON customer.id = patient.customer_id\n           WHERE patient_treatment.treatment_id = ANY($1)\n           ORDER BY patient.name",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "treatment_id!",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "patient_treatment",
+            "name": "treatment_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "name",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "customer_id",
         "type_info": "Int8",
         "origin": {
@@ -26,8 +37,8 @@
         }
       },
       {
-        "ordinal": 2,
-        "name": "first_name",
+        "ordinal": 3,
+        "name": "first_name?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -37,8 +48,8 @@
         }
       },
       {
-        "ordinal": 3,
-        "name": "last_name",
+        "ordinal": 4,
+        "name": "last_name?",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -50,15 +61,16 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
+      false,
       true,
       true,
       true,
       true
     ]
   },
-  "hash": "7a971c748972ef517db12e082ecc961448557c370e7abcc614a480becc0310b3"
+  "hash": "b0e5b4afd274707efce3da12f02367210bd6946d9ad3cc1435e6b724b5159e83"
 }

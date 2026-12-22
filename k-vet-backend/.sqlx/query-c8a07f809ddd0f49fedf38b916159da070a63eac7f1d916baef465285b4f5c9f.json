@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, salutation AS \"salutation?: Salutation\", first_name, last_name,\n                  second_salutation AS \"second_salutation?: Salutation\", second_first_name,\n                  second_last_name, company, invoice_company,\n                  home_addon, home_street, home_zip, home_city, home_country,\n                  invoice_salutation AS \"invoice_salutation?: Salutation\", invoice_first_name,\n                  invoice_last_name, invoice_addon, invoice_street, invoice_zip, invoice_city,\n                  invoice_country,\n                  phone, mobile, dav_origin, warning_remark, address_note, archived, draft,\n                  has_invoice_address, has_second_name, created_at, updated_at\n           FROM customer WHERE id = $1",
+  "query": "SELECT id, salutation AS \"salutation?: Salutation\", first_name, last_name,\n                  second_salutation AS \"second_salutation?: Salutation\", second_first_name,\n                  second_last_name, company, invoice_company,\n                  home_addon, home_street, home_zip, home_city, home_country,\n                  invoice_salutation AS \"invoice_salutation?: Salutation\", invoice_first_name,\n                  invoice_last_name, invoice_addon, invoice_street, invoice_zip, invoice_city,\n                  invoice_country,\n                  phone, mobile, dav_origin, warning_remark, address_note, archived, draft,\n                  has_invoice_address, has_second_name, created_at, updated_at\n           FROM customer WHERE id = ANY($1)",
   "describe": {
     "columns": [
       {
@@ -402,7 +402,7 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
@@ -441,5 +441,5 @@
       false
     ]
   },
-  "hash": "8ab3dc24bc5d48d945cd7fb482a994454172ca632da10fd9806c159c7603e4f3"
+  "hash": "c8a07f809ddd0f49fedf38b916159da070a63eac7f1d916baef465285b4f5c9f"
 }

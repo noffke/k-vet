@@ -164,12 +164,17 @@ is pure and unit-tested, including path-traversal refusal).
   quantity is typed (line, Behandlungsgruppe, Preisauskunft, Mitbringen), and each of those
   reports the drug's `DispenseRule` so the page can say "in Schritten von 10 ml". The picker
   offers a drug once, as its original packaging.
-- `src/api/invoices.rs` — lifecycle `created → accepted → sent → submitted`, or `cancelled`.
+- `src/api/invoices/` — `lifecycle.rs` (the steps), `document.rs` (what the PDF says), `files.rs`
+  (downloads), `delivery.rs` (the mail), `mod.rs` (one invoice, the list). Lifecycle
+  `created → accepted → sent → submitted`, or `cancelled`.
+  Releasing is refused while the PDF is missing or out of date (`invoice.pdfStale`), and
+  `total_gross` is stored with the PDF — an invoice's total is never read off today's lines.
   Updating a created invoice keeps its number; updating a released one cancels it and burns the
   number (`domain/invoice_number.rs` allocates from the configured pattern, counter scoped by the
   pattern's date parts, never reused) — **keeping the stock**: the lines still hold what was
   dispensed, so an invoice can be corrected any number of times. Only a Storno (`cancel`) gives
-  the dispenses back; accepting the invoice issued after it books them again
+  the dispenses back — also of the unreleased correction of a released invoice, which leaves none
+  to hold them — and accepting the invoice issued after it books them again
   (`stock::book_given_back`, refused with `invoice.stockShort` when the lots are empty). Every
   step is timestamped. A cancelled invoice's PDF is stamped "Storniert" once (`pdf::stamp_cancelled`,
   `cancelled_pdf`, migration 0055) and kept; the correcting invoice names it (`replaces_invoice_id`)
@@ -190,14 +195,16 @@ is pure and unit-tested, including path-traversal refusal).
   abandoned drafts (an undated appointment only when nothing at all was entered: stubs are the
   vet's to-do list), archive customers whose animals have all died (`[customers]
   archive_after_death_days`, off unless set; `customer.archived_for_death` makes each death
-  count once), monthly sweep of unreferenced attachments; every five minutes the invoice
+  count once), monthly sweep of unreferenced attachments and of
+  stored files no row knows (`sweep_stray_files`; deleting a record with files calls
+  `attachments::remove_unused_files` itself); every five minutes the invoice
   mail queue (`send_queued_mail`). Each job is a plain async function so tests call it directly
   (`TestApp::state`; `common::MailServer` is a fake SMTP server that can refuse).
 - `src/api/price_quotes.rs` — Preisauskünfte (migration `0032`): a quote is a draft until it has
-  a customer; its lines are priced with `catalog_line`, `travel_price` and `money::line_amounts`
-  (the helper `load_items` uses too) and keep those prices as quoted, while `GET` reports today's
-  beside them. `apply-quote` inserts through `insert_pinned_item` with a pinned `CatalogLine`
-  carrying the quoted price. Open quotes are cleaned up 28 days after their last change
+  a customer; its lines are priced with `catalog_line`, `travel_price` and `money::price_line`
+  (as `load_items` does) and keep those prices as quoted, while `GET` reports today's
+  beside them. `apply-quote` inserts through `treatment_items::insert_item` with
+  `LineValues::Pinned`, carrying the quoted price. Open quotes are cleaned up 28 days after their last change
   (`jobs::cleanup_abandoned_drafts`); `/price-quote/distance` is read-only.
 - `src/dav/` — the appointments as a CalDAV calendar and the customers as a CardDAV address
   book for the vet's phone (`[dav] enabled`, migrations `0036`/`0037`), routed at `/dav` outside
@@ -207,7 +214,9 @@ is pure and unit-tested, including path-traversal refusal).
   generated on every request from the database; ETags hash that text (`object.rs`), so there is
   no sync state. What the phone writes is taken narrowly (`put`/`delete` per module): all-day and
   recurring entries go verbatim to `calendar_extra_event`; a new contact becomes a draft customer
-  with `dav_origin = 'phone'`, and a deleted contact is not deleted. Only the subset a sync app
+  with `dav_origin = 'phone'` (what has no field goes into `warning_remark`); a deleted event only
+  hides an appointment k-vet added anything to (`calendar_note` is its note as it arrived), and a
+  deleted contact is not deleted. Only the subset a sync app
   uses: PROPFIND depth 0/1, the multiget/query reports, GET/PUT/DELETE — no `sync-collection`.
 - `src/api/mail_queue.rs` — **no request sends mail.** Releasing or "E-Mail senden" queues it;
   the job delivers through `invoices::deliver`, keeps failures on the row, retries for six hours
@@ -239,6 +248,10 @@ sqlx 0.9 specifics that will bite you:
 - Override inferred nullability with `AS "col!"` / `AS "col?"` — `AS "col: Option<T>"` yields
   `Option<Option<T>>`, and views make every column nullable.
 - `FOR UPDATE` cannot touch the nullable side of an outer join; read that column separately.
+
+Lists load their page with one query per kind of thing (`load_many(ids)`, `= ANY($1)`, put back in
+order by `common::in_order`), not one `load` per row. With `ANY` Postgres may plan an outer join the
+other way round, and sqlx then takes NOT NULL columns for nullable: mark them `AS "col!"`.
 
 ### Draft rows and auto-save
 

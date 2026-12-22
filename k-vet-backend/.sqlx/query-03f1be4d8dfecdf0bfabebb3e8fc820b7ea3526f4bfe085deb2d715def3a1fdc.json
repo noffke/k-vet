@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, email, email_type AS \"email_type: EmailType\"\n           FROM customer_email WHERE customer_id = $1 ORDER BY id",
+  "query": "SELECT customer_id, id, email, email_type AS \"email_type: EmailType\"\n           FROM customer_email WHERE customer_id = ANY($1) ORDER BY id",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "customer_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "customer_email",
+            "name": "customer_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "id",
         "type_info": "Int8",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "email",
         "type_info": "Text",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "email_type: EmailType",
         "type_info": {
           "Custom": {
@@ -50,14 +61,15 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "cbd01e6daa5ee72cb66e8c6c01e8bb5c8f19fa9abd4e20e6283040028a0dd85d"
+  "hash": "03f1be4d8dfecdf0bfabebb3e8fc820b7ea3526f4bfe085deb2d715def3a1fdc"
 }

@@ -1,5 +1,7 @@
 //! Customers: structured names, addresses, typed email addresses, phone (T043).
 
+use std::collections::HashMap;
+
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::routing::{get, post};
@@ -10,7 +12,7 @@ use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::api::attachments;
-use crate::api::common::{ListQuery, double_option, ensure_deletable, in_use};
+use crate::api::common::{ListQuery, double_option, ensure_deletable, in_order, in_use};
 use crate::api::settings::validate_country;
 use crate::domain::contact::{display_phone, validate_email, validate_phone};
 use crate::domain::draft::recompute_draft;
@@ -215,11 +217,7 @@ pub async fn list(
     .fetch_all(&state.pool)
     .await?;
 
-    let mut customers = Vec::with_capacity(ids.len());
-    for id in ids {
-        customers.push(load(&state, id).await?);
-    }
-    Ok(Json(customers))
+    load_many(&state, &ids).await.map(Json)
 }
 
 #[utoipa::path(
@@ -578,8 +576,16 @@ pub async fn delete_email(
 
 /// Loads a customer with its email addresses and the derived display fields.
 pub async fn load(state: &AppState, id: i64) -> AppResult<Customer> {
+    load_many(state, &[id])
+        .await?
+        .pop()
+        .ok_or(AppError::NotFound)
+}
+
+/// Those of `ids` that exist, in that order.
+async fn load_many(state: &AppState, ids: &[i64]) -> AppResult<Vec<Customer>> {
     let pool = &state.pool;
-    let row = sqlx::query!(
+    let rows = sqlx::query!(
         r#"SELECT id, salutation AS "salutation?: Salutation", first_name, last_name,
                   second_salutation AS "second_salutation?: Salutation", second_first_name,
                   second_last_name, company, invoice_company,
@@ -589,134 +595,149 @@ pub async fn load(state: &AppState, id: i64) -> AppResult<Customer> {
                   invoice_country,
                   phone, mobile, dav_origin, warning_remark, address_note, archived, draft,
                   has_invoice_address, has_second_name, created_at, updated_at
-           FROM customer WHERE id = $1"#,
-        id,
+           FROM customer WHERE id = ANY($1)"#,
+        ids,
     )
-    .fetch_optional(pool)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    .fetch_all(pool)
+    .await?;
 
-    let emails = sqlx::query!(
-        r#"SELECT id, email, email_type AS "email_type: EmailType"
-           FROM customer_email WHERE customer_id = $1 ORDER BY id"#,
-        id,
+    let mut emails: HashMap<i64, Vec<CustomerEmail>> = HashMap::new();
+    for email in sqlx::query!(
+        r#"SELECT customer_id, id, email, email_type AS "email_type: EmailType"
+           FROM customer_email WHERE customer_id = ANY($1) ORDER BY id"#,
+        ids,
     )
     .fetch_all(pool)
     .await?
-    .into_iter()
-    .map(|email| CustomerEmail {
-        id: email.id,
-        email: email.email,
-        email_type: email.email_type,
-    })
-    .collect();
-
-    let missing_fields = crate::domain::draft::missing_fields(&[
-        ("salutation", row.salutation.is_some()),
-        ("last_name", row.last_name.is_some()),
-        ("home_street", row.home_street.is_some()),
-        ("home_zip", row.home_zip.is_some()),
-        ("home_city", row.home_city.is_some()),
-    ])
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
-
-    // Evaluated on the address the invoice would print, so a customer with a complete separate
-    // invoice address is not nagged about gaps in the home address it will never use.
-    let filled = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.trim().is_empty());
-    let invoice_missing_fields = if row.has_invoice_address {
-        crate::domain::draft::missing_fields(&[
-            ("invoice_first_name", filled(&row.invoice_first_name)),
-            ("invoice_last_name", filled(&row.invoice_last_name)),
-            ("invoice_street", filled(&row.invoice_street)),
-            ("invoice_zip", filled(&row.invoice_zip)),
-            ("invoice_city", filled(&row.invoice_city)),
-        ])
-    } else {
-        crate::domain::draft::missing_fields(&[
-            ("first_name", filled(&row.first_name)),
-            ("last_name", filled(&row.last_name)),
-            ("home_street", filled(&row.home_street)),
-            ("home_zip", filled(&row.home_zip)),
-            ("home_city", filled(&row.home_city)),
-        ])
+    {
+        emails
+            .entry(email.customer_id)
+            .or_default()
+            .push(CustomerEmail {
+                id: email.id,
+                email: email.email,
+                email_type: email.email_type,
+            });
     }
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
 
     // Archiving already hides a deceased animal, but an unarchived one with a date of death
     // still is not someone to greet the customer with.
-    let patient_names = sqlx::query_scalar!(
-        "SELECT name FROM patient
-          WHERE customer_id = $1 AND NOT archived AND date_of_death IS NULL AND name IS NOT NULL
-          ORDER BY name",
-        id,
+    let mut patient_names: HashMap<i64, Vec<String>> = HashMap::new();
+    for patient in sqlx::query!(
+        r#"SELECT customer_id AS "customer_id!", name AS "name!" FROM patient
+           WHERE customer_id = ANY($1) AND NOT archived AND date_of_death IS NULL
+             AND name IS NOT NULL
+           ORDER BY name"#,
+        ids,
     )
     .fetch_all(pool)
     .await?
-    .into_iter()
-    .flatten()
-    .collect();
+    {
+        patient_names
+            .entry(patient.customer_id)
+            .or_default()
+            .push(patient.name);
+    }
 
-    // National form only where the customer's country is the configured one, so the field the
-    // vet edits always reads back as the same number (see `display_phone`).
-    let default_country = &state.config.invoice.default_country;
-    let customer_country = row.home_country.as_deref().unwrap_or(default_country);
-    let national_in = customer_country
-        .eq_ignore_ascii_case(default_country)
-        .then_some(default_country.as_str());
-    let phone_display = row
-        .phone
-        .as_deref()
-        .map(|phone| display_phone(phone, national_in));
-    let mobile_display = row
-        .mobile
-        .as_deref()
-        .map(|mobile| display_phone(mobile, national_in));
+    let customers = rows
+        .into_iter()
+        .map(|row| {
+            let missing_fields = crate::domain::draft::missing_fields(&[
+                ("salutation", row.salutation.is_some()),
+                ("last_name", row.last_name.is_some()),
+                ("home_street", row.home_street.is_some()),
+                ("home_zip", row.home_zip.is_some()),
+                ("home_city", row.home_city.is_some()),
+            ])
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
 
-    Ok(Customer {
-        id: row.id,
-        salutation: row.salutation,
-        first_name: row.first_name,
-        last_name: row.last_name,
-        second_salutation: row.second_salutation,
-        second_first_name: row.second_first_name,
-        second_last_name: row.second_last_name,
-        home_addon: row.home_addon,
-        home_street: row.home_street,
-        home_zip: row.home_zip,
-        company: row.company,
-        invoice_company: row.invoice_company,
-        home_city: row.home_city,
-        home_country: row.home_country,
-        invoice_salutation: row.invoice_salutation,
-        invoice_first_name: row.invoice_first_name,
-        invoice_last_name: row.invoice_last_name,
-        invoice_addon: row.invoice_addon,
-        invoice_street: row.invoice_street,
-        invoice_zip: row.invoice_zip,
-        invoice_city: row.invoice_city,
-        invoice_country: row.invoice_country,
-        phone_display,
-        phone: row.phone,
-        mobile_display,
-        mobile: row.mobile,
-        from_phone: row.dav_origin == "phone",
-        warning_remark: row.warning_remark,
-        address_note: row.address_note,
-        archived: row.archived,
-        draft: row.draft,
-        missing_fields,
-        invoice_missing_fields,
-        has_invoice_address: row.has_invoice_address,
-        has_second_name: row.has_second_name,
-        emails,
-        patient_names,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-    })
+            // Evaluated on the address the invoice would print, so a customer with a complete separate
+            // invoice address is not nagged about gaps in the home address it will never use.
+            let filled =
+                |value: &Option<String>| value.as_deref().is_some_and(|v| !v.trim().is_empty());
+            let invoice_missing_fields = if row.has_invoice_address {
+                crate::domain::draft::missing_fields(&[
+                    ("invoice_first_name", filled(&row.invoice_first_name)),
+                    ("invoice_last_name", filled(&row.invoice_last_name)),
+                    ("invoice_street", filled(&row.invoice_street)),
+                    ("invoice_zip", filled(&row.invoice_zip)),
+                    ("invoice_city", filled(&row.invoice_city)),
+                ])
+            } else {
+                crate::domain::draft::missing_fields(&[
+                    ("first_name", filled(&row.first_name)),
+                    ("last_name", filled(&row.last_name)),
+                    ("home_street", filled(&row.home_street)),
+                    ("home_zip", filled(&row.home_zip)),
+                    ("home_city", filled(&row.home_city)),
+                ])
+            }
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
+
+            // National form only where the customer's country is the configured one, so the field the
+            // vet edits always reads back as the same number (see `display_phone`).
+            let default_country = &state.config.invoice.default_country;
+            let customer_country = row.home_country.as_deref().unwrap_or(default_country);
+            let national_in = customer_country
+                .eq_ignore_ascii_case(default_country)
+                .then_some(default_country.as_str());
+            let phone_display = row
+                .phone
+                .as_deref()
+                .map(|phone| display_phone(phone, national_in));
+            let mobile_display = row
+                .mobile
+                .as_deref()
+                .map(|mobile| display_phone(mobile, national_in));
+
+            Customer {
+                id: row.id,
+                salutation: row.salutation,
+                first_name: row.first_name,
+                last_name: row.last_name,
+                second_salutation: row.second_salutation,
+                second_first_name: row.second_first_name,
+                second_last_name: row.second_last_name,
+                home_addon: row.home_addon,
+                home_street: row.home_street,
+                home_zip: row.home_zip,
+                company: row.company,
+                invoice_company: row.invoice_company,
+                home_city: row.home_city,
+                home_country: row.home_country,
+                invoice_salutation: row.invoice_salutation,
+                invoice_first_name: row.invoice_first_name,
+                invoice_last_name: row.invoice_last_name,
+                invoice_addon: row.invoice_addon,
+                invoice_street: row.invoice_street,
+                invoice_zip: row.invoice_zip,
+                invoice_city: row.invoice_city,
+                invoice_country: row.invoice_country,
+                phone_display,
+                phone: row.phone,
+                mobile_display,
+                mobile: row.mobile,
+                from_phone: row.dav_origin == "phone",
+                warning_remark: row.warning_remark,
+                address_note: row.address_note,
+                archived: row.archived,
+                draft: row.draft,
+                missing_fields,
+                invoice_missing_fields,
+                has_invoice_address: row.has_invoice_address,
+                has_second_name: row.has_second_name,
+                emails: emails.remove(&row.id).unwrap_or_default(),
+                patient_names: patient_names.remove(&row.id).unwrap_or_default(),
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            }
+        })
+        .collect();
+    Ok(in_order(ids, customers, |customer| customer.id))
 }
 
 /// Deletes an incomplete customer, with its e-mail addresses. Refused while animals,

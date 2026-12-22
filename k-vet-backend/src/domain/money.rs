@@ -134,6 +134,47 @@ pub fn line_amounts(
     }
 }
 
+/// What a line costs: [`line_amounts`], or for a dispensed drug the sum of the rows it prints.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LinePrice {
+    /// One unit — on a drug line, one pack — after the factor.
+    pub unit_net: Decimal,
+    pub price_gross: Decimal,
+    pub line_net: Decimal,
+    pub line_gross: Decimal,
+    /// A dispensed drug's whole packs and rest.
+    pub dispensed: Option<DispenseRows>,
+}
+
+impl LinePrice {
+    /// The net amount of each printed row: VAT is rounded per row.
+    pub fn row_nets(&self) -> Vec<Decimal> {
+        match &self.dispensed {
+            Some(rows) => rows.rows().map(|row| row.line_net).collect(),
+            None => vec![self.line_net],
+        }
+    }
+}
+
+/// Prices one line, of a treatment or of a price quote.
+pub fn price_line(
+    price_net: Decimal,
+    quantity: Decimal,
+    factor_percent: Option<Decimal>,
+    vat_percent: Decimal,
+    dispensing: Option<&DispensePricing>,
+) -> LinePrice {
+    let line = line_amounts(price_net, quantity, factor_percent, vat_percent);
+    let dispensed = dispensing.map(|pricing| dispense_rows(pricing, quantity, vat_percent));
+    LinePrice {
+        unit_net: line.unit_net,
+        price_gross: line.price_gross,
+        line_net: dispensed.map_or(line.line_net, |rows| rows.line_net()),
+        line_gross: dispensed.map_or(line.line_gross, |rows| rows.line_gross()),
+        dispensed,
+    }
+}
+
 /// One VAT rate's share of an invoice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VatGroup {

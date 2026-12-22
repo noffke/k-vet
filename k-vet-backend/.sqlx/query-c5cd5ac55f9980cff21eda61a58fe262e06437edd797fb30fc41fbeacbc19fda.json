@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT patient.id, patient.customer_id, patient.name, patient.sex, patient.species,\n                  patient.race, patient.colour, patient.weight_kg, patient.date_of_birth,\n                  patient.photo_attachment_id, patient.date_of_death, patient.chip_number,\n                  patient.eu_passport_number, patient.warning_remark, patient.neutered,\n                  patient.insured, patient.archived, patient.draft, patient.created_at,\n                  patient.updated_at,\n                  customer.first_name AS \"customer_first_name?\",\n                  customer.last_name AS \"customer_last_name?\"\n           FROM patient\n           LEFT JOIN customer ON customer.id = patient.customer_id\n           WHERE patient.id = $1",
+  "query": "SELECT patient.id AS \"id!\", patient.customer_id, patient.name, patient.sex, patient.species,\n                  patient.race, patient.colour, patient.weight_kg, patient.date_of_birth,\n                  patient.photo_attachment_id, patient.date_of_death, patient.chip_number,\n                  patient.eu_passport_number, patient.warning_remark, patient.neutered AS \"neutered!\",\n                  patient.insured AS \"insured!\", patient.archived AS \"archived!\", patient.draft AS \"draft!\", patient.created_at AS \"created_at!\",\n                  patient.updated_at AS \"updated_at!\",\n                  customer.first_name AS \"customer_first_name?\",\n                  customer.last_name AS \"customer_last_name?\"\n           FROM patient\n           LEFT JOIN customer ON customer.id = patient.customer_id\n           WHERE patient.id = ANY($1)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id!",
         "type_info": "Int8",
         "origin": {
           "Table": {
@@ -159,7 +159,7 @@
       },
       {
         "ordinal": 14,
-        "name": "neutered",
+        "name": "neutered!",
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -170,7 +170,7 @@
       },
       {
         "ordinal": 15,
-        "name": "insured",
+        "name": "insured!",
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -181,7 +181,7 @@
       },
       {
         "ordinal": 16,
-        "name": "archived",
+        "name": "archived!",
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -192,7 +192,7 @@
       },
       {
         "ordinal": 17,
-        "name": "draft",
+        "name": "draft!",
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -203,7 +203,7 @@
       },
       {
         "ordinal": 18,
-        "name": "created_at",
+        "name": "created_at!",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -214,7 +214,7 @@
       },
       {
         "ordinal": 19,
-        "name": "updated_at",
+        "name": "updated_at!",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -248,11 +248,10 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
-      false,
       true,
       true,
       true,
@@ -266,15 +265,16 @@
       true,
       true,
       true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       true,
       true
     ]
   },
-  "hash": "e6c39aa567caa895ce2fd02ce7d0698030f6966797631b47cdb8e12d58cf7696"
+  "hash": "c5cd5ac55f9980cff21eda61a58fe262e06437edd797fb30fc41fbeacbc19fda"
 }

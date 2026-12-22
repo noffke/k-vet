@@ -355,18 +355,17 @@ pub async fn create(
         dispense::check(&drug.pricing, quantity)?;
     }
 
-    let item_id = insert_pinned_item(
+    let item_id = insert_item(
         &mut transaction,
-        treatment_id,
-        body.kind,
-        reference_id,
-        body.quantity,
-        body.patient_treatment_id.into(),
-        km,
-        body.km_multiplier,
-        body.redesignation,
-        Some(catalog),
         &state.config,
+        NewLine {
+            attribution: body.patient_treatment_id.into(),
+            km,
+            km_multiplier: body.km_multiplier,
+            redesignation: body.redesignation,
+            values: LineValues::Pinned(catalog),
+            ..NewLine::new(treatment_id, body.kind, reference_id, body.quantity)
+        },
     )
     .await?;
     // Kilometres typed or freshly from Google make the customer's previous visit count again.
@@ -385,32 +384,79 @@ pub async fn create(
     }))
 }
 
-/// Inserts a line with catalog values pinned; shared by add, apply-template and duplicate.
+/// Where a new line's name, price and VAT come from.
+pub enum LineValues {
+    /// Read from the catalogue as it is now.
+    Catalogue,
+    /// Given: a duplicate copies them verbatim, a quote is taken over as quoted, or the caller
+    /// has read the catalogue already.
+    Pinned(CatalogLine),
+}
+
+/// A line to insert.
+pub struct NewLine {
+    pub treatment_id: i64,
+    pub kind: TreatmentItemKind,
+    /// The drug packaging or the service.
+    pub reference_id: i64,
+    /// Left out, what the drug starts at (one for a service).
+    pub quantity: Option<Decimal>,
+    pub attribution: Attribution,
+    /// The Wegegeld line's; a line stores what it is given.
+    pub km: Option<Decimal>,
+    pub km_multiplier: Option<Decimal>,
+    pub redesignation: bool,
+    pub values: LineValues,
+}
+
+impl NewLine {
+    /// A line priced from the catalogue, for the treatment's only animal.
+    pub fn new(
+        treatment_id: i64,
+        kind: TreatmentItemKind,
+        reference_id: i64,
+        quantity: Option<Decimal>,
+    ) -> Self {
+        Self {
+            treatment_id,
+            kind,
+            reference_id,
+            quantity,
+            attribution: Attribution::Default,
+            km: None,
+            km_multiplier: None,
+            redesignation: false,
+            values: LineValues::Catalogue,
+        }
+    }
+}
+
+/// Inserts a line with its values pinned; shared by everything that adds one.
 ///
-/// `pinned` short-circuits the catalog read when a duplicate copies values verbatim, a quote is
-/// taken over as quoted, or the caller has read the catalogue already. A quantity left out is
-/// what the drug starts at (one for a service). The drug's steps are checked where a quantity is
-/// typed (`dispense::check`), not here: a Behandlungsgruppe, a quote or a duplicate carries a
-/// quantity that was checked then, and it is still priced if the drug's Teilmengen have changed.
-// A billing line has this many independent inputs; grouping them into a struct would only
-// move the argument list one level out.
-#[allow(clippy::too_many_arguments)]
-pub async fn insert_pinned_item(
+/// The drug's steps are checked where a quantity is typed (`dispense::check`), not here: a
+/// Behandlungsgruppe, a quote or a duplicate carries a quantity that was checked then, and it is
+/// still priced if the drug's Teilmengen have changed.
+pub async fn insert_item(
     transaction: &mut Transaction<'_, Postgres>,
-    treatment_id: i64,
-    kind: TreatmentItemKind,
-    reference_id: i64,
-    quantity: Option<Decimal>,
-    attribution: Attribution,
-    km: Option<Decimal>,
-    km_multiplier: Option<Decimal>,
-    redesignation: bool,
-    pinned: Option<CatalogLine>,
     config: &Config,
+    line: NewLine,
 ) -> AppResult<i64> {
-    let catalog = match pinned {
-        Some(values) => values,
-        None => catalog_line(transaction, kind, reference_id, &config.pharmacy).await?,
+    let NewLine {
+        treatment_id,
+        kind,
+        reference_id,
+        quantity,
+        attribution,
+        km,
+        km_multiplier,
+        redesignation,
+        values,
+    } = line;
+    let catalog = match values {
+        LineValues::Pinned(values) => values,
+        LineValues::Catalogue => {
+            catalog_line(transaction, kind, reference_id, &config.pharmacy).await?
+        }
     };
     let pricing = catalog.dispense.map(|dispense| dispense.pricing);
     let quantity = quantity.unwrap_or_else(|| {
@@ -1187,10 +1233,6 @@ pub async fn load_items(
     Ok(rows
         .into_iter()
         .map(|row| {
-            // The unit price is one unit — on a drug line, one pack — and the line's total is
-            // the sum of the rows it prints.
-            let unit =
-                money::line_amounts(row.price_net, Decimal::ONE, row.factor, row.vat_percent);
             let pricing = dispense::pinned(
                 row.pack_size,
                 row.price_net,
@@ -1198,31 +1240,22 @@ pub async fn load_items(
                 row.subset_price_net,
                 row.freely_divisible,
             );
-            let (line_net, line_gross, dispense) = match pricing {
-                Some(pricing) => {
-                    let rows = money::dispense_rows(&pricing, row.quantity, row.vat_percent);
-                    (
-                        rows.line_net(),
-                        rows.line_gross(),
-                        Some(Dispense::new(&pricing, &rows)),
-                    )
-                }
-                None => {
-                    let amounts = money::line_amounts(
-                        row.price_net,
-                        row.quantity,
-                        row.factor,
-                        row.vat_percent,
-                    );
-                    (amounts.line_net, amounts.line_gross, None)
-                }
-            };
+            let price = money::price_line(
+                row.price_net,
+                row.quantity,
+                row.factor,
+                row.vat_percent,
+                pricing.as_ref(),
+            );
             TreatmentItem {
-                line_net,
-                line_gross,
-                dispense,
-                price_gross: unit.price_gross,
-                unit_net: unit.unit_net,
+                line_net: price.line_net,
+                line_gross: price.line_gross,
+                dispense: pricing
+                    .as_ref()
+                    .zip(price.dispensed.as_ref())
+                    .map(|(pricing, rows)| Dispense::new(pricing, rows)),
+                price_gross: price.price_gross,
+                unit_net: price.unit_net,
                 redesignation: row.redesignation,
                 euthanasia: row.euthanasia,
                 lots: lots

@@ -1,5 +1,7 @@
 //! Shared request shapes for the resource modules.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Deserializer, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
@@ -110,4 +112,13 @@ pub enum MoveDirection {
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct MoveRequest {
     pub direction: MoveDirection,
+}
+/// The loaded records in the order `ids` asked for: a list is one query for its page, one for
+/// each kind of thing on it — not one per row — and `= ANY($1)` answers in no order.
+pub fn in_order<T>(ids: &[i64], records: Vec<T>, id_of: impl Fn(&T) -> i64) -> Vec<T> {
+    let mut by_id: HashMap<i64, T> = records
+        .into_iter()
+        .map(|record| (id_of(&record), record))
+        .collect();
+    ids.iter().filter_map(|id| by_id.remove(id)).collect()
 }

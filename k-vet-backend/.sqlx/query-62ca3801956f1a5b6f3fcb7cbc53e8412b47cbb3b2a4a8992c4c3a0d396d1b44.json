@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT invoice.id, invoice.treatment_id, invoice.invoice_number, invoice.invoice_date,\n                  invoice.status AS \"status: InvoiceStatus\", invoice.includes_finding,\n                  invoice.paid,\n                  invoice.note, invoice.pdf_attachment_id, invoice.email_recipients,\n                  invoice.ts_accepted, invoice.ts_sent_email, invoice.ts_sent_post,\n                  invoice.sent_email_to, invoice.sent_email_cc, invoice.sent_email_bcc,\n                  invoice.sent_email_template, invoice.sent_email_documents,\n                  invoice.ts_submitted,\n                  invoice.ts_cancelled, invoice.created_at,\n                  invoice.ts_cancellation_sent_email, invoice.cancellation_sent_to,\n                  replaced.id AS \"replaced_id?\",\n                  replaced.invoice_number AS \"replaced_number?\",\n                  replaced.invoice_date AS \"replaced_date?\",\n                  replaced.ts_sent_email AS \"replaced_ts_sent_email?\",\n                  replaced.ts_cancellation_sent_email AS \"replaced_ts_cancellation_sent_email?\",\n                  (SELECT other.id FROM invoice other\n                    WHERE other.replaces_invoice_id = invoice.id) AS \"replaced_by_id?\"\n           FROM invoice\n           LEFT JOIN invoice replaced ON replaced.id = invoice.replaces_invoice_id\n           WHERE invoice.id = $1",
+  "query": "SELECT invoice.id AS \"id!\", invoice.treatment_id AS \"treatment_id!\", invoice.invoice_number AS \"invoice_number!\", invoice.invoice_date AS \"invoice_date!\",\n                  invoice.status AS \"status!: InvoiceStatus\", invoice.includes_finding AS \"includes_finding!\",\n                  invoice.paid AS \"paid!\",\n                  invoice.note, invoice.pdf_attachment_id, invoice.email_recipients,\n                  invoice.ts_accepted, invoice.ts_sent_email, invoice.ts_sent_post,\n                  invoice.sent_email_to, invoice.sent_email_cc, invoice.sent_email_bcc,\n                  invoice.sent_email_template, invoice.sent_email_documents AS \"sent_email_documents!\",\n                  invoice.ts_submitted,\n                  invoice.ts_cancelled, invoice.created_at AS \"created_at!\", invoice.total_gross,\n                  invoice.ts_cancellation_sent_email, invoice.cancellation_sent_to AS \"cancellation_sent_to!\",\n                  replaced.id AS \"replaced_id?\",\n                  replaced.invoice_number AS \"replaced_number?\",\n                  replaced.invoice_date AS \"replaced_date?\",\n                  replaced.ts_sent_email AS \"replaced_ts_sent_email?\",\n                  replaced.ts_cancellation_sent_email AS \"replaced_ts_cancellation_sent_email?\",\n                  (SELECT other.id FROM invoice other\n                    WHERE other.replaces_invoice_id = invoice.id) AS \"replaced_by_id?\"\n           FROM invoice\n           LEFT JOIN invoice replaced ON replaced.id = invoice.replaces_invoice_id\n           WHERE invoice.id = ANY($1)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id!",
         "type_info": "Int8",
         "origin": {
           "Table": {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "treatment_id",
+        "name": "treatment_id!",
         "type_info": "Int8",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "invoice_number",
+        "name": "invoice_number!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "invoice_date",
+        "name": "invoice_date!",
         "type_info": "Date",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "status: InvoiceStatus",
+        "name": "status!: InvoiceStatus",
         "type_info": {
           "Custom": {
             "name": "invoice_status",
@@ -73,7 +73,7 @@
       },
       {
         "ordinal": 5,
-        "name": "includes_finding",
+        "name": "includes_finding!",
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -84,7 +84,7 @@
       },
       {
         "ordinal": 6,
-        "name": "paid",
+        "name": "paid!",
         "type_info": "Bool",
         "origin": {
           "Table": {
@@ -205,7 +205,7 @@
       },
       {
         "ordinal": 17,
-        "name": "sent_email_documents",
+        "name": "sent_email_documents!",
         "type_info": "TextArray",
         "origin": {
           "Table": {
@@ -238,7 +238,7 @@
       },
       {
         "ordinal": 20,
-        "name": "created_at",
+        "name": "created_at!",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -249,6 +249,17 @@
       },
       {
         "ordinal": 21,
+        "name": "total_gross",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "invoice",
+            "name": "total_gross"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
         "name": "ts_cancellation_sent_email",
         "type_info": "Timestamptz",
         "origin": {
@@ -259,8 +270,8 @@
         }
       },
       {
-        "ordinal": 22,
-        "name": "cancellation_sent_to",
+        "ordinal": 23,
+        "name": "cancellation_sent_to!",
         "type_info": "TextArray",
         "origin": {
           "Table": {
@@ -270,7 +281,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "replaced_id?",
         "type_info": "Int8",
         "origin": {
@@ -281,7 +292,7 @@
         }
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "replaced_number?",
         "type_info": "Text",
         "origin": {
@@ -292,7 +303,7 @@
         }
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "replaced_date?",
         "type_info": "Date",
         "origin": {
@@ -303,7 +314,7 @@
         }
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "replaced_ts_sent_email?",
         "type_info": "Timestamptz",
         "origin": {
@@ -314,7 +325,7 @@
         }
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "replaced_ts_cancellation_sent_email?",
         "type_info": "Timestamptz",
         "origin": {
@@ -325,7 +336,7 @@
         }
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "replaced_by_id?",
         "type_info": "Int8",
         "origin": "Expression"
@@ -333,40 +344,41 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Int8Array"
       ]
     },
     "nullable": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
       false,
       false,
       false,
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-      false,
-      true,
-      true,
-      false,
-      true,
-      false,
-      true,
-      true,
-      true,
       true,
       true,
       null
     ]
   },
-  "hash": "4c90399026c2360006d20ce60d79e2b654b49f57601e509734711bffde4cf85e"
+  "hash": "62ca3801956f1a5b6f3fcb7cbc53e8412b47cbb3b2a4a8992c4c3a0d396d1b44"
 }

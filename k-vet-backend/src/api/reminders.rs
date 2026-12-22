@@ -19,7 +19,7 @@ use utoipa::{IntoParams, ToSchema};
 use crate::AppState;
 use crate::api::common::double_option;
 use crate::api::dispense::{self, DispenseRule};
-use crate::api::treatment_items;
+use crate::api::treatment_items::{self, NewLine};
 use crate::config::PharmacyConfig;
 use crate::domain::enums::{DrugUnit, TreatmentItemKind};
 use crate::error::{AppError, AppResult};
@@ -468,18 +468,18 @@ pub async fn take(
     }
     crate::api::treatments::ensure_open(&mut transaction, reminder.treatment_id).await?;
 
-    let item_id = treatment_items::insert_pinned_item(
+    let item_id = treatment_items::insert_item(
         &mut transaction,
-        reminder.treatment_id,
-        TreatmentItemKind::DrugPackaging,
-        reminder.drug_packaging_id,
-        Some(reminder.quantity),
-        body.patient_treatment_id.into(),
-        None,
-        None,
-        false,
-        None,
         &state.config,
+        NewLine {
+            attribution: body.patient_treatment_id.into(),
+            ..NewLine::new(
+                reminder.treatment_id,
+                TreatmentItemKind::DrugPackaging,
+                reminder.drug_packaging_id,
+                Some(reminder.quantity),
+            )
+        },
     )
     .await?;
     sqlx::query!(

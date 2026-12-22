@@ -21,7 +21,9 @@ use crate::api::attachments;
 use crate::api::common::PriceMode;
 use crate::api::dispense;
 use crate::api::travel_distance::{self, KmSource};
-use crate::api::treatment_items::{self, Attribution, CatalogLine, PinnedDispense, TreatmentItem};
+use crate::api::treatment_items::{
+    self, Attribution, CatalogLine, LineValues, NewLine, PinnedDispense, TreatmentItem,
+};
 use crate::config::Config;
 use crate::domain::enums::{DrugUnit, InvoiceStatus, TreatmentItemKind};
 use crate::domain::money;
@@ -578,20 +580,17 @@ pub async fn apply_template(
         }
         .ok_or_else(|| AppError::Internal("template item without reference".to_owned()))?;
 
-        treatment_items::insert_pinned_item(
+        treatment_items::insert_item(
             &mut transaction,
-            id,
-            item.kind,
-            reference_id,
-            Some(item.quantity),
-            body.patient_treatment_id
-                .map_or(Attribution::Default, Attribution::Record),
-            // The kilometres go on the Wegegeld line only: a line stores what it is given.
-            if item.travel { km } else { None },
-            None,
-            false,
-            None,
             &state.config,
+            NewLine {
+                attribution: body
+                    .patient_treatment_id
+                    .map_or(Attribution::Default, Attribution::Record),
+                // The kilometres go on the Wegegeld line only: a line stores what it is given.
+                km: if item.travel { km } else { None },
+                ..NewLine::new(id, item.kind, reference_id, Some(item.quantity))
+            },
         )
         .await?;
     }
@@ -719,22 +718,23 @@ pub async fn copy_treatment(
             ),
         };
 
-        treatment_items::insert_pinned_item(
+        treatment_items::insert_item(
             transaction,
-            new_id,
-            item.kind,
-            reference_id,
-            Some(quantity),
-            // The visit's line stays the visit's in the copy, also one from before its service
-            // decided (0024): with one animal, "unsaid" would file it under that animal.
-            item.patient_id
-                .and_then(|patient| records.get(&patient).copied())
-                .map_or(Attribution::Visit, Attribution::Record),
-            item.km,
-            item.km_multiplier,
-            item.redesignation,
-            pinned,
             config,
+            NewLine {
+                // The visit's line stays the visit's in the copy, also one from before its
+                // service decided (0024): with one animal, "unsaid" would file it under that
+                // animal.
+                attribution: item
+                    .patient_id
+                    .and_then(|patient| records.get(&patient).copied())
+                    .map_or(Attribution::Visit, Attribution::Record),
+                km: item.km,
+                km_multiplier: item.km_multiplier,
+                redesignation: item.redesignation,
+                values: pinned.map_or(LineValues::Catalogue, LineValues::Pinned),
+                ..NewLine::new(new_id, item.kind, reference_id, Some(quantity))
+            },
         )
         .await?;
     }
@@ -876,7 +876,7 @@ pub async fn load(connection: &mut PgConnection, id: i64) -> AppResult<Treatment
 
 /// Who a treatment concerns: the customer's display name and the animals', in the order lists
 /// and documents show them. The customer comes from the animals — a treatment has no other.
-#[derive(Debug)]
+#[derive(Debug, Clone, Default)]
 pub struct Parties {
     pub customer_id: Option<i64>,
     pub customer_name: String,
@@ -884,37 +884,45 @@ pub struct Parties {
 }
 
 pub async fn parties(pool: &sqlx::PgPool, treatment_id: i64) -> AppResult<Parties> {
+    let mut parties = parties_of(pool, &[treatment_id]).await?;
+    Ok(parties.remove(&treatment_id).unwrap_or_default())
+}
+
+/// [`parties`] of several treatments; one without animals is not in it.
+pub async fn parties_of(
+    pool: &sqlx::PgPool,
+    treatment_ids: &[i64],
+) -> AppResult<HashMap<i64, Parties>> {
     let rows = sqlx::query!(
-        r#"SELECT patient.name, patient.customer_id, customer.first_name, customer.last_name
+        r#"SELECT patient_treatment.treatment_id AS "treatment_id!", patient.name, patient.customer_id,
+                  customer.first_name AS "first_name?", customer.last_name AS "last_name?"
            FROM patient_treatment
            JOIN patient ON patient.id = patient_treatment.patient_id
            LEFT JOIN customer ON customer.id = patient.customer_id
-           WHERE patient_treatment.treatment_id = $1
+           WHERE patient_treatment.treatment_id = ANY($1)
            ORDER BY patient.name"#,
-        treatment_id,
+        treatment_ids,
     )
     .fetch_all(pool)
     .await?;
 
-    let customer_name = rows
-        .first()
-        .map(|row| {
-            [row.first_name.clone(), row.last_name.clone()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" ")
-        })
-        .unwrap_or_default();
-
-    Ok(Parties {
-        customer_id: rows.first().and_then(|row| row.customer_id),
-        customer_name,
-        patients: rows
-            .iter()
-            .map(|row| row.name.clone().unwrap_or_default())
-            .collect(),
-    })
+    let mut parties: HashMap<i64, Parties> = HashMap::new();
+    for row in rows {
+        parties
+            .entry(row.treatment_id)
+            .or_insert_with(|| Parties {
+                customer_id: row.customer_id,
+                customer_name: [row.first_name, row.last_name]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" "),
+                patients: Vec::new(),
+            })
+            .patients
+            .push(row.name.unwrap_or_default());
+    }
+    Ok(parties)
 }
 
 pub fn routes() -> Router<AppState> {

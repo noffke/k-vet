@@ -143,6 +143,14 @@ pub async fn for_invoice(
     connection: &mut PgConnection,
     invoice_id: i64,
 ) -> AppResult<Option<QueuedEmail>> {
+    Ok(for_invoices(connection, &[invoice_id]).await?.pop())
+}
+
+/// The queued mails of several invoices; each has one at most.
+pub async fn for_invoices(
+    connection: &mut PgConnection,
+    invoice_ids: &[i64],
+) -> AppResult<Vec<QueuedEmail>> {
     Ok(sqlx::query_as!(
         QueuedEmail,
         r#"SELECT id, invoice_id, kind AS "kind: MailKind", recipients, queued_at, send_after,
@@ -153,11 +161,11 @@ pub async fn for_invoice(
                   with_replaced, attempts, last_attempt_at,
                   last_error, refused, gave_up_at,
                   first_failure_at + make_interval(hours => $2) AS retry_until
-           FROM mail_queue WHERE invoice_id = $1"#,
-        invoice_id,
+           FROM mail_queue WHERE invoice_id = ANY($1)"#,
+        invoice_ids,
         RETRY_HOURS,
     )
-    .fetch_optional(connection)
+    .fetch_all(connection)
     .await?)
 }
 

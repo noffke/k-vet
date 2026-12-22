@@ -26,7 +26,9 @@ use crate::AppState;
 use crate::api::common::double_option;
 use crate::api::dispense::{self, Dispense, DispenseRule};
 use crate::api::travel_distance::{self, KmSuggestion};
-use crate::api::treatment_items::{self, Attribution, PinnedDispense, TreatmentItem};
+use crate::api::treatment_items::{
+    self, Attribution, LineValues, NewLine, PinnedDispense, TreatmentItem,
+};
 use crate::config::Config;
 use crate::domain::enums::{DrugUnit, TreatmentItemKind};
 use crate::domain::money::{self, DispensePricing};
@@ -143,28 +145,19 @@ fn amounts(
     vat_percent: Decimal,
     pricing: Option<&DispensePricing>,
 ) -> Amounts {
-    let unit = money::line_amounts(price_net, Decimal::ONE, factor, vat_percent);
-    match pricing {
-        Some(pricing) => {
-            let rows = money::dispense_rows(pricing, quantity, vat_percent);
-            Amounts {
-                price_gross: unit.price_gross,
-                line_net: rows.line_net(),
-                line_gross: rows.line_gross(),
-                rows: rows.rows().map(|row| (row.line_net, vat_percent)).collect(),
-                dispense: Some(Dispense::new(pricing, &rows)),
-            }
-        }
-        None => {
-            let line = money::line_amounts(price_net, quantity, factor, vat_percent);
-            Amounts {
-                price_gross: line.price_gross,
-                line_net: line.line_net,
-                line_gross: line.line_gross,
-                rows: vec![(line.line_net, vat_percent)],
-                dispense: None,
-            }
-        }
+    let price = money::price_line(price_net, quantity, factor, vat_percent, pricing);
+    Amounts {
+        rows: price
+            .row_nets()
+            .into_iter()
+            .map(|net| (net, vat_percent))
+            .collect(),
+        dispense: pricing
+            .zip(price.dispensed.as_ref())
+            .map(|(pricing, rows)| Dispense::new(pricing, rows)),
+        price_gross: price.price_gross,
+        line_net: price.line_net,
+        line_gross: price.line_gross,
     }
 }
 
@@ -901,19 +894,18 @@ pub async fn apply_quote(
             // today's rates. Its kilometres are kept, and editing them later re-prices it.
             catalog.travel_expenses = false;
         }
-        treatment_items::insert_pinned_item(
+        treatment_items::insert_item(
             &mut transaction,
-            id,
-            line.kind,
-            reference,
-            Some(line.quantity),
-            body.patient_treatment_id
-                .map_or(Attribution::Default, Attribution::Record),
-            line.km,
-            line.km_multiplier,
-            false,
-            Some(catalog),
             &state.config,
+            NewLine {
+                attribution: body
+                    .patient_treatment_id
+                    .map_or(Attribution::Default, Attribution::Record),
+                km: line.km,
+                km_multiplier: line.km_multiplier,
+                values: LineValues::Pinned(catalog),
+                ..NewLine::new(id, line.kind, reference, Some(line.quantity))
+            },
         )
         .await?;
     }

@@ -12,7 +12,7 @@ use utoipa::ToSchema;
 
 use crate::AppState;
 use crate::api::attachments;
-use crate::api::common::{ListQuery, double_option, ensure_deletable, in_use};
+use crate::api::common::{ListQuery, double_option, ensure_deletable, in_order, in_use};
 use crate::api::treatments;
 use crate::domain::draft::{missing_fields, recompute_draft};
 use crate::domain::enums::InvoiceStatus;
@@ -121,7 +121,7 @@ pub async fn list(
     Query(query): Query<ListQuery>,
     Query(filter): Query<PatientFilter>,
 ) -> AppResult<Json<Vec<Patient>>> {
-    let rows = sqlx::query!(
+    let ids = sqlx::query_scalar!(
         r#"SELECT patient.id
            FROM patient
            LEFT JOIN customer ON customer.id = patient.customer_id
@@ -142,11 +142,7 @@ pub async fn list(
     .fetch_all(&state.pool)
     .await?;
 
-    let mut patients = Vec::with_capacity(rows.len());
-    for row in rows {
-        patients.push(load(&state.pool, row.id).await?);
-    }
-    Ok(Json(patients))
+    load_many(&state.pool, &ids).await.map(Json)
 }
 
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
@@ -549,69 +545,82 @@ pub async fn patch_file(
 }
 
 pub async fn load(pool: &sqlx::PgPool, id: i64) -> AppResult<Patient> {
-    let row = sqlx::query!(
-        r#"SELECT patient.id, patient.customer_id, patient.name, patient.sex, patient.species,
+    load_many(pool, &[id])
+        .await?
+        .pop()
+        .ok_or(AppError::NotFound)
+}
+
+/// Those of `ids` that exist, in that order.
+async fn load_many(pool: &sqlx::PgPool, ids: &[i64]) -> AppResult<Vec<Patient>> {
+    let rows = sqlx::query!(
+        r#"SELECT patient.id AS "id!", patient.customer_id, patient.name, patient.sex, patient.species,
                   patient.race, patient.colour, patient.weight_kg, patient.date_of_birth,
                   patient.photo_attachment_id, patient.date_of_death, patient.chip_number,
-                  patient.eu_passport_number, patient.warning_remark, patient.neutered,
-                  patient.insured, patient.archived, patient.draft, patient.created_at,
-                  patient.updated_at,
+                  patient.eu_passport_number, patient.warning_remark, patient.neutered AS "neutered!",
+                  patient.insured AS "insured!", patient.archived AS "archived!", patient.draft AS "draft!", patient.created_at AS "created_at!",
+                  patient.updated_at AS "updated_at!",
                   customer.first_name AS "customer_first_name?",
                   customer.last_name AS "customer_last_name?"
            FROM patient
            LEFT JOIN customer ON customer.id = patient.customer_id
-           WHERE patient.id = $1"#,
-        id,
+           WHERE patient.id = ANY($1)"#,
+        ids,
     )
-    .fetch_optional(pool)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    .fetch_all(pool)
+    .await?;
 
-    let customer_name = match (&row.customer_first_name, &row.customer_last_name) {
-        (None, None) => None,
-        (first, last) => Some(
-            [first.clone(), last.clone()]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" "),
-        ),
-    };
+    let patients = rows
+        .into_iter()
+        .map(|row| {
+            let customer_name = match (&row.customer_first_name, &row.customer_last_name) {
+                (None, None) => None,
+                (first, last) => Some(
+                    [first.clone(), last.clone()]
+                        .into_iter()
+                        .flatten()
+                        .collect::<Vec<_>>()
+                        .join(" "),
+                ),
+            };
 
-    let missing_fields = missing_fields(&[
-        ("customer_id", row.customer_id.is_some()),
-        ("name", row.name.is_some()),
-        ("sex", row.sex.is_some()),
-        ("species", row.species.is_some()),
-    ])
-    .into_iter()
-    .map(str::to_owned)
-    .collect();
+            let missing_fields = missing_fields(&[
+                ("customer_id", row.customer_id.is_some()),
+                ("name", row.name.is_some()),
+                ("sex", row.sex.is_some()),
+                ("species", row.species.is_some()),
+            ])
+            .into_iter()
+            .map(str::to_owned)
+            .collect();
 
-    Ok(Patient {
-        id: row.id,
-        customer_id: row.customer_id,
-        customer_name,
-        name: row.name,
-        sex: row.sex,
-        species: row.species,
-        race: row.race,
-        colour: row.colour,
-        weight_kg: row.weight_kg,
-        date_of_birth: row.date_of_birth,
-        photo_attachment_id: row.photo_attachment_id,
-        date_of_death: row.date_of_death,
-        chip_number: row.chip_number,
-        eu_passport_number: row.eu_passport_number,
-        warning_remark: row.warning_remark,
-        neutered: row.neutered,
-        insured: row.insured,
-        archived: row.archived,
-        draft: row.draft,
-        missing_fields,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-    })
+            Patient {
+                id: row.id,
+                customer_id: row.customer_id,
+                customer_name,
+                name: row.name,
+                sex: row.sex,
+                species: row.species,
+                race: row.race,
+                colour: row.colour,
+                weight_kg: row.weight_kg,
+                date_of_birth: row.date_of_birth,
+                photo_attachment_id: row.photo_attachment_id,
+                date_of_death: row.date_of_death,
+                chip_number: row.chip_number,
+                eu_passport_number: row.eu_passport_number,
+                warning_remark: row.warning_remark,
+                neutered: row.neutered,
+                insured: row.insured,
+                archived: row.archived,
+                draft: row.draft,
+                missing_fields,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            }
+        })
+        .collect();
+    Ok(in_order(ids, patients, |patient| patient.id))
 }
 
 #[derive(Debug, Default, Deserialize, utoipa::IntoParams)]
