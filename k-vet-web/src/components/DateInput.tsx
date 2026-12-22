@@ -2,7 +2,7 @@ import { CalendarDays } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field } from '@/components/ui/field'
-import { formatDate } from '@/lib/format'
+import { dateIsWhole, formatDate } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
 import { cn } from '@/lib/utils'
 
@@ -51,11 +51,16 @@ export function DateInput({
     if (!focused) setText(formatDate(value, locale))
   }, [value, locale, focused])
 
+  // Typed and not handed on yet: a year of two digits may be the start of one of four, and an
+  // emptied field is mostly about to be typed into. Leaving the field settles both.
+  const waiting = useRef<string | null>(null)
+
   const handleChange = (raw: string) => {
     setText(raw)
+    waiting.current = null
     if (raw.trim() === '') {
       setLocalError(null)
-      onChange(null)
+      waiting.current = raw
       return
     }
     const iso = parseDate(raw, { monthEnd })
@@ -64,7 +69,15 @@ export function DateInput({
       return
     }
     setLocalError(null)
-    onChange(iso)
+    if (dateIsWhole(raw)) onChange(iso)
+    else waiting.current = raw
+  }
+
+  const settle = () => {
+    if (waiting.current === null) return
+    const next = parseDate(waiting.current, { monthEnd })
+    waiting.current = null
+    if (next !== (value ?? null)) onChange(next)
   }
 
   const shown = localError ?? error
@@ -97,6 +110,7 @@ export function DateInput({
             onFocus={() => setFocused(true)}
             onBlur={() => {
               setFocused(false)
+              settle()
               setText(formatDate(value, locale))
               setLocalError(null)
             }}

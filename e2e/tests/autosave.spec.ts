@@ -51,6 +51,50 @@ test.describe('auto-save', () => {
     await expect(page.getByLabel('Vorbericht und Untersuchung')).toHaveText('Impfung und Kontrolle')
   })
 
+  test('a save that did not get through is tried again, with what was typed since', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    await signIn(page, `/customers/${customerId}`)
+    const stored = async () => await (await request.get(`/api/customers/${customerId}`)).json()
+
+    // The practice's Wi-Fi drops out while the vet types.
+    const customer = `**/api/customers/${customerId}`
+    await page.route(customer, (route) =>
+      route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+    )
+    await page.getByLabel('Vorname').first().fill('Annegret')
+    await page.getByLabel('Vorname').first().blur()
+    await expect(page.getByText('Nicht gespeichert')).toBeVisible()
+    await page.getByLabel('Ort').first().fill('Potsdam')
+    expect((await stored()).first_name).not.toBe('Annegret')
+
+    await page.unroute(customer)
+    await page.getByRole('button', { name: 'Erneut versuchen' }).click()
+    await expect(page.getByRole('status')).toHaveText('Gespeichert')
+    expect(await stored()).toMatchObject({ first_name: 'Annegret', home_city: 'Potsdam' })
+  })
+
+  test('a date typed key by key is saved as typed, never a day in 2020', async ({
+    page,
+    request,
+  }) => {
+    const { customerId } = await seedCustomer(request)
+    const patientId = await seedPatient(request, customerId)
+    await signIn(page, `/patients/${patientId}`)
+    const sent: unknown[] = []
+    page.on('request', (sending) => {
+      if (sending.method() === 'PATCH') sent.push(sending.postDataJSON())
+    })
+    const born = page.getByRole('textbox', { name: 'Geburtsdatum' })
+    await born.fill('')
+    await born.pressSequentially('04.05.2024', { delay: 40 })
+    await born.blur()
+    await expect(page.getByRole('status')).toHaveText('Gespeichert')
+    expect(sent).toEqual([{ date_of_birth: '2024-05-04' }])
+  })
+
   test('an invalid value is not stored and the last valid one stays', async ({ page, request }) => {
     const { customerId } = await seedCustomer(request)
     await login(request)

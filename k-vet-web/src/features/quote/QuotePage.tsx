@@ -265,7 +265,7 @@ function QuoteEditor({ id, onMade }: { id: number | undefined; onMade: (id: numb
   }
 
   /** Runs what a dialog asked for; `false` — and said — when it did not work out. */
-  const attempt = async (action: () => Promise<boolean | void>): Promise<boolean> => {
+  const attempt = async (action: () => Promise<unknown>): Promise<boolean> => {
     try {
       if ((await action()) !== false) return true
     } catch {

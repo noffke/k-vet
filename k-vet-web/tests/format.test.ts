@@ -167,6 +167,11 @@ describe('parsing dates', () => {
     expect(parseDate('13/40/2026', 'en-US')).toBeNull()
     expect(parseDate('nonsense', 'de-DE')).toBeNull()
   })
+
+  it('refuses a year half typed', () => {
+    expect(parseDate('4.5.2', 'de-DE')).toBeNull()
+    expect(parseDate('4.5.202', 'de-DE')).toBeNull()
+  })
   describe('an expiry by month and year', () => {
     const monthEnd = { monthEnd: true }
 

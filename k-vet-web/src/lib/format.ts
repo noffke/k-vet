@@ -296,6 +296,8 @@ export function parseDate(
     return lastOfMonth(expandYear(Number(year)), Number(month))
   }
   if (parts.length !== 3) return null
+  // Two digits or four here as well: `4.5.202` is a year half typed, not the year 202.
+  if (!/^(\d{2}|\d{4})$/.test(parts[2] ?? '')) return null
   const numbers = parts.map(Number)
   if (numbers.some((value) => !Number.isInteger(value))) return null
 
@@ -303,6 +305,14 @@ export function parseDate(
   const { day, month } =
     locale === 'en-US' ? { month: first, day: second } : { day: first, month: second }
   return isoDate(expandYear(third), month, day)
+}
+
+/**
+ * Whether a date being typed is finished as it stands: with a four-digit year. `04.05.20` is
+ * the 4th of May 2020 or the beginning of 2026 — only leaving the field tells.
+ */
+export function dateIsWhole(input: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$|[./-]\d{4}$/.test(input.trim())
 }
 
 /**

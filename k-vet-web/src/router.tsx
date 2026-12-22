@@ -314,6 +314,9 @@ const routeTree = rootRoute.addChildren([
 export const router = createRouter({
   routeTree,
   defaultPreload: 'intent',
+  // Another record is another page: from an appointment to its duplicate, what was typed and
+  // what is still being saved belong to the first one.
+  defaultRemountDeps: ({ params }) => params,
   scrollRestoration: true,
 })
 
