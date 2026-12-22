@@ -44,7 +44,7 @@ import { useOperatorConfig } from '@/lib/config'
 import { todayIso } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
 import { addressLine } from '@/lib/maps'
-import { combineSaveStatus, type SaveStatus } from '@/lib/saveState'
+import { combineSaveStatus, type SaveStatus, saveStatus } from '@/lib/saveState'
 
 /**
  * One appointment: date and time (auto-saved), a note, the customer — and its treatment, the
@@ -170,9 +170,7 @@ export function AppointmentDetailPage() {
         title={storedDate ? formatDate(storedDate) : t('appointments.new')}
         actions={
           <>
-            <SaveIndicator
-              {...combineSaveStatus({ state: autoSave.state, error: autoSave.error }, recordSave)}
-            />
+            <SaveIndicator {...combineSaveStatus(saveStatus(autoSave), recordSave)} />
             <Button onClick={() => setDuplicateOpen(true)}>
               <Copy className="size-4" />
               <span className="sr-only sm:not-sr-only">{t('action.duplicate')}</span>

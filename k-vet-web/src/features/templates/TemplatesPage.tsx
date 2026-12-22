@@ -48,6 +48,7 @@ import { dispenseRuleText, refusalText } from '@/lib/dispense'
 import { useLocaleFormat } from '@/lib/locale'
 import { usePagedList } from '@/lib/paging'
 import { refusalKey } from '@/lib/refusal'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 
 /** The list of reusable line sets. */
@@ -205,7 +206,7 @@ export function TemplateDetailPage() {
         title={record.name ?? t('templates.new')}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {/* No unarchive here: archiving leaves the page, so there is nothing to come
                 back to. The confirmation says as much rather than promising a restore. */}
             {record.draft ? (

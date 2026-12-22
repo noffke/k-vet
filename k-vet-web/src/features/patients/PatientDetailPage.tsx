@@ -36,6 +36,7 @@ import { WarningBanner } from '@/components/WarningBanner'
 import { useAutoSave } from '@/lib/autosave'
 import { useLocaleFormat } from '@/lib/locale'
 import { invalidatePath } from '@/lib/query'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 import { useUpload } from '@/lib/upload'
 import { useNewAppointment } from '../appointments/newAppointment'
@@ -129,7 +130,7 @@ export function PatientDetailPage() {
         title={record.name ?? t('patients.new')}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {record.draft ? (
               <DeleteDraftButton
                 name={record.name ?? t('patients.new')}

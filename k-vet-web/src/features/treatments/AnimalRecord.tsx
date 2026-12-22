@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { RichTextField, type RichTextHandle } from '@/components/ui/richtext'
 import { useAutoSave } from '@/lib/autosave'
 import { useLocaleFormat } from '@/lib/locale'
-import type { SaveStatus } from '@/lib/saveState'
+import { type SaveStatus, saveStatus } from '@/lib/saveState'
 import { useUpload } from '@/lib/upload'
 import { cn } from '@/lib/utils'
 
@@ -84,8 +84,8 @@ export function AnimalRecord({
   })
 
   useEffect(() => {
-    onSaveState({ state: autoSave.state, error: autoSave.error })
-  }, [autoSave.state, autoSave.error, onSaveState])
+    onSaveState(saveStatus(autoSave))
+  }, [autoSave, onSaveState])
 
   const uploadFile = useUpload()
   if (record.isPending) return <p className="mt-4 text-sm text-ink-faint">{t('list.loading')}</p>

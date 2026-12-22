@@ -20,6 +20,7 @@ import { SaveIndicator } from '@/components/SaveIndicator'
 import { TextField } from '@/components/ui/field'
 import { RichTextField } from '@/components/ui/richtext'
 import { useAutoSave } from '@/lib/autosave'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 
 /** One Textbaustein: what it is called, and the text it inserts. */
@@ -62,7 +63,7 @@ export function TextBlockDetailPage() {
         title={record.name ?? t('textBlocks.new')}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {record.draft ? (
               <DeleteDraftButton
                 name={record.name ?? t('textBlocks.new')}

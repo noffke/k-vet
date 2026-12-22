@@ -1,5 +1,6 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
+import { announceSignedIn } from '@/api/fetcher'
 import { getSessionInfoQueryKey, login, logout, sessionInfo } from '@/api/generated/endpoints'
 import type { LoginRequest } from '@/api/generated/model'
 
@@ -18,6 +19,7 @@ export function useLogin() {
     mutationFn: (credentials: LoginRequest) => login(credentials),
     onSuccess: (session) => {
       client.setQueryData(getSessionInfoQueryKey(), session)
+      announceSignedIn()
     },
   })
 }

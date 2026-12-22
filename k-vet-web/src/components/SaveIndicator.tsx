@@ -54,8 +54,11 @@ export function SaveIndicator({ state, error, onRetry, className }: SaveIndicato
   }
 
   return (
-    <span className={cn(shell, 'font-medium text-danger', className)} role="alert">
-      <AlertCircle className="size-3.5" aria-hidden />
+    <span
+      className={cn(shell, 'flex-wrap whitespace-normal font-medium text-danger', className)}
+      role="alert"
+    >
+      <AlertCircle className="size-3.5 shrink-0" aria-hidden />
       {error ?? t('save.failed')}
       {onRetry ? (
         <button type="button" onClick={onRetry} className="underline underline-offset-2">

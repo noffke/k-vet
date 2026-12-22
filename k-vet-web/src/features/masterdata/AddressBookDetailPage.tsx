@@ -26,6 +26,7 @@ import { ArchivedBadge, IncompleteBadge } from '@/components/RecordBadges'
 import { SaveIndicator } from '@/components/SaveIndicator'
 import { TextField } from '@/components/ui/field'
 import { useAutoSave } from '@/lib/autosave'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 
 export function ManufacturerDetailPage() {
@@ -118,7 +119,7 @@ function AddressBookDetail({
         title={record.name ?? newLabel}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {record.draft ? (
               <DeleteDraftButton
                 name={record.name ?? newLabel}

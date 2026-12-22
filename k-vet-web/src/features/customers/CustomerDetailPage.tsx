@@ -53,6 +53,7 @@ import { useAutoSave } from '@/lib/autosave'
 import { useOperatorConfig } from '@/lib/config'
 import { useLocaleFormat } from '@/lib/locale'
 import { usePagedList } from '@/lib/paging'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 import { useNewAppointment } from '../appointments/newAppointment'
 import { CustomerQuotes } from '../quote/CustomerQuotes'
@@ -255,7 +256,7 @@ export function CustomerDetailPage() {
         title={displayName}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {record.draft ? (
               <DeleteDraftButton
                 name={displayName}

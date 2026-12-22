@@ -31,6 +31,7 @@ import { PackagingEditor } from '@/features/pharmacy/PackagingEditor'
 import { StockPanel } from '@/features/pharmacy/StockPanel'
 import { useAutoSave } from '@/lib/autosave'
 import { useLocaleFormat } from '@/lib/locale'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 
 /** The regulatory flags of a drug — informational in this version (FR-012). */
@@ -125,7 +126,7 @@ export function DrugDetailPage() {
         title={record.name ?? t('pharmacy.newDrug')}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {record.draft ? (
               <DeleteDraftButton
                 name={record.name ?? t('pharmacy.newDrug')}

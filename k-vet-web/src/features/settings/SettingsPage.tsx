@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
 import { useAutoSave } from '@/lib/autosave'
 import { useOperatorConfig } from '@/lib/config'
+import { saveStatus } from '@/lib/saveState'
 import { useUpload } from '@/lib/upload'
 
 /** Textarea text (one address per line) → the array the API stores. */
@@ -63,7 +64,7 @@ export function SettingsPage() {
       <PageHeader
         eyebrow={t('app.practice')}
         title={t('settings.title')}
-        actions={<SaveIndicator state={autoSave.state} error={autoSave.error} />}
+        actions={<SaveIndicator {...saveStatus(autoSave)} />}
       />
 
       <section className="mt-5 rounded-card border border-line bg-surface p-4">

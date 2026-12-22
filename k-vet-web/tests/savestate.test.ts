@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { combineSaveStatus } from '@/lib/saveState'
 
 describe('combineSaveStatus', () => {
@@ -18,6 +18,20 @@ describe('combineSaveStatus', () => {
     expect(
       combineSaveStatus({ state: 'idle', error: null }, { state: 'saved', error: null }).state,
     ).toBe('saved')
+  })
+
+  it('retries every scope that failed', () => {
+    const first = vi.fn()
+    const second = vi.fn()
+    const fine = vi.fn()
+    combineSaveStatus(
+      { state: 'error', error: null, onRetry: first },
+      { state: 'saved', error: null, onRetry: fine },
+      { state: 'error', error: null, onRetry: second },
+    ).onRetry?.()
+    expect(first).toHaveBeenCalledOnce()
+    expect(second).toHaveBeenCalledOnce()
+    expect(fine).not.toHaveBeenCalled()
   })
 
   it('stays idle with nothing to report', () => {

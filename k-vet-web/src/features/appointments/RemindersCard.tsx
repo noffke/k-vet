@@ -21,6 +21,7 @@ import type { Reminder, Treatment } from '@/api/generated/model'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ItemPicker } from '@/components/ItemPicker'
 import { NumberInput } from '@/components/NumberInput'
+import { SaveIndicator } from '@/components/SaveIndicator'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { TextField } from '@/components/ui/field'
@@ -29,6 +30,7 @@ import { dispenseRuleText, refusalText } from '@/lib/dispense'
 import { todayIso } from '@/lib/format'
 import { useLocaleFormat } from '@/lib/locale'
 import { refusalKey } from '@/lib/refusal'
+import { saveStatus } from '@/lib/saveState'
 import { scheduleOf } from '@/lib/schedule'
 import { stockChanged } from '@/lib/stock'
 import { cn } from '@/lib/utils'
@@ -278,6 +280,9 @@ function ReminderRow({
               onBlur={() => void autoSave.flush()}
             />
           </div>
+          {autoSave.state === 'error' ? (
+            <SaveIndicator className="mt-2" {...saveStatus(autoSave)} />
+          ) : null}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <label className="flex min-h-11 items-center gap-2 text-sm text-ink sm:min-h-9">
               <input

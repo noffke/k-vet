@@ -61,6 +61,39 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
   onUnauthorized = handler
 }
 
+const signedInListeners = new Set<() => void>()
+
+/** Calls back after each sign-in — for what the last session ended too early to store. */
+export function onSignedIn(listener: () => void): () => void {
+  signedInListeners.add(listener)
+  return () => signedInListeners.delete(listener)
+}
+
+/** Told by the sign-in screen. */
+export function announceSignedIn(): void {
+  for (const listener of [...signedInListeners]) listener()
+}
+
+/** Browsers keep at most 64 kB of such requests alive, all together. */
+const KEEPALIVE_MAX_LENGTH = 30_000
+let leaving = false
+// Capturing: set before any page's own listener sends its last changes.
+for (const event of ['pagehide', 'pageshow']) {
+  window.addEventListener(
+    event,
+    () => {
+      leaving = event === 'pagehide'
+    },
+    { capture: true },
+  )
+}
+
+/** A write sent while the page goes away has to outlive it, or the browser drops it. */
+const outlivesPage = (options: RequestInit): boolean =>
+  (leaving || document.visibilityState === 'hidden') &&
+  typeof options.body === 'string' &&
+  options.body.length < KEEPALIVE_MAX_LENGTH
+
 const isJson = (response: Response): boolean =>
   (response.headers.get('content-type') ?? '').includes('json')
 
@@ -99,6 +132,7 @@ export const apiFetch = async <T>(url: string, options: RequestInit = {}): Promi
   try {
     response = await fetch(url, {
       ...options,
+      ...(write && outlivesPage(options) ? { keepalive: true } : {}),
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',

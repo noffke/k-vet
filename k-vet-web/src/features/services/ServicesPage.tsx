@@ -30,6 +30,7 @@ import { VatSelect } from '@/components/VatSelect'
 import { useAutoSave } from '@/lib/autosave'
 import { useLocaleFormat } from '@/lib/locale'
 import { usePagedList } from '@/lib/paging'
+import { saveStatus } from '@/lib/saveState'
 import { useGoBack } from '@/lib/trail'
 
 /**
@@ -224,7 +225,7 @@ export function ServiceDetailPage() {
         title={record.name ?? t('services.new')}
         actions={
           <>
-            <SaveIndicator state={autoSave.state} error={autoSave.error} />
+            <SaveIndicator {...saveStatus(autoSave)} />
             {record.draft ? (
               <DeleteDraftButton
                 name={record.name ?? t('services.new')}
